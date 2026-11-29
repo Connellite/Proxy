@@ -7,8 +7,8 @@ import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
 import io.github.connellite.proxy.proxy.outbound.TunnelCallback;
-import io.github.connellite.proxy.dns.RelayCatalog;
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.dns.upstream.UpstreamResolver;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import io.netty.bootstrap.Bootstrap;
@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 final class TcpAcceptHandler extends AbstractSniHandler<InetSocketAddress> {
 
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final ProxyProperties properties;
     private final OutboundConnector outboundConnector;
     private final UpstreamProxyService upstreamProxyService;
@@ -66,7 +66,7 @@ final class TcpAcceptHandler extends AbstractSniHandler<InetSocketAddress> {
         if (remote != null) {
             clientAddress = remote;
         }
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.tcpAllows(remote == null ? null : remote.getAddress())) {
             promise.setFailure(new IllegalStateException("address not allowed"));
             return promise;
@@ -76,7 +76,7 @@ final class TcpAcceptHandler extends AbstractSniHandler<InetSocketAddress> {
             return promise;
         }
         sessionHostname = hostname;
-        RelaySnapshot.Route route = snapshot.match(hostname);
+        DnsRelaySnapshot.Route route = snapshot.match(hostname);
         if (route == null || route.getMode() != RelayRouteMode.RELAY) {
             promise.setFailure(new IllegalStateException("no route"));
             return promise;

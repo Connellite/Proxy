@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.dns.server;
 
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import org.junit.jupiter.api.Test;
 import org.xbill.DNS.Type;
@@ -14,7 +14,7 @@ class DnsAnswersTest {
     @Test
     void matchedNameHidesRecordsThatCarryTheRealAddress() throws Exception {
         InetAddress relay = InetAddress.getByName("203.0.113.10");
-        RelaySnapshot.Route route = new RelaySnapshot.Route("ip.example.ru", RelayRouteMode.RELAY, "origin.example", null, null);
+        DnsRelaySnapshot.Route route = new DnsRelaySnapshot.Route("ip.example.ru", RelayRouteMode.RELAY, "origin.example", null, null);
         assertThat(DnsAnswers.decide(route, Type.A, relay)).isEqualTo(DnsAnswers.ANSWER);
         assertThat(DnsAnswers.decide(route, Type.AAAA, relay)).isEqualTo(DnsAnswers.NODATA);
         assertThat(DnsAnswers.decide(route, Type.HTTPS, relay)).isEqualTo(DnsAnswers.NODATA);

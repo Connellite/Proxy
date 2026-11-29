@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.dns;
 
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
+import io.github.connellite.proxy.dns.utils.DomainHostNameUtils;
 import io.github.connellite.proxy.util.AllowNetworks;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import lombok.Builder;
@@ -14,48 +15,48 @@ import java.util.List;
  * Immutable working copy. DNS and new accepts read this; open connections do not.
  */
 @Builder
-public record RelaySnapshot(List<Route> routes,
-                            InetAddress advertisedAddress,
-                            UpstreamDnsEndpoint upstreamResolver,
-                            boolean dnsEnabled,
-                            String dnsBindHost,
-                            int dnsPort,
-                            boolean tcpEnabled,
-                            String tcpBindHost,
-                            int tcpPort,
-                            boolean dohEnabled,
-                            String dohBindHost,
-                            int dohPort,
-                            boolean doqEnabled,
-                            String doqBindHost,
-                            int doqPort,
-                            boolean dotEnabled,
-                            String dotBindHost,
-                            int dotPort,
-                            boolean doh3Enabled,
-                            String doh3BindHost,
-                            int doh3Port,
-                            AllowNetworks dnsAllow,
-                            AllowNetworks dohAllow,
-                            AllowNetworks doh3Allow,
-                            AllowNetworks dotAllow,
-                            AllowNetworks doqAllow,
-                            AllowNetworks tcpAllow,
-                            boolean tcpUseUpstream) {
+public record DnsRelaySnapshot(List<Route> routes,
+                               InetAddress advertisedAddress,
+                               UpstreamDnsEndpoint upstreamResolver,
+                               boolean dnsEnabled,
+                               String dnsBindHost,
+                               int dnsPort,
+                               boolean tcpEnabled,
+                               String tcpBindHost,
+                               int tcpPort,
+                               boolean dohEnabled,
+                               String dohBindHost,
+                               int dohPort,
+                               boolean doqEnabled,
+                               String doqBindHost,
+                               int doqPort,
+                               boolean dotEnabled,
+                               String dotBindHost,
+                               int dotPort,
+                               boolean doh3Enabled,
+                               String doh3BindHost,
+                               int doh3Port,
+                               AllowNetworks dnsAllow,
+                               AllowNetworks dohAllow,
+                               AllowNetworks doh3Allow,
+                               AllowNetworks dotAllow,
+                               AllowNetworks doqAllow,
+                               AllowNetworks tcpAllow,
+                               boolean tcpUseUpstream) {
 
     public static final int ANSWER_TTL_SECONDS = 30;
     public static final int MAX_FORWARDS = 32;
 
-    public RelaySnapshot(List<Route> routes, InetAddress advertisedAddress, UpstreamDnsEndpoint upstreamResolver,
-                         boolean dnsEnabled, String dnsBindHost, int dnsPort,
-                         boolean tcpEnabled, String tcpBindHost, int tcpPort,
-                         boolean dohEnabled, String dohBindHost, int dohPort,
-                         boolean doqEnabled, String doqBindHost, int doqPort,
-                         boolean dotEnabled, String dotBindHost, int dotPort,
-                         boolean doh3Enabled, String doh3BindHost, int doh3Port,
-                         AllowNetworks dnsAllow, AllowNetworks dohAllow, AllowNetworks doh3Allow,
-                         AllowNetworks dotAllow, AllowNetworks doqAllow,
-                         AllowNetworks tcpAllow, boolean tcpUseUpstream) {
+    public DnsRelaySnapshot(List<Route> routes, InetAddress advertisedAddress, UpstreamDnsEndpoint upstreamResolver,
+                            boolean dnsEnabled, String dnsBindHost, int dnsPort,
+                            boolean tcpEnabled, String tcpBindHost, int tcpPort,
+                            boolean dohEnabled, String dohBindHost, int dohPort,
+                            boolean doqEnabled, String doqBindHost, int doqPort,
+                            boolean dotEnabled, String dotBindHost, int dotPort,
+                            boolean doh3Enabled, String doh3BindHost, int doh3Port,
+                            AllowNetworks dnsAllow, AllowNetworks dohAllow, AllowNetworks doh3Allow,
+                            AllowNetworks dotAllow, AllowNetworks doqAllow,
+                            AllowNetworks tcpAllow, boolean tcpUseUpstream) {
         this.routes = routes == null ? List.of() : List.copyOf(routes);
         this.advertisedAddress = advertisedAddress;
         this.upstreamResolver = upstreamResolver == null ? UpstreamDnsEndpoint.DEFAULT : upstreamResolver;
@@ -86,8 +87,8 @@ public record RelaySnapshot(List<Route> routes,
         this.tcpUseUpstream = tcpUseUpstream;
     }
 
-    public static RelaySnapshot defaults() {
-        return RelaySnapshot.builder()
+    public static DnsRelaySnapshot defaults() {
+        return DnsRelaySnapshot.builder()
                 .routes(List.of())
                 .upstreamResolver(UpstreamDnsEndpoint.DEFAULT)
                 .dnsBindHost("0.0.0.0")
@@ -115,7 +116,7 @@ public record RelaySnapshot(List<Route> routes,
      * Exact name wins. Otherwise the wildcard with the longest suffix.
      */
     public Route match(String rawName) {
-        String query = RelayNames.normalizeQuery(rawName);
+        String query = DomainHostNameUtils.normalizeQuery(rawName);
         if (query == null) {
             return null;
         }
@@ -123,7 +124,7 @@ public record RelaySnapshot(List<Route> routes,
         Route wildcard = null;
         int wildcardLabels = -1;
         for (Route route : routes) {
-            if (!RelayNames.matches(route.pattern, query)) {
+            if (!DomainHostNameUtils.matches(route.pattern, query)) {
                 continue;
             }
             if (!route.wildcard) {
@@ -177,7 +178,7 @@ public record RelaySnapshot(List<Route> routes,
         public Route(String pattern, RelayRouteMode mode, String upstreamHost, Integer upstreamPort,
                      InetAddress answerAddress) {
             this.pattern = pattern;
-            this.wildcard = RelayNames.wildcard(pattern);
+            this.wildcard = DomainHostNameUtils.wildcard(pattern);
             this.mode = mode;
             this.upstreamHost = upstreamHost;
             this.upstreamPort = upstreamPort;

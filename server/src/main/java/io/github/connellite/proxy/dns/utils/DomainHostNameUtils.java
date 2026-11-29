@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns;
+package io.github.connellite.proxy.dns.utils;
 
 import com.google.common.net.InternetDomainName;
 import lombok.experimental.UtilityClass;
@@ -12,7 +12,7 @@ import java.util.Locale;
  * Normalizes and matches DNS names and the single leading-label mask.
  */
 @UtilityClass
-public final class RelayNames {
+public final class DomainHostNameUtils {
 
     /**
      * Query name: trailing dots removed, lower case. Empty or illegal input yields {@code null}.

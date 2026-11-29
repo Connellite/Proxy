@@ -3,8 +3,8 @@ package io.github.connellite.proxy.dns.server;
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.model.RelayRouteMode;
-import io.github.connellite.proxy.dns.RelayCatalog;
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.dns.upstream.UpstreamResolver;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -49,10 +49,10 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 public class DnsServer implements ServerListener {
 
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final ProxyProperties properties;
     private final QueryLog queryLog;
-    private final Semaphore forwards = new Semaphore(RelaySnapshot.MAX_FORWARDS);
+    private final Semaphore forwards = new Semaphore(DnsRelaySnapshot.MAX_FORWARDS);
 
     private EventLoopGroup group;
     private Channel udp;
@@ -127,8 +127,8 @@ public class DnsServer implements ServerListener {
             queryLog.record(client, protocol, name, type, "NOTIMP", "NOTIMP", started);
             return true;
         }
-        RelaySnapshot snapshot = catalog.current();
-        RelaySnapshot.Route route = snapshot.match(question.getName().toString());
+        DnsRelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot.Route route = snapshot.match(question.getName().toString());
         InetAddress relayAddress = snapshot.advertisedAddress();
         DnsAnswers decision = DnsAnswers.decide(route, question.getType(), relayAddress);
         if (decision == DnsAnswers.FORWARD) {
@@ -153,7 +153,7 @@ public class DnsServer implements ServerListener {
         return true;
     }
 
-    private void forward(RelaySnapshot snapshot, Message query, Record question, InetSocketAddress client,
+    private void forward(DnsRelaySnapshot snapshot, Message query, Record question, InetSocketAddress client,
                          String protocol, long started, Consumer<byte[]> send) {
         String name = question.getName().toString(true);
         String type = Type.string(question.getType());
@@ -207,8 +207,8 @@ public class DnsServer implements ServerListener {
             try {
                 Name name = question.getName();
                 Record answer = address instanceof Inet4Address
-                        ? new ARecord(name, DClass.IN, RelaySnapshot.ANSWER_TTL_SECONDS, address)
-                        : new AAAARecord(name, DClass.IN, RelaySnapshot.ANSWER_TTL_SECONDS, address);
+                        ? new ARecord(name, DClass.IN, DnsRelaySnapshot.ANSWER_TTL_SECONDS, address)
+                        : new AAAARecord(name, DClass.IN, DnsRelaySnapshot.ANSWER_TTL_SECONDS, address);
                 response.addRecord(answer, Section.ANSWER);
             } catch (Exception ex) {
                 response.getHeader().setRcode(Rcode.SERVFAIL);

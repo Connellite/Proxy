@@ -2,6 +2,7 @@ package io.github.connellite.proxy.dns;
 
 import io.github.connellite.proxy.dns.relay.tcp.TcpRuntime;
 import io.github.connellite.proxy.dns.server.DnsRuntime;
+import io.github.connellite.proxy.dns.utils.DomainHostNameUtils;
 import io.github.connellite.proxy.util.HostPort;
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dto.AppSettings;
@@ -21,11 +22,11 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class RelayRouteService {
+public class DnsRelayRouteService {
 
     private final RelayRouteRepository repository;
     private final SettingsService settingsService;
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final DnsRuntime dnsRuntime;
     private final TcpRuntime tcpRuntime;
 
@@ -77,7 +78,7 @@ public class RelayRouteService {
 
     @Transactional
     public RelayRoute saveRoute(RelayRoute form) {
-        String name = RelayNames.normalizePattern(form.getName());
+        String name = DomainHostNameUtils.normalizePattern(form.getName());
         RelayRouteMode mode = form.getMode();
         if (mode == null) {
             throw new IllegalArgumentException("Mode is required");
@@ -87,13 +88,13 @@ public class RelayRouteService {
         Integer upstreamPort = null;
         String answer = null;
         if (mode == RelayRouteMode.RELAY) {
-            if (RelayCatalog.parseAddress(settings.getRelayAdvertisedAddress()) == null) {
+            if (DnsRelayCatalog.parseAddress(settings.getRelayAdvertisedAddress()) == null) {
                 throw new IllegalArgumentException("Set the address clients should receive before adding a relay route");
             }
             upstreamHost = normalizeHost(form.getUpstreamHost());
             if (upstreamHost != null) {
-                InetAddress upstreamAddress = RelayCatalog.parseAddress(upstreamHost);
-                InetAddress advertised = RelayCatalog.parseAddress(settings.getRelayAdvertisedAddress());
+                InetAddress upstreamAddress = DnsRelayCatalog.parseAddress(upstreamHost);
+                InetAddress advertised = DnsRelayCatalog.parseAddress(settings.getRelayAdvertisedAddress());
                 if (upstreamAddress != null && upstreamAddress.equals(advertised)) {
                     String msg =  "That address is this server. Leave the upstream host empty to use the real address of the name";
                     throw new IllegalArgumentException(msg);
@@ -104,7 +105,7 @@ public class RelayRouteService {
                 HostPort.parsePort(Integer.toString(upstreamPort));
             }
         } else {
-            InetAddress ip = RelayCatalog.parseAddress(form.getAnswerAddress());
+            InetAddress ip = DnsRelayCatalog.parseAddress(form.getAnswerAddress());
             if (ip == null) {
                 throw new IllegalArgumentException("Address mode requires a single IP");
             }
@@ -195,7 +196,7 @@ public class RelayRouteService {
         }
         UpstreamDnsEndpoint.parse(form.getRelayUpstreamResolver());
         if (StringUtils.isNotBlank(form.getRelayAdvertisedAddress())
-                && RelayCatalog.parseAddress(form.getRelayAdvertisedAddress()) == null) {
+                && DnsRelayCatalog.parseAddress(form.getRelayAdvertisedAddress()) == null) {
             throw new IllegalArgumentException("Client address must be a single IP");
         }
         form.setRelayAdvertisedAddress(StringUtils.trimToNull(form.getRelayAdvertisedAddress()));

@@ -69,7 +69,7 @@ import io.github.connellite.proxy.model.UpstreamProxyType;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.proxy.http.ProxyTlsService;
 import io.github.connellite.proxy.service.HttpStripHeaderService;
-import io.github.connellite.proxy.dns.RelayRouteService;
+import io.github.connellite.proxy.dns.DnsRelayRouteService;
 import io.github.connellite.proxy.dns.relay.RelayAllowService;
 import io.github.connellite.proxy.dns.server.DnsAllowService;
 import io.github.connellite.proxy.util.HostPort;
@@ -139,7 +139,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final TlsStatusMapper tlsStatusMapper;
     private final AdminRpcManualMapper adminRpcManualMapper;
     private final ZoneId appZoneId;
-    private final RelayRouteService relayRouteService;
+    private final DnsRelayRouteService dnsRelayRouteService;
     private final RelayAllowService relayAllowService;
     private final DnsAllowService dnsAllowService;
     private final ProxyAllowService proxyAllowService;
@@ -208,7 +208,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public DashboardDnsGWTDTO getDashboardDns() {
         AppSettings settings = settingsService.get();
-        List<RelayRoute> routes = relayRouteService.findAll();
+        List<RelayRoute> routes = dnsRelayRouteService.findAll();
         DashboardDnsGWTDTO dto = new DashboardDnsGWTDTO();
         dto.setDnsRunning(relayDnsServer.isRunning());
         dto.setTcpRunning(relayTcpServer.isRunning());
@@ -715,7 +715,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
         for (RelayTcpAllow allow : relayAllowService.tcpAllows()) {
             page.getTcpAllows().add(allowRow(allow.getId(), allow.getCidr()));
         }
-        for (RelayRoute route : relayRouteService.findAll()) {
+        for (RelayRoute route : dnsRelayRouteService.findAll()) {
             page.getRoutes().add(toRow(route));
         }
         return page;
@@ -746,7 +746,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             settings.setRelayDoqPort(form.getDoqPort());
             settings.setRelayAdvertisedAddress(form.getAdvertisedAddress());
             settings.setRelayUpstreamResolver(form.getUpstreamResolver());
-            relayRouteService.saveSettings(settings);
+            dnsRelayRouteService.saveSettings(settings);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to save relay settings", ex);
         }
@@ -764,7 +764,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             route.setUpstreamPort(portOrNull(row.getUpstreamPort()));
             route.setAnswerAddress(row.getAnswerAddress());
             route.setEnabled(row.isEnabled());
-            relayRouteService.saveRoute(route);
+            dnsRelayRouteService.saveRoute(route);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to save relay route", ex);
         }
@@ -906,7 +906,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public void deleteRelayRoute(long id) throws AdminRpcException {
         try {
-            relayRouteService.delete(id);
+            dnsRelayRouteService.delete(id);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to delete relay route", ex);
         }

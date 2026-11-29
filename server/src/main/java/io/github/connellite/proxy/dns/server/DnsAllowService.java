@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.dns.server;
 
-import io.github.connellite.proxy.dns.RelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.model.DnsAllow;
 import io.github.connellite.proxy.model.Doh3Allow;
 import io.github.connellite.proxy.model.DohAllow;
@@ -31,7 +31,7 @@ public class DnsAllowService {
     private final Doh3AllowRepository doh3Repository;
     private final DotAllowRepository dotRepository;
     private final DoqAllowRepository doqRepository;
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
 
     @Transactional(readOnly = true)
     public List<DnsAllow> dnsAllows() {

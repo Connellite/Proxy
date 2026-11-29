@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.dns.relay;
 
-import io.github.connellite.proxy.dns.RelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.model.RelayTcpAllow;
 import io.github.connellite.proxy.repository.RelayTcpAllowRepository;
 import io.github.connellite.proxy.util.AllowNetworks;
@@ -17,7 +17,7 @@ import java.util.List;
 public class RelayAllowService {
 
     private final RelayTcpAllowRepository tcpRepository;
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
 
     @Transactional(readOnly = true)
     public List<RelayTcpAllow> tcpAllows() {

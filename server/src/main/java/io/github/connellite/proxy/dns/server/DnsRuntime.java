@@ -1,8 +1,8 @@
 package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.ServerListener;
-import io.github.connellite.proxy.dns.RelayCatalog;
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.proxy.http.ProxyTlsService;
 import io.github.connellite.proxy.service.SettingsService;
 import io.netty.handler.codec.quic.QuicSslContext;
@@ -18,7 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DnsRuntime {
 
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final SettingsService settingsService;
     private final ProxyTlsService tlsService;
     private final DnsServer dnsServer;
@@ -30,7 +30,7 @@ public class DnsRuntime {
     public void restartDns() {
         catalog.reload();
         dnsServer.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.dnsEnabled()) {
             log.info("DNS relay disabled");
             return;
@@ -45,7 +45,7 @@ public class DnsRuntime {
     public void restartDoh() {
         catalog.reload();
         dohServer.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.dohEnabled()) {
             log.info("DoH disabled");
             return;
@@ -60,7 +60,7 @@ public class DnsRuntime {
     public void restartDoh3() {
         catalog.reload();
         doh3Server.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.doh3Enabled()) {
             log.info("DoH3 disabled");
             return;
@@ -75,7 +75,7 @@ public class DnsRuntime {
     public void restartDot() {
         catalog.reload();
         dotServer.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.dotEnabled()) {
             log.info("DoT disabled");
             return;
@@ -90,7 +90,7 @@ public class DnsRuntime {
     public void restartDoq() {
         catalog.reload();
         doqServer.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.doqEnabled()) {
             log.info("DoQ disabled");
             return;

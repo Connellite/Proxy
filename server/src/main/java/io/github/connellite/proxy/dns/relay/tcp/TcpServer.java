@@ -5,7 +5,7 @@ import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.proxy.IdleCloseHandler;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.dns.RelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class TcpServer implements ServerListener {
 
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final ProxyProperties properties;
     private final OutboundConnector outboundConnector;
     private final UpstreamProxyService upstreamProxyService;

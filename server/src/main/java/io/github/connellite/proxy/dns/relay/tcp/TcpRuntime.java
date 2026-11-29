@@ -1,7 +1,7 @@
 package io.github.connellite.proxy.dns.relay.tcp;
 
-import io.github.connellite.proxy.dns.RelayCatalog;
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelayCatalog;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -12,13 +12,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TcpRuntime {
 
-    private final RelayCatalog catalog;
+    private final DnsRelayCatalog catalog;
     private final TcpServer tcpServer;
 
     public void restart() {
         catalog.reload();
         tcpServer.stop();
-        RelaySnapshot snapshot = catalog.current();
+        DnsRelaySnapshot snapshot = catalog.current();
         if (!snapshot.tcpEnabled()) {
             log.info("TCP relay disabled");
             return;

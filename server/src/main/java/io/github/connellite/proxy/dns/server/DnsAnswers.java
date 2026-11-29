@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.dns.server;
 
-import io.github.connellite.proxy.dns.RelaySnapshot;
+import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import org.xbill.DNS.Type;
 
@@ -16,7 +16,7 @@ public enum DnsAnswers {
     NODATA,
     SERVFAIL;
 
-    public static DnsAnswers decide(RelaySnapshot.Route route, int type) {
+    public static DnsAnswers decide(DnsRelaySnapshot.Route route, int type) {
         if (route == null) {
             return FORWARD;
         }
@@ -24,7 +24,7 @@ public enum DnsAnswers {
         return decide(route, type, address);
     }
 
-    public static DnsAnswers decide(RelaySnapshot.Route route, int type, InetAddress relayAddress) {
+    public static DnsAnswers decide(DnsRelaySnapshot.Route route, int type, InetAddress relayAddress) {
         if (route == null) {
             return FORWARD;
         }

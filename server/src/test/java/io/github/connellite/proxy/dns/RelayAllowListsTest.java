@@ -20,7 +20,7 @@ class RelayAllowListsTest {
         dns.setCidr("203.0.113.0/24");
         DohAllow doh = new DohAllow();
         doh.setCidr("198.51.100.0/24");
-        RelaySnapshot snapshot = RelayCatalog.build(List.of(), List.of(dns), List.of(doh), List.of(), List.of(),
+        DnsRelaySnapshot snapshot = DnsRelayCatalog.build(List.of(), List.of(dns), List.of(doh), List.of(), List.of(),
                 List.of(), List.of(), new AppSettings());
 
         assertThat(snapshot.allows("UDP", listedOnDns)).isTrue();

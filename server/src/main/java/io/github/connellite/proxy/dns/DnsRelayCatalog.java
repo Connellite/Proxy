@@ -35,7 +35,7 @@ import java.util.function.Function;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RelayCatalog {
+public class DnsRelayCatalog {
 
     private final RelayRouteRepository repository;
     private final DnsAllowRepository dnsAllows;
@@ -47,16 +47,16 @@ public class RelayCatalog {
     private final SettingsService settingsService;
     private final PlatformTransactionManager transactionManager;
 
-    private volatile RelaySnapshot snapshot = RelaySnapshot.defaults();
+    private volatile DnsRelaySnapshot snapshot = DnsRelaySnapshot.defaults();
 
-    public RelaySnapshot current() {
+    public DnsRelaySnapshot current() {
         return snapshot;
     }
 
     public void reload() {
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         template.setReadOnly(true);
-        RelaySnapshot loaded = template.execute(status -> build(
+        DnsRelaySnapshot loaded = template.execute(status -> build(
                 repository.findAll(),
                 dnsAllows.findAllByOrderByCidrAsc(),
                 dohAllows.findAllByOrderByCidrAsc(),
@@ -70,17 +70,17 @@ public class RelayCatalog {
         }
     }
 
-    static RelaySnapshot build(List<RelayRoute> rows,
-                               List<DnsAllow> dnsRows,
-                               List<DohAllow> dohRows,
-                               List<Doh3Allow> doh3Rows,
-                               List<DotAllow> dotRows,
-                               List<DoqAllow> doqRows,
-                               List<RelayTcpAllow> tcpRows,
-                               AppSettings settings) {
+    static DnsRelaySnapshot build(List<RelayRoute> rows,
+                                  List<DnsAllow> dnsRows,
+                                  List<DohAllow> dohRows,
+                                  List<Doh3Allow> doh3Rows,
+                                  List<DotAllow> dotRows,
+                                  List<DoqAllow> doqRows,
+                                  List<RelayTcpAllow> tcpRows,
+                                  AppSettings settings) {
         InetAddress advertised = parseAddress(settings.getRelayAdvertisedAddress());
         UpstreamDnsEndpoint resolver = resolver(settings.getRelayUpstreamResolver());
-        List<RelaySnapshot.Route> routes = new ArrayList<>();
+        List<DnsRelaySnapshot.Route> routes = new ArrayList<>();
         for (RelayRoute row : rows) {
             if (!row.isEnabled() || row.getName() == null || row.getMode() == null) {
                 continue;
@@ -92,10 +92,10 @@ public class RelayCatalog {
                     continue;
                 }
             }
-            routes.add(new RelaySnapshot.Route(row.getName(), row.getMode(), row.getUpstreamHost(),
+            routes.add(new DnsRelaySnapshot.Route(row.getName(), row.getMode(), row.getUpstreamHost(),
                     row.getUpstreamPort(), answer));
         }
-        return RelaySnapshot.builder()
+        return DnsRelaySnapshot.builder()
                 .routes(routes)
                 .advertisedAddress(advertised)
                 .upstreamResolver(resolver)
