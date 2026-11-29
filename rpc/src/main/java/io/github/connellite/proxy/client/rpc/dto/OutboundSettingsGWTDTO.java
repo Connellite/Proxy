@@ -15,9 +15,15 @@ public class OutboundSettingsGWTDTO implements IsSerializable {
 
     /** 0 = OS default; 1–255 = set IP TTL on proxy outbound sockets. */
     private int outboundTtl;
-    private boolean clientHelloSplitEnabled;
-    private ClientHelloSplitModeGWT clientHelloSplitMode = ClientHelloSplitModeGWT.FIXED;
+    /** Site ClientHello after the handshake with an HTTP or SOCKS5 upstream. */
+    private boolean clientHelloSplitTunnelEnabled;
+    private ClientHelloSplitModeGWT clientHelloSplitTunnelMode = ClientHelloSplitModeGWT.FIXED;
     /** 1–1500, used by {@link ClientHelloSplitModeGWT#FIXED}. */
-    private int clientHelloSplitPosition = 1;
+    private int clientHelloSplitTunnelPosition = 1;
+    /** This proxy's ClientHello to an HTTPS upstream. */
+    private boolean clientHelloSplitUpstreamEnabled;
+    private ClientHelloSplitModeGWT clientHelloSplitUpstreamMode = ClientHelloSplitModeGWT.FIXED;
+    /** 1–1500, used by {@link ClientHelloSplitModeGWT#FIXED}. */
+    private int clientHelloSplitUpstreamPosition = 1;
     private boolean httpHeaderMangleEnabled;
 }

@@ -38,15 +38,12 @@ public class UpstreamProxiesPage extends Composite {
     private final FlowPanel tableHost = new FlowPanel();
     private final Label status = new Label();
     private final PlainIntegerBox outboundTtl = new PlainIntegerBox();
-    private final CheckBox clientHelloSplit = Forms.checkbox(AppMessages.UPSTREAM.clientHelloSplit());
-    private final EnumListBox<ClientHelloSplitModeGWT> splitMode = new EnumListBox<>(ClientHelloSplitModeGWT.values(),
-            new EnumListBox.Labels<ClientHelloSplitModeGWT>() {
-                @Override
-                public String label(ClientHelloSplitModeGWT value) {
-                    return AppMessages.splitMode(value);
-                }
-            });
-    private final PlainIntegerBox splitPosition = new PlainIntegerBox();
+    private final CheckBox tunnelSplit = Forms.checkbox(AppMessages.UPSTREAM.clientHelloSplitTunnel());
+    private final EnumListBox<ClientHelloSplitModeGWT> tunnelMode = splitModeBox();
+    private final PlainIntegerBox tunnelPosition = new PlainIntegerBox();
+    private final CheckBox upstreamSplit = Forms.checkbox(AppMessages.UPSTREAM.clientHelloSplitUpstream());
+    private final EnumListBox<ClientHelloSplitModeGWT> upstreamMode = splitModeBox();
+    private final PlainIntegerBox upstreamPosition = new PlainIntegerBox();
     private final CheckBox httpHeaderMangle = Forms.checkbox(AppMessages.UPSTREAM.httpHeaderMangle());
     private static final Templates TEMPLATES = GWT.create(Templates.class);
 
@@ -95,27 +92,18 @@ public class UpstreamProxiesPage extends Composite {
 
         outboundTtl.setMin(0);
         outboundTtl.setMax(255);
-        splitPosition.setMin(1);
-        splitPosition.setMax(1500);
-        splitMode.addChangeHandler(new ChangeHandler() {
-            @Override
-            public void onChange(ChangeEvent event) {
-                updateSplitFields();
-            }
-        });
-        clientHelloSplit.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
-            @Override
-            public void onValueChange(ValueChangeEvent<Boolean> event) {
-                updateSplitFields();
-            }
-        });
+        wireSplit(tunnelSplit, tunnelMode, tunnelPosition);
+        wireSplit(upstreamSplit, upstreamMode, upstreamPosition);
 
         root.add(header);
         root.add(hint);
         root.add(status);
         root.add(tableHost);
         root.add(ttlPanel(text));
-        root.add(clientHelloSplitPanel(text));
+        root.add(splitPanel(text.clientHelloSplitTunnel(), text.clientHelloSplitTunnelHint(),
+                tunnelSplit, tunnelMode, tunnelPosition));
+        root.add(splitPanel(text.clientHelloSplitUpstream(), text.clientHelloSplitUpstreamHint(),
+                upstreamSplit, upstreamMode, upstreamPosition));
         root.add(httpHeaderManglePanel(text));
         Button save = new Button(text.saveOutbound());
         save.setStyleName("primary");
@@ -143,18 +131,20 @@ public class UpstreamProxiesPage extends Composite {
         return panel;
     }
 
-    private FlowPanel clientHelloSplitPanel(UpstreamMessages text) {
+    private FlowPanel splitPanel(String title, String hint, CheckBox enabled,
+                                 EnumListBox<ClientHelloSplitModeGWT> mode, PlainIntegerBox position) {
         FlowPanel panel = new FlowPanel();
         panel.setStyleName("panel form");
-        panel.add(new HTML(UiTemplates.HEADINGS.h2(text.clientHelloSplit())));
-        panel.add(clientHelloSplit);
-        Label splitHint = new Label(text.clientHelloSplitHint());
+        panel.add(new HTML(UiTemplates.HEADINGS.h2(title)));
+        panel.add(enabled);
+        Label splitHint = new Label(hint);
         splitHint.setStyleName("muted");
         splitHint.getElement().getStyle().setProperty("marginBottom", "0.9rem");
         panel.add(splitHint);
+        UpstreamMessages text = AppMessages.UPSTREAM;
         panel.add(Forms.twoCol(
-                Forms.field(text.clientHelloSplitMode(), splitMode),
-                Forms.field(text.clientHelloSplitPosition(), splitPosition, text.clientHelloSplitPositionHint())));
+                Forms.field(text.clientHelloSplitMode(), mode),
+                Forms.field(text.clientHelloSplitPosition(), position, text.clientHelloSplitPositionHint())));
         return panel;
     }
 
@@ -174,29 +164,69 @@ public class UpstreamProxiesPage extends Composite {
             outbound = new OutboundSettingsGWTDTO();
         }
         outboundTtl.setIntValue(outbound.getOutboundTtl());
-        clientHelloSplit.setValue(outbound.isClientHelloSplitEnabled());
-        splitMode.select(outbound.getClientHelloSplitMode());
-        splitPosition.setIntValue(outbound.getClientHelloSplitPosition());
+        tunnelSplit.setValue(outbound.isClientHelloSplitTunnelEnabled());
+        tunnelMode.select(outbound.getClientHelloSplitTunnelMode());
+        tunnelPosition.setIntValue(outbound.getClientHelloSplitTunnelPosition());
+        upstreamSplit.setValue(outbound.isClientHelloSplitUpstreamEnabled());
+        upstreamMode.select(outbound.getClientHelloSplitUpstreamMode());
+        upstreamPosition.setIntValue(outbound.getClientHelloSplitUpstreamPosition());
         httpHeaderMangle.setValue(outbound.isHttpHeaderMangleEnabled());
-        updateSplitFields();
+        updateSplitFields(tunnelSplit, tunnelMode, tunnelPosition);
+        updateSplitFields(upstreamSplit, upstreamMode, upstreamPosition);
     }
 
     private OutboundSettingsGWTDTO collectOutbound() {
         OutboundSettingsGWTDTO dto = new OutboundSettingsGWTDTO();
         Integer ttl = outboundTtl.getIntValue();
-        Integer position = splitPosition.getIntValue();
         dto.setOutboundTtl(ttl == null ? 0 : ttl);
-        dto.setClientHelloSplitEnabled(clientHelloSplit.getValue());
-        dto.setClientHelloSplitMode(splitMode.selected());
-        dto.setClientHelloSplitPosition(position == null ? 1 : position);
+        dto.setClientHelloSplitTunnelEnabled(tunnelSplit.getValue());
+        dto.setClientHelloSplitTunnelMode(tunnelMode.selected());
+        dto.setClientHelloSplitTunnelPosition(positionOf(tunnelPosition));
+        dto.setClientHelloSplitUpstreamEnabled(upstreamSplit.getValue());
+        dto.setClientHelloSplitUpstreamMode(upstreamMode.selected());
+        dto.setClientHelloSplitUpstreamPosition(positionOf(upstreamPosition));
         dto.setHttpHeaderMangleEnabled(httpHeaderMangle.getValue());
         return dto;
     }
 
-    private void updateSplitFields() {
-        boolean enabled = clientHelloSplit.getValue();
-        splitMode.setEnabled(enabled);
-        splitPosition.setEnabled(enabled && splitMode.selected() == ClientHelloSplitModeGWT.FIXED);
+    private static int positionOf(PlainIntegerBox position) {
+        Integer value = position.getIntValue();
+        return value == null ? 1 : value;
+    }
+
+    private void wireSplit(final CheckBox enabled, final EnumListBox<ClientHelloSplitModeGWT> mode,
+                           final PlainIntegerBox position) {
+        position.setMin(1);
+        position.setMax(1500);
+        mode.addChangeHandler(new ChangeHandler() {
+            @Override
+            public void onChange(ChangeEvent event) {
+                updateSplitFields(enabled, mode, position);
+            }
+        });
+        enabled.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
+            @Override
+            public void onValueChange(ValueChangeEvent<Boolean> event) {
+                updateSplitFields(enabled, mode, position);
+            }
+        });
+    }
+
+    private static void updateSplitFields(CheckBox enabled, EnumListBox<ClientHelloSplitModeGWT> mode,
+                                          PlainIntegerBox position) {
+        boolean on = enabled.getValue();
+        mode.setEnabled(on);
+        position.setEnabled(on && mode.selected() == ClientHelloSplitModeGWT.FIXED);
+    }
+
+    private static EnumListBox<ClientHelloSplitModeGWT> splitModeBox() {
+        return new EnumListBox<>(ClientHelloSplitModeGWT.values(),
+                new EnumListBox.Labels<ClientHelloSplitModeGWT>() {
+                    @Override
+                    public String label(ClientHelloSplitModeGWT value) {
+                        return AppMessages.splitMode(value);
+                    }
+                });
     }
 
     private void load() {

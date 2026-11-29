@@ -25,9 +25,12 @@ public class ProxyProperties {
     /** Outbound IP TTL; 0 = OS default. Overridable in Settings UI. */
     private int outboundTtl = 0;
     /** Initial ClientHello split settings; overridable on the Upstream page. */
-    private boolean clientHelloSplitEnabled = false;
-    private String clientHelloSplitMode = "FIXED";
-    private int clientHelloSplitPosition = 1;
+    private boolean clientHelloSplitTunnelEnabled = false;
+    private String clientHelloSplitTunnelMode = "FIXED";
+    private int clientHelloSplitTunnelPosition = 1;
+    private boolean clientHelloSplitUpstreamEnabled = false;
+    private String clientHelloSplitUpstreamMode = "FIXED";
+    private int clientHelloSplitUpstreamPosition = 1;
     private boolean httpHeaderMangleEnabled = false;
     private int idleTimeoutSeconds = 300;
     /** SSH server probes (OpenSSH ClientAlive). A peer silent for about {@link #idleTimeoutSeconds} is closed. */

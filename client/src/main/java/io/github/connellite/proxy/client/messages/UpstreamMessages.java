@@ -127,11 +127,17 @@ public interface UpstreamMessages extends Messages {
     @Key("outboundTtlHint")
     String outboundTtlHint();
 
-    @Key("clientHelloSplit")
-    String clientHelloSplit();
+    @Key("clientHelloSplitTunnel")
+    String clientHelloSplitTunnel();
 
-    @Key("clientHelloSplitHint")
-    String clientHelloSplitHint();
+    @Key("clientHelloSplitTunnelHint")
+    String clientHelloSplitTunnelHint();
+
+    @Key("clientHelloSplitUpstream")
+    String clientHelloSplitUpstream();
+
+    @Key("clientHelloSplitUpstreamHint")
+    String clientHelloSplitUpstreamHint();
 
     @Key("clientHelloSplitMode")
     String clientHelloSplitMode();

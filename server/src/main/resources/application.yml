@@ -89,11 +89,15 @@ proxy:
   connect-timeout-ms: 15000
   # Outbound IP TTL (0 = OS default). Prefer the Upstream page; applies to proxy→direct/upstream sockets.
   outbound-ttl: 0
-  # Cut the first TLS handshake record to an HTTP/HTTPS/SOCKS5 upstream in two.
+  # Cut the site's first ClientHello after the handshake with an HTTP or SOCKS5 upstream.
   # Modes: FIXED, BEFORE_SNI, AFTER_SNI, MIDDLE_SNI, RANDOM_SNI. Position (1–1500) is used by FIXED.
-  client-hello-split-enabled: false
-  client-hello-split-mode: FIXED
-  client-hello-split-position: 1
+  client-hello-split-tunnel-enabled: false
+  client-hello-split-tunnel-mode: FIXED
+  client-hello-split-tunnel-position: 1
+  # Cut this proxy's ClientHello to an HTTPS upstream (SNI of the upstream host).
+  client-hello-split-upstream-enabled: false
+  client-hello-split-upstream-mode: FIXED
+  client-hello-split-upstream-position: 1
   # Extra space, hoSt, no space after the colon and mixed-case Host in plain HTTP to an upstream.
   http-header-mangle-enabled: false
   idle-timeout-seconds: 300

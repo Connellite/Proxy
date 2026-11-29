@@ -51,19 +51,26 @@ public class AdminRpcManualMapper {
     public OutboundSettingsGWTDTO toOutboundGWTDTO(AppSettings settings) {
         OutboundSettingsGWTDTO dto = new OutboundSettingsGWTDTO();
         dto.setOutboundTtl(settings.getOutboundTtl());
-        dto.setClientHelloSplitEnabled(settings.isClientHelloSplitEnabled());
-        dto.setClientHelloSplitMode(ClientHelloSplitModeGWT.fromWire(settings.getClientHelloSplitMode()));
-        dto.setClientHelloSplitPosition(settings.getClientHelloSplitPosition());
+        dto.setClientHelloSplitTunnelEnabled(settings.isClientHelloSplitTunnelEnabled());
+        dto.setClientHelloSplitTunnelMode(ClientHelloSplitModeGWT.fromWire(settings.getClientHelloSplitTunnelMode()));
+        dto.setClientHelloSplitTunnelPosition(settings.getClientHelloSplitTunnelPosition());
+        dto.setClientHelloSplitUpstreamEnabled(settings.isClientHelloSplitUpstreamEnabled());
+        dto.setClientHelloSplitUpstreamMode(ClientHelloSplitModeGWT.fromWire(settings.getClientHelloSplitUpstreamMode()));
+        dto.setClientHelloSplitUpstreamPosition(settings.getClientHelloSplitUpstreamPosition());
         dto.setHttpHeaderMangleEnabled(settings.isHttpHeaderMangleEnabled());
         return dto;
     }
 
     public void applyOutbound(AppSettings settings, OutboundSettingsGWTDTO form) {
         settings.setOutboundTtl(form.getOutboundTtl());
-        settings.setClientHelloSplitEnabled(form.isClientHelloSplitEnabled());
-        ClientHelloSplitModeGWT mode = form.getClientHelloSplitMode();
-        settings.setClientHelloSplitMode(ClientHelloSplitMode.fromWire(mode == null ? null : mode.name()).name());
-        settings.setClientHelloSplitPosition(form.getClientHelloSplitPosition());
+        settings.setClientHelloSplitTunnelEnabled(form.isClientHelloSplitTunnelEnabled());
+        ClientHelloSplitModeGWT tunnelMode = form.getClientHelloSplitTunnelMode();
+        settings.setClientHelloSplitTunnelMode(ClientHelloSplitMode.fromWire(tunnelMode == null ? null : tunnelMode.name()).name());
+        settings.setClientHelloSplitTunnelPosition(form.getClientHelloSplitTunnelPosition());
+        settings.setClientHelloSplitUpstreamEnabled(form.isClientHelloSplitUpstreamEnabled());
+        ClientHelloSplitModeGWT upstreamMode = form.getClientHelloSplitUpstreamMode();
+        settings.setClientHelloSplitUpstreamMode(ClientHelloSplitMode.fromWire(upstreamMode == null ? null : upstreamMode.name()).name());
+        settings.setClientHelloSplitUpstreamPosition(form.getClientHelloSplitUpstreamPosition());
         settings.setHttpHeaderMangleEnabled(form.isHttpHeaderMangleEnabled());
     }
 

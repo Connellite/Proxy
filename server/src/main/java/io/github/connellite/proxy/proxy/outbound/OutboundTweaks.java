@@ -6,18 +6,19 @@ import io.netty.channel.ChannelPipeline;
 /**
  * DPI tweaks for sockets this proxy opens to an upstream, read once per connection.
  */
-record OutboundTweaks(
-        boolean clientHelloSplit,
-        ClientHelloSplitMode splitMode,
-        int splitPosition,
-        boolean httpHeaderMangle
+record OutboundTweaks(boolean tunnelSplit, ClientHelloSplitMode tunnelMode,
+                      int tunnelPosition, boolean upstreamSplit, ClientHelloSplitMode upstreamMode,
+                      int upstreamPosition, boolean httpHeaderMangle
 ) {
 
     static OutboundTweaks from(AppSettings settings) {
         return new OutboundTweaks(
-                settings.isClientHelloSplitEnabled(),
-                ClientHelloSplitMode.fromWire(settings.getClientHelloSplitMode()),
-                settings.getClientHelloSplitPosition(),
+                settings.isClientHelloSplitTunnelEnabled(),
+                ClientHelloSplitMode.fromWire(settings.getClientHelloSplitTunnelMode()),
+                settings.getClientHelloSplitTunnelPosition(),
+                settings.isClientHelloSplitUpstreamEnabled(),
+                ClientHelloSplitMode.fromWire(settings.getClientHelloSplitUpstreamMode()),
+                settings.getClientHelloSplitUpstreamPosition(),
                 settings.isHttpHeaderMangleEnabled());
     }
 
@@ -33,8 +34,12 @@ record OutboundTweaks(
         if (httpHeaderMangle && !upstreamTls) {
             HttpHeaderMangleEncoder.enable(pipeline.channel());
         }
-        if (clientHelloSplit) {
-            pipeline.addFirst(new ClientHelloSplitHandler(splitMode, splitPosition, upstreamTls));
+        if (upstreamTls) {
+            if (upstreamSplit) {
+                pipeline.addFirst(new ClientHelloSplitHandler(upstreamMode, upstreamPosition, true));
+            }
+        } else if (tunnelSplit) {
+            pipeline.addFirst(new ClientHelloSplitHandler(tunnelMode, tunnelPosition, false));
         }
     }
 }

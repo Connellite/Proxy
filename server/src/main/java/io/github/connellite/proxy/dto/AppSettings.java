@@ -109,14 +109,23 @@ public class AppSettings {
      */
     private int outboundTtl = 0;
 
-    /** Cut the first TLS handshake record on sockets to an upstream into two records. */
-    private boolean clientHelloSplitEnabled = false;
+    /** Cut the site's first ClientHello after the handshake with an HTTP or SOCKS5 upstream. */
+    private boolean clientHelloSplitTunnelEnabled = false;
 
-    /** {@code ClientHelloSplitMode} name. */
-    private String clientHelloSplitMode = "FIXED";
+    /** {@code ClientHelloSplitMode} name for the tunnel cut. */
+    private String clientHelloSplitTunnelMode = "FIXED";
 
-    /** Offset inside the record fragment for the fixed mode, 1–1500. */
-    private int clientHelloSplitPosition = 1;
+    /** Offset inside the record fragment for the tunnel fixed mode, 1–1500. */
+    private int clientHelloSplitTunnelPosition = 1;
+
+    /** Cut this proxy's ClientHello to an HTTPS upstream. */
+    private boolean clientHelloSplitUpstreamEnabled = false;
+
+    /** {@code ClientHelloSplitMode} name for the upstream handshake cut. */
+    private String clientHelloSplitUpstreamMode = "FIXED";
+
+    /** Offset inside the record fragment for the upstream handshake fixed mode, 1–1500. */
+    private int clientHelloSplitUpstreamPosition = 1;
 
     /** Extra space, {@code hoSt}, no space after the colon and mixed-case value in plain HTTP to an upstream. */
     private boolean httpHeaderMangleEnabled = false;

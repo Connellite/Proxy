@@ -61,12 +61,10 @@ public class SettingsService {
         if (settings.getOutboundTtl() < 0 || settings.getOutboundTtl() > 255) {
             throw new IllegalArgumentException("Outbound TTL must be between 0 and 255 (0 = OS default)");
         }
-        if (settings.getClientHelloSplitPosition() < TlsRecordSplitter.MIN_POSITION
-                || settings.getClientHelloSplitPosition() > TlsRecordSplitter.MAX_POSITION) {
-            throw new IllegalArgumentException("ClientHello split position must be between "
-                    + TlsRecordSplitter.MIN_POSITION + " and " + TlsRecordSplitter.MAX_POSITION);
-        }
-        settings.setClientHelloSplitMode(ClientHelloSplitMode.fromWire(settings.getClientHelloSplitMode()).name());
+        checkSplitPosition(settings.getClientHelloSplitTunnelPosition());
+        checkSplitPosition(settings.getClientHelloSplitUpstreamPosition());
+        settings.setClientHelloSplitTunnelMode(ClientHelloSplitMode.fromWire(settings.getClientHelloSplitTunnelMode()).name());
+        settings.setClientHelloSplitUpstreamMode(ClientHelloSplitMode.fromWire(settings.getClientHelloSplitUpstreamMode()).name());
         repository.saveAll(toEntries(settings));
         // Publish before other afterCommit callbacks. They restart listeners and must not
         // read the previous cache; afterCompletion still drops it so the next get() loads the database.
@@ -155,9 +153,12 @@ public class SettingsService {
         settings.setSshBindHost(properties.getSsh().getBindHost());
         settings.setSshPort(properties.getSsh().getPort());
         settings.setOutboundTtl(properties.getOutboundTtl());
-        settings.setClientHelloSplitEnabled(properties.isClientHelloSplitEnabled());
-        settings.setClientHelloSplitMode(properties.getClientHelloSplitMode());
-        settings.setClientHelloSplitPosition(properties.getClientHelloSplitPosition());
+        settings.setClientHelloSplitTunnelEnabled(properties.isClientHelloSplitTunnelEnabled());
+        settings.setClientHelloSplitTunnelMode(properties.getClientHelloSplitTunnelMode());
+        settings.setClientHelloSplitTunnelPosition(properties.getClientHelloSplitTunnelPosition());
+        settings.setClientHelloSplitUpstreamEnabled(properties.isClientHelloSplitUpstreamEnabled());
+        settings.setClientHelloSplitUpstreamMode(properties.getClientHelloSplitUpstreamMode());
+        settings.setClientHelloSplitUpstreamPosition(properties.getClientHelloSplitUpstreamPosition());
         settings.setHttpHeaderMangleEnabled(properties.isHttpHeaderMangleEnabled());
         settings.setRelayUpstreamResolver("1.1.1.1:53");
         return settings;
@@ -209,9 +210,12 @@ public class SettingsService {
         settings.setRelayAdvertisedAddress(StringUtils.trimToNull(map.get(ConfigEntry.RELAY_ADVERTISED_ADDRESS)));
         settings.setRelayUpstreamResolver(ParseUtils.parseString(map.get(ConfigEntry.RELAY_UPSTREAM_RESOLVER), settings.getRelayUpstreamResolver()));
         settings.setOutboundTtl(ParseUtils.parseInt(map.get(ConfigEntry.OUTBOUND_TTL), settings.getOutboundTtl()));
-        settings.setClientHelloSplitEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_ENABLED), settings.isClientHelloSplitEnabled()));
-        settings.setClientHelloSplitMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_MODE), settings.getClientHelloSplitMode()));
-        settings.setClientHelloSplitPosition(ParseUtils.parseInt(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_POSITION), settings.getClientHelloSplitPosition()));
+        settings.setClientHelloSplitTunnelEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED), settings.isClientHelloSplitTunnelEnabled()));
+        settings.setClientHelloSplitTunnelMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE), settings.getClientHelloSplitTunnelMode()));
+        settings.setClientHelloSplitTunnelPosition(ParseUtils.parseInt(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_POSITION), settings.getClientHelloSplitTunnelPosition()));
+        settings.setClientHelloSplitUpstreamEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_ENABLED), settings.isClientHelloSplitUpstreamEnabled()));
+        settings.setClientHelloSplitUpstreamMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_MODE), settings.getClientHelloSplitUpstreamMode()));
+        settings.setClientHelloSplitUpstreamPosition(ParseUtils.parseInt(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_POSITION), settings.getClientHelloSplitUpstreamPosition()));
         settings.setHttpHeaderMangleEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.HTTP_HEADER_MANGLE_ENABLED), settings.isHttpHeaderMangleEnabled()));
         settings.setBytesUpTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_UP_TOTAL), 0L));
         settings.setBytesDownTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_DOWN_TOTAL), 0L));
@@ -263,13 +267,23 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.RELAY_ADVERTISED_ADDRESS, settings.getRelayAdvertisedAddress()));
         entries.add(new ConfigEntry(ConfigEntry.RELAY_UPSTREAM_RESOLVER, settings.getRelayUpstreamResolver()));
         entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_TTL, Integer.toString(settings.getOutboundTtl())));
-        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_ENABLED, Boolean.toString(settings.isClientHelloSplitEnabled())));
-        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_MODE, settings.getClientHelloSplitMode()));
-        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_POSITION, Integer.toString(settings.getClientHelloSplitPosition())));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED, Boolean.toString(settings.isClientHelloSplitTunnelEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE, settings.getClientHelloSplitTunnelMode()));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_POSITION, Integer.toString(settings.getClientHelloSplitTunnelPosition())));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_ENABLED, Boolean.toString(settings.isClientHelloSplitUpstreamEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_MODE, settings.getClientHelloSplitUpstreamMode()));
+        entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_POSITION, Integer.toString(settings.getClientHelloSplitUpstreamPosition())));
         entries.add(new ConfigEntry(ConfigEntry.HTTP_HEADER_MANGLE_ENABLED, Boolean.toString(settings.isHttpHeaderMangleEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_UP_TOTAL, Long.toString(settings.getBytesUpTotal())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_DOWN_TOTAL, Long.toString(settings.getBytesDownTotal())));
         return entries;
+    }
+
+    private static void checkSplitPosition(int position) {
+        if (position < TlsRecordSplitter.MIN_POSITION || position > TlsRecordSplitter.MAX_POSITION) {
+            throw new IllegalArgumentException("ClientHello split position must be between "
+                    + TlsRecordSplitter.MIN_POSITION + " and " + TlsRecordSplitter.MAX_POSITION);
+        }
     }
 
     private static Map<String, String> toMap(List<ConfigEntry> entries) {
