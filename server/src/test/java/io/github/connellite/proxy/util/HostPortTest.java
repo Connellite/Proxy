@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.util;
 
 import org.junit.jupiter.api.Test;
 
@@ -25,14 +25,5 @@ class HostPortTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> HostPort.parse("dns.example:0", 53))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void addressIsALiteralAndNotAnyLocal() {
-        assertThat(RelayCatalog.parseAddress("203.0.113.10")).isNotNull();
-        assertThat(RelayCatalog.parseAddress("2001:db8::1")).isNotNull();
-        assertThat(RelayCatalog.parseAddress("example.com")).isNull();
-        assertThat(RelayCatalog.parseAddress("0.0.0.0")).isNull();
-        assertThat(RelayCatalog.parseAddress("::")).isNull();
     }
 }

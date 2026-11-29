@@ -1,13 +1,21 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.dns;
 
 import com.google.common.net.InetAddresses;
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dto.AppSettings;
-import io.github.connellite.proxy.model.RelayDnsAllow;
+import io.github.connellite.proxy.model.DnsAllow;
+import io.github.connellite.proxy.model.Doh3Allow;
+import io.github.connellite.proxy.model.DohAllow;
+import io.github.connellite.proxy.model.DoqAllow;
+import io.github.connellite.proxy.model.DotAllow;
 import io.github.connellite.proxy.model.RelayRoute;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import io.github.connellite.proxy.model.RelayTcpAllow;
-import io.github.connellite.proxy.repository.RelayDnsAllowRepository;
+import io.github.connellite.proxy.repository.DnsAllowRepository;
+import io.github.connellite.proxy.repository.Doh3AllowRepository;
+import io.github.connellite.proxy.repository.DohAllowRepository;
+import io.github.connellite.proxy.repository.DoqAllowRepository;
+import io.github.connellite.proxy.repository.DotAllowRepository;
 import io.github.connellite.proxy.repository.RelayRouteRepository;
 import io.github.connellite.proxy.repository.RelayTcpAllowRepository;
 import io.github.connellite.proxy.service.SettingsService;
@@ -21,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /** Hot path for DNS and TCP. Rebuilt from the table after a commit. */
 @Slf4j
@@ -29,7 +38,11 @@ import java.util.List;
 public class RelayCatalog {
 
     private final RelayRouteRepository repository;
-    private final RelayDnsAllowRepository dnsAllows;
+    private final DnsAllowRepository dnsAllows;
+    private final DohAllowRepository dohAllows;
+    private final Doh3AllowRepository doh3Allows;
+    private final DotAllowRepository dotAllows;
+    private final DoqAllowRepository doqAllows;
     private final RelayTcpAllowRepository tcpAllows;
     private final SettingsService settingsService;
     private final PlatformTransactionManager transactionManager;
@@ -46,6 +59,10 @@ public class RelayCatalog {
         RelaySnapshot loaded = template.execute(status -> build(
                 repository.findAll(),
                 dnsAllows.findAllByOrderByCidrAsc(),
+                dohAllows.findAllByOrderByCidrAsc(),
+                doh3Allows.findAllByOrderByCidrAsc(),
+                dotAllows.findAllByOrderByCidrAsc(),
+                doqAllows.findAllByOrderByCidrAsc(),
                 tcpAllows.findAllByOrderByCidrAsc(),
                 settingsService.get()));
         if (loaded != null) {
@@ -53,7 +70,14 @@ public class RelayCatalog {
         }
     }
 
-    static RelaySnapshot build(List<RelayRoute> rows, List<RelayDnsAllow> dnsRows, List<RelayTcpAllow> tcpRows, AppSettings settings) {
+    static RelaySnapshot build(List<RelayRoute> rows,
+                               List<DnsAllow> dnsRows,
+                               List<DohAllow> dohRows,
+                               List<Doh3Allow> doh3Rows,
+                               List<DotAllow> dotRows,
+                               List<DoqAllow> doqRows,
+                               List<RelayTcpAllow> tcpRows,
+                               AppSettings settings) {
         InetAddress advertised = parseAddress(settings.getRelayAdvertisedAddress());
         UpstreamDnsEndpoint resolver = resolver(settings.getRelayUpstreamResolver());
         List<RelaySnapshot.Route> routes = new ArrayList<>();
@@ -93,18 +117,18 @@ public class RelayCatalog {
                 .doh3Enabled(settings.isRelayDoh3Enabled())
                 .doh3BindHost(settings.getRelayDoh3BindHost())
                 .doh3Port(settings.getRelayDoh3Port())
-                .dnsAllow(dnsNetworks(dnsRows))
-                .tcpAllow(tcpNetworks(tcpRows))
+                .dnsAllow(cidrs(dnsRows, DnsAllow::getCidr))
+                .dohAllow(cidrs(dohRows, DohAllow::getCidr))
+                .doh3Allow(cidrs(doh3Rows, Doh3Allow::getCidr))
+                .dotAllow(cidrs(dotRows, DotAllow::getCidr))
+                .doqAllow(cidrs(doqRows, DoqAllow::getCidr))
+                .tcpAllow(cidrs(tcpRows, RelayTcpAllow::getCidr))
                 .tcpUseUpstream(settings.isRelayTcpUseUpstream())
                 .build();
     }
 
-    private static AllowNetworks dnsNetworks(List<RelayDnsAllow> rows) {
-        return networks(rows == null ? List.of() : rows.stream().map(RelayDnsAllow::getCidr).toList());
-    }
-
-    private static AllowNetworks tcpNetworks(List<RelayTcpAllow> rows) {
-        return networks(rows == null ? List.of() : rows.stream().map(RelayTcpAllow::getCidr).toList());
+    private static <T> AllowNetworks cidrs(List<T> rows, Function<T, String> cidr) {
+        return networks(rows == null ? List.of() : rows.stream().map(cidr).toList());
     }
 
     private static AllowNetworks networks(List<String> cidrs) {

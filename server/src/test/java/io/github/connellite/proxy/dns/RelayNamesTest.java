@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.dns;
 
 import io.github.connellite.proxy.model.RelayRouteMode;
 import org.junit.jupiter.api.Test;

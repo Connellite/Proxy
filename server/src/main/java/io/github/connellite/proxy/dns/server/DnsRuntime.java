@@ -1,8 +1,8 @@
 package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.ServerListener;
-import io.github.connellite.proxy.dns.relay.RelayCatalog;
-import io.github.connellite.proxy.dns.relay.RelaySnapshot;
+import io.github.connellite.proxy.dns.RelayCatalog;
+import io.github.connellite.proxy.dns.RelaySnapshot;
 import io.github.connellite.proxy.proxy.http.ProxyTlsService;
 import io.github.connellite.proxy.service.SettingsService;
 import io.netty.handler.codec.quic.QuicSslContext;

@@ -25,15 +25,15 @@ import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/** One network allowed to query DNS, DoH, DoH3, DoT, and DoQ. An empty table allows every address. */
+/** One network allowed to query DNS-over-TLS. An empty table allows every address. */
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "RELAY_DNS_ALLOW", uniqueConstraints = @UniqueConstraint(name = "UK_RELAY_DNS_ALLOW_CIDR", columnNames = "CIDR"))
+@Table(name = "DOT_ALLOW", uniqueConstraints = @UniqueConstraint(name = "UK_DOT_ALLOW_CIDR", columnNames = "CIDR"))
 @Cacheable
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-public class RelayDnsAllow {
+public class DotAllow {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -55,7 +55,11 @@ import io.github.connellite.proxy.model.HttpStripHeader;
 import io.github.connellite.proxy.model.SftpAccess;
 import io.github.connellite.proxy.model.ProxyAllow;
 import io.github.connellite.proxy.model.ProxyUser;
-import io.github.connellite.proxy.model.RelayDnsAllow;
+import io.github.connellite.proxy.model.DnsAllow;
+import io.github.connellite.proxy.model.Doh3Allow;
+import io.github.connellite.proxy.model.DohAllow;
+import io.github.connellite.proxy.model.DoqAllow;
+import io.github.connellite.proxy.model.DotAllow;
 import io.github.connellite.proxy.model.RelayRoute;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import io.github.connellite.proxy.model.RelayTcpAllow;
@@ -65,9 +69,10 @@ import io.github.connellite.proxy.model.UpstreamProxyType;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.proxy.http.ProxyTlsService;
 import io.github.connellite.proxy.service.HttpStripHeaderService;
-import io.github.connellite.proxy.dns.relay.HostPort;
+import io.github.connellite.proxy.dns.RelayRouteService;
 import io.github.connellite.proxy.dns.relay.RelayAllowService;
-import io.github.connellite.proxy.dns.relay.RelayRouteService;
+import io.github.connellite.proxy.dns.server.DnsAllowService;
+import io.github.connellite.proxy.util.HostPort;
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dns.server.DnsServer;
 import io.github.connellite.proxy.dns.server.Doh3Server;
@@ -136,6 +141,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final ZoneId appZoneId;
     private final RelayRouteService relayRouteService;
     private final RelayAllowService relayAllowService;
+    private final DnsAllowService dnsAllowService;
     private final ProxyAllowService proxyAllowService;
     private final QueryLog relayQueryLog;
     private final TcpSessionLog relayTcpSessionLog;
@@ -691,8 +697,20 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
                 settings.getRelayDnsBindHost(), settings.getRelayTcpBindHost(),
                 settings.getRelayDohBindHost(), settings.getRelayDoh3BindHost(),
                 settings.getRelayDotBindHost(), settings.getRelayDoqBindHost())));
-        for (RelayDnsAllow allow : relayAllowService.dnsAllows()) {
+        for (DnsAllow allow : dnsAllowService.dnsAllows()) {
             page.getDnsAllows().add(allowRow(allow.getId(), allow.getCidr()));
+        }
+        for (DohAllow allow : dnsAllowService.dohAllows()) {
+            page.getDohAllows().add(allowRow(allow.getId(), allow.getCidr()));
+        }
+        for (Doh3Allow allow : dnsAllowService.doh3Allows()) {
+            page.getDoh3Allows().add(allowRow(allow.getId(), allow.getCidr()));
+        }
+        for (DotAllow allow : dnsAllowService.dotAllows()) {
+            page.getDotAllows().add(allowRow(allow.getId(), allow.getCidr()));
+        }
+        for (DoqAllow allow : dnsAllowService.doqAllows()) {
+            page.getDoqAllows().add(allowRow(allow.getId(), allow.getCidr()));
         }
         for (RelayTcpAllow allow : relayAllowService.tcpAllows()) {
             page.getTcpAllows().add(allowRow(allow.getId(), allow.getCidr()));
@@ -755,7 +773,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public void saveRelayDnsAllow(String cidr) throws AdminRpcException {
         try {
-            relayAllowService.saveDns(cidr);
+            dnsAllowService.saveDns(cidr);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to save DNS allowlist entry", ex);
         }
@@ -764,9 +782,81 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public void deleteRelayDnsAllow(long id) throws AdminRpcException {
         try {
-            relayAllowService.deleteDns(id);
+            dnsAllowService.deleteDns(id);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to delete DNS allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void saveRelayDohAllow(String cidr) throws AdminRpcException {
+        try {
+            dnsAllowService.saveDoh(cidr);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save DoH allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void deleteRelayDohAllow(long id) throws AdminRpcException {
+        try {
+            dnsAllowService.deleteDoh(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to delete DoH allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void saveRelayDoh3Allow(String cidr) throws AdminRpcException {
+        try {
+            dnsAllowService.saveDoh3(cidr);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save DoH3 allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void deleteRelayDoh3Allow(long id) throws AdminRpcException {
+        try {
+            dnsAllowService.deleteDoh3(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to delete DoH3 allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void saveRelayDotAllow(String cidr) throws AdminRpcException {
+        try {
+            dnsAllowService.saveDot(cidr);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save DoT allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void deleteRelayDotAllow(long id) throws AdminRpcException {
+        try {
+            dnsAllowService.deleteDot(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to delete DoT allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void saveRelayDoqAllow(String cidr) throws AdminRpcException {
+        try {
+            dnsAllowService.saveDoq(cidr);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save DoQ allowlist entry", ex);
+        }
+    }
+
+    @Override
+    public void deleteRelayDoqAllow(long id) throws AdminRpcException {
+        try {
+            dnsAllowService.deleteDoq(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to delete DoQ allowlist entry", ex);
         }
     }
 

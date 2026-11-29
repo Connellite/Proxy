@@ -37,6 +37,10 @@ public class RelayPageGWTDTO implements IsSerializable {
     private String upstreamResolver;
     private List<String> bindHostOptions = new ArrayList<>();
     private List<RelayAllowRowGWTDTO> dnsAllows = new ArrayList<>();
+    private List<RelayAllowRowGWTDTO> dohAllows = new ArrayList<>();
+    private List<RelayAllowRowGWTDTO> doh3Allows = new ArrayList<>();
+    private List<RelayAllowRowGWTDTO> dotAllows = new ArrayList<>();
+    private List<RelayAllowRowGWTDTO> doqAllows = new ArrayList<>();
     private List<RelayAllowRowGWTDTO> tcpAllows = new ArrayList<>();
     private List<RelayRouteRowGWTDTO> routes = new ArrayList<>();
 }

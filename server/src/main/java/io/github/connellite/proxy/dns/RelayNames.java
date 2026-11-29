@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.dns;
 
 import com.google.common.net.InternetDomainName;
 import lombok.experimental.UtilityClass;

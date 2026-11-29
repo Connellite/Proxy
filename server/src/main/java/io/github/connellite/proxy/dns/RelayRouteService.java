@@ -1,7 +1,8 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.dns;
 
-import io.github.connellite.proxy.dns.server.DnsRuntime;
 import io.github.connellite.proxy.dns.relay.tcp.TcpRuntime;
+import io.github.connellite.proxy.dns.server.DnsRuntime;
+import io.github.connellite.proxy.util.HostPort;
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.model.RelayRoute;

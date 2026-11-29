@@ -117,6 +117,22 @@ public interface AdminService extends RemoteService {
 
     void deleteRelayDnsAllow(long id) throws AdminRpcException;
 
+    void saveRelayDohAllow(String cidr) throws AdminRpcException;
+
+    void deleteRelayDohAllow(long id) throws AdminRpcException;
+
+    void saveRelayDoh3Allow(String cidr) throws AdminRpcException;
+
+    void deleteRelayDoh3Allow(long id) throws AdminRpcException;
+
+    void saveRelayDotAllow(String cidr) throws AdminRpcException;
+
+    void deleteRelayDotAllow(long id) throws AdminRpcException;
+
+    void saveRelayDoqAllow(String cidr) throws AdminRpcException;
+
+    void deleteRelayDoqAllow(long id) throws AdminRpcException;
+
     void saveRelayTcpAllow(String cidr) throws AdminRpcException;
 
     void deleteRelayTcpAllow(long id) throws AdminRpcException;

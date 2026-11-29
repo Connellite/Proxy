@@ -13,6 +13,12 @@ public interface RelayMessages extends Messages {
     @Key("hint")
     String hint();
 
+    @Key("tabDns")
+    String tabDns();
+
+    @Key("tabRelay")
+    String tabRelay();
+
     @Key("listeners")
     String listeners();
 

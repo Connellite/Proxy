@@ -3,9 +3,8 @@ package io.github.connellite.proxy.dns.server;
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.model.RelayRouteMode;
-import io.github.connellite.proxy.dns.relay.RelayAnswers;
-import io.github.connellite.proxy.dns.relay.RelayCatalog;
-import io.github.connellite.proxy.dns.relay.RelaySnapshot;
+import io.github.connellite.proxy.dns.RelayCatalog;
+import io.github.connellite.proxy.dns.RelaySnapshot;
 import io.github.connellite.proxy.dns.upstream.UpstreamResolver;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -43,7 +42,7 @@ import java.util.function.Consumer;
 
 /**
  * UDP and TCP DNS. A matched name is answered from the snapshot. Every other name is forwarded.
- * There is no client list, so anyone who can reach this port can query other names through it.
+ * Each listener has its own allow list. An empty list allows every address.
  */
 @Slf4j
 @Component
@@ -99,10 +98,10 @@ public class DnsServer implements ServerListener {
     }
 
     /**
-     * @return {@code false} when the client address is not on the DNS allowlist. Nothing is sent or logged.
+     * @return {@code false} when the client address is not on this protocol's allowlist. Nothing is sent or logged.
      */
     public boolean exchange(byte[] query, InetSocketAddress client, String protocol, Consumer<byte[]> send) {
-        if (!catalog.current().dnsAllows(client == null ? null : client.getAddress())) {
+        if (!catalog.current().allows(protocol, client == null ? null : client.getAddress())) {
             return false;
         }
         long started = System.nanoTime();
@@ -131,18 +130,18 @@ public class DnsServer implements ServerListener {
         RelaySnapshot snapshot = catalog.current();
         RelaySnapshot.Route route = snapshot.match(question.getName().toString());
         InetAddress relayAddress = snapshot.advertisedAddress();
-        RelayAnswers decision = RelayAnswers.decide(route, question.getType(), relayAddress);
-        if (decision == RelayAnswers.FORWARD) {
+        DnsAnswers decision = DnsAnswers.decide(route, question.getType(), relayAddress);
+        if (decision == DnsAnswers.FORWARD) {
             forward(snapshot, message, question, client, protocol, started, send);
             return true;
         }
-        if (decision == RelayAnswers.SERVFAIL || route == null) {
+        if (decision == DnsAnswers.SERVFAIL || route == null) {
             send.accept(error(message, Rcode.SERVFAIL));
             queryLog.record(client, protocol, name, type, "SERVFAIL", "SERVFAIL", started);
             return true;
         }
         InetAddress address = route.getMode() == RelayRouteMode.RELAY ? relayAddress : route.getAnswerAddress();
-        boolean answered = decision == RelayAnswers.ANSWER && address != null;
+        boolean answered = decision == DnsAnswers.ANSWER && address != null;
         send.accept(synthetic(message, question, answered ? address : null));
         if (!answered) {
             queryLog.record(client, protocol, name, type, "No data", "NOERROR", started);

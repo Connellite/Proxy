@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.dns;
 
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.util.AllowNetworks;
@@ -36,6 +36,10 @@ public record RelaySnapshot(List<Route> routes,
                             String doh3BindHost,
                             int doh3Port,
                             AllowNetworks dnsAllow,
+                            AllowNetworks dohAllow,
+                            AllowNetworks doh3Allow,
+                            AllowNetworks dotAllow,
+                            AllowNetworks doqAllow,
                             AllowNetworks tcpAllow,
                             boolean tcpUseUpstream) {
 
@@ -49,7 +53,9 @@ public record RelaySnapshot(List<Route> routes,
                          boolean doqEnabled, String doqBindHost, int doqPort,
                          boolean dotEnabled, String dotBindHost, int dotPort,
                          boolean doh3Enabled, String doh3BindHost, int doh3Port,
-                         AllowNetworks dnsAllow, AllowNetworks tcpAllow, boolean tcpUseUpstream) {
+                         AllowNetworks dnsAllow, AllowNetworks dohAllow, AllowNetworks doh3Allow,
+                         AllowNetworks dotAllow, AllowNetworks doqAllow,
+                         AllowNetworks tcpAllow, boolean tcpUseUpstream) {
         this.routes = routes == null ? List.of() : List.copyOf(routes);
         this.advertisedAddress = advertisedAddress;
         this.upstreamResolver = upstreamResolver == null ? UpstreamDnsEndpoint.DEFAULT : upstreamResolver;
@@ -72,6 +78,10 @@ public record RelaySnapshot(List<Route> routes,
         this.doh3BindHost = doh3BindHost;
         this.doh3Port = doh3Port;
         this.dnsAllow = dnsAllow == null ? AllowNetworks.everyone() : dnsAllow;
+        this.dohAllow = dohAllow == null ? AllowNetworks.everyone() : dohAllow;
+        this.doh3Allow = doh3Allow == null ? AllowNetworks.everyone() : doh3Allow;
+        this.dotAllow = dotAllow == null ? AllowNetworks.everyone() : dotAllow;
+        this.doqAllow = doqAllow == null ? AllowNetworks.everyone() : doqAllow;
         this.tcpAllow = tcpAllow == null ? AllowNetworks.everyone() : tcpAllow;
         this.tcpUseUpstream = tcpUseUpstream;
     }
@@ -93,6 +103,10 @@ public record RelaySnapshot(List<Route> routes,
                 .doh3BindHost("0.0.0.0")
                 .doh3Port(443)
                 .dnsAllow(AllowNetworks.everyone())
+                .dohAllow(AllowNetworks.everyone())
+                .doh3Allow(AllowNetworks.everyone())
+                .dotAllow(AllowNetworks.everyone())
+                .doqAllow(AllowNetworks.everyone())
                 .tcpAllow(AllowNetworks.everyone())
                 .build();
     }
@@ -125,9 +139,26 @@ public record RelaySnapshot(List<Route> routes,
         return exact != null ? exact : wildcard;
     }
 
-    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
-    public boolean dnsAllows(InetAddress address) {
-        return dnsAllow.allows(address);
+    /**
+     * Plain DNS is {@code UDP} and {@code TCP}. An unknown protocol is refused.
+     * An empty list allows every address.
+     */
+    public boolean allows(String protocol, InetAddress address) {
+        AllowNetworks list;
+        if ("UDP".equals(protocol) || "TCP".equals(protocol)) {
+            list = dnsAllow;
+        } else if ("DoH".equals(protocol)) {
+            list = dohAllow;
+        } else if ("DoH3".equals(protocol)) {
+            list = doh3Allow;
+        } else if ("DoT".equals(protocol)) {
+            list = dotAllow;
+        } else if ("DoQ".equals(protocol)) {
+            list = doqAllow;
+        } else {
+            return false;
+        }
+        return list.allows(address);
     }
 
     public boolean tcpAllows(InetAddress address) {

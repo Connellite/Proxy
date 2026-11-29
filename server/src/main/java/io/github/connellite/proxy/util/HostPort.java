@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.dns.relay;
+package io.github.connellite.proxy.util;
 
 import com.google.common.net.HostAndPort;
 import com.google.common.primitives.Ints;

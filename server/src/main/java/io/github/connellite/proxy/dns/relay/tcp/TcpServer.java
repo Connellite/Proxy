@@ -5,7 +5,7 @@ import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.proxy.IdleCloseHandler;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.dns.relay.RelayCatalog;
+import io.github.connellite.proxy.dns.RelayCatalog;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;

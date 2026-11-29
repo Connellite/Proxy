@@ -111,6 +111,22 @@ public interface AdminServiceAsync {
 
     void deleteRelayDnsAllow(long id, AsyncCallback<Void> callback);
 
+    void saveRelayDohAllow(String cidr, AsyncCallback<Void> callback);
+
+    void deleteRelayDohAllow(long id, AsyncCallback<Void> callback);
+
+    void saveRelayDoh3Allow(String cidr, AsyncCallback<Void> callback);
+
+    void deleteRelayDoh3Allow(long id, AsyncCallback<Void> callback);
+
+    void saveRelayDotAllow(String cidr, AsyncCallback<Void> callback);
+
+    void deleteRelayDotAllow(long id, AsyncCallback<Void> callback);
+
+    void saveRelayDoqAllow(String cidr, AsyncCallback<Void> callback);
+
+    void deleteRelayDoqAllow(long id, AsyncCallback<Void> callback);
+
     void saveRelayTcpAllow(String cidr, AsyncCallback<Void> callback);
 
     void deleteRelayTcpAllow(long id, AsyncCallback<Void> callback);
