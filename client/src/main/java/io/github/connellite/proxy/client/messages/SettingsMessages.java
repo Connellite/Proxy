@@ -117,4 +117,22 @@ public interface SettingsMessages extends Messages {
 
     @Key("passwordChanged")
     String passwordChanged();
+
+    @Key("adminUiLockout")
+    String adminUiLockout();
+
+    @Key("adminUiLockoutEnabled")
+    String adminUiLockoutEnabled();
+
+    @Key("adminUiLockoutAttempts")
+    String adminUiLockoutAttempts();
+
+    @Key("adminUiLockoutMinutes")
+    String adminUiLockoutMinutes();
+
+    @Key("adminUiLockoutSave")
+    String adminUiLockoutSave();
+
+    @Key("adminUiLockoutSaved")
+    String adminUiLockoutSaved();
 }

@@ -130,6 +130,15 @@ public class AppSettings {
     /** Extra space, {@code hoSt}, no space after the colon and mixed-case value in plain HTTP to an upstream. */
     private boolean httpHeaderMangleEnabled = false;
 
+    /** When false, wrong admin-UI passwords are not counted and a temporary lock does not block sign-in. */
+    private boolean adminUiLockoutEnabled = true;
+
+    /** Wrong admin-UI passwords before a temporary lock. */
+    private int adminUiLockoutMaxAttempts = 5;
+
+    /** How long a temporary admin-UI lock lasts. */
+    private int adminUiLockoutMinutes = 15;
+
     private long bytesUpTotal = 0;
 
     private long bytesDownTotal = 0;

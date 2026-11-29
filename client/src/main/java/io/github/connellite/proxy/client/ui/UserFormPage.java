@@ -8,6 +8,7 @@ import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
+import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.PasswordTextBox;
 import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
@@ -33,6 +34,7 @@ public class UserFormPage extends Composite {
     private final TextBox username = new TextBox();
     private final PasswordTextBox password = new PasswordTextBox();
     private final CheckBox enabled = Forms.checkbox(common.enabled());
+    private final CheckBox locked = Forms.checkbox(text.locked());
     private final CheckBox roleAdmin = Forms.checkbox(text.adminUi());
     private final CheckBox roleUser = Forms.checkbox(text.userProxy());
     private final PlainIntegerBox maxConnections = new PlainIntegerBox();
@@ -61,6 +63,13 @@ public class UserFormPage extends Composite {
         panel.add(Forms.field(text.username(), username));
         panel.add(Forms.field(id == null ? text.password() : text.passwordKeep(), password));
         panel.add(enabled);
+        locked.getElement().getStyle().setProperty("marginBottom", "0.35rem");
+        panel.add(locked);
+        Label lockedHint = new Label(text.lockedHint());
+        lockedHint.setStyleName("field-hint");
+        lockedHint.getElement().getStyle().setProperty("display", "block");
+        lockedHint.getElement().getStyle().setProperty("marginBottom", "0.9rem");
+        panel.add(lockedHint);
         panel.add(Forms.field(text.roles(), rolesPanel(), text.rolesFormHint()));
         panel.add(Forms.field(text.maxConnections(), maxConnections));
         panel.add(Forms.field(text.trafficLimit(), trafficLimitBytes, text.trafficLimitHint()));
@@ -115,6 +124,7 @@ public class UserFormPage extends Composite {
                 password.setText(nullToEmpty(form.getPassword()));
                 expiresAt.setDateValue(nullToEmpty(form.getExpiresAt()));
                 enabled.setValue(form.isEnabled());
+                locked.setValue(form.isLocked());
                 roleAdmin.setValue(bootstrapAdmin || form.isRoleAdmin());
                 roleAdmin.setEnabled(!bootstrapAdmin);
                 roleUser.setValue(form.isRoleUser());
@@ -135,6 +145,7 @@ public class UserFormPage extends Composite {
         String expires = expiresAt.getDateValue();
         form.setExpiresAt(expires.isEmpty() ? null : expires);
         form.setEnabled(Boolean.TRUE.equals(enabled.getValue()));
+        form.setLocked(Boolean.TRUE.equals(locked.getValue()));
         form.setRoleAdmin(bootstrapAdmin || Boolean.TRUE.equals(roleAdmin.getValue()));
         form.setRoleUser(Boolean.TRUE.equals(roleUser.getValue()));
         Integer max = maxConnections.getIntValue();

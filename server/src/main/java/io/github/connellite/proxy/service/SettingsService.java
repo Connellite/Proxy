@@ -160,6 +160,9 @@ public class SettingsService {
         settings.setClientHelloSplitUpstreamMode(properties.getClientHelloSplitUpstreamMode());
         settings.setClientHelloSplitUpstreamPosition(properties.getClientHelloSplitUpstreamPosition());
         settings.setHttpHeaderMangleEnabled(properties.isHttpHeaderMangleEnabled());
+        settings.setAdminUiLockoutEnabled(properties.getAdminUiLockout().isEnabled());
+        settings.setAdminUiLockoutMaxAttempts(properties.getAdminUiLockout().getMaxAttempts());
+        settings.setAdminUiLockoutMinutes(properties.getAdminUiLockout().getLockMinutes());
         settings.setRelayUpstreamResolver("1.1.1.1:53");
         return settings;
     }
@@ -217,6 +220,9 @@ public class SettingsService {
         settings.setClientHelloSplitUpstreamMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_MODE), settings.getClientHelloSplitUpstreamMode()));
         settings.setClientHelloSplitUpstreamPosition(ParseUtils.parseInt(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_POSITION), settings.getClientHelloSplitUpstreamPosition()));
         settings.setHttpHeaderMangleEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.HTTP_HEADER_MANGLE_ENABLED), settings.isHttpHeaderMangleEnabled()));
+        settings.setAdminUiLockoutEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.ADMIN_UI_LOCKOUT_ENABLED), settings.isAdminUiLockoutEnabled()));
+        settings.setAdminUiLockoutMaxAttempts(ParseUtils.parseInt(map.get(ConfigEntry.ADMIN_UI_LOCKOUT_MAX_ATTEMPTS), settings.getAdminUiLockoutMaxAttempts()));
+        settings.setAdminUiLockoutMinutes(ParseUtils.parseInt(map.get(ConfigEntry.ADMIN_UI_LOCKOUT_MINUTES), settings.getAdminUiLockoutMinutes()));
         settings.setBytesUpTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_UP_TOTAL), 0L));
         settings.setBytesDownTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_DOWN_TOTAL), 0L));
         return settings;
@@ -274,6 +280,9 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_MODE, settings.getClientHelloSplitUpstreamMode()));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_UPSTREAM_POSITION, Integer.toString(settings.getClientHelloSplitUpstreamPosition())));
         entries.add(new ConfigEntry(ConfigEntry.HTTP_HEADER_MANGLE_ENABLED, Boolean.toString(settings.isHttpHeaderMangleEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.ADMIN_UI_LOCKOUT_ENABLED, Boolean.toString(settings.isAdminUiLockoutEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.ADMIN_UI_LOCKOUT_MAX_ATTEMPTS, Integer.toString(settings.getAdminUiLockoutMaxAttempts())));
+        entries.add(new ConfigEntry(ConfigEntry.ADMIN_UI_LOCKOUT_MINUTES, Integer.toString(settings.getAdminUiLockoutMinutes())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_UP_TOTAL, Long.toString(settings.getBytesUpTotal())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_DOWN_TOTAL, Long.toString(settings.getBytesDownTotal())));
         return entries;

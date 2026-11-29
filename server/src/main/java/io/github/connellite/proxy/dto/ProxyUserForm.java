@@ -14,6 +14,12 @@ public class ProxyUserForm {
 
     private boolean enabled = true;
 
+    /**
+     * Manual admin-UI lock when the account was not already locked.
+     * Clearing it also drops a temporary lock and the failure counter.
+     */
+    private boolean locked;
+
     /** Grant {@code ROLE_ADMIN} (admin UI login). */
     private boolean roleAdmin;
 

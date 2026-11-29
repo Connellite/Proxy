@@ -42,6 +42,7 @@ public class ProxyProperties {
     private String timezone = "";
     private final Tls tls = new Tls();
     private final Bootstrap bootstrap = new Bootstrap();
+    private final AdminUiLockout adminUiLockout = new AdminUiLockout();
     private final Listener http = new Listener(false, "0.0.0.0", 3128);
     private final Listener https = new Listener(false, "0.0.0.0", 3129);
     private final Listener socks5 = new Listener(false, "0.0.0.0", 1080);
@@ -52,6 +53,17 @@ public class ProxyProperties {
     public static class Bootstrap {
         private String adminUsername = "admin";
         private String adminPassword = "admin";
+    }
+
+    /**
+     * First-run defaults. After the config table exists, the Settings page stores these.
+     */
+    @Getter
+    @Setter
+    public static class AdminUiLockout {
+        private boolean enabled = true;
+        private int maxAttempts = 5;
+        private int lockMinutes = 15;
     }
 
     @Getter

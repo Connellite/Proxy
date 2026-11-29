@@ -13,8 +13,10 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.type.TrueFalseConverter;
 #else
+
 import javax.persistence.Cacheable;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -26,6 +28,8 @@ import javax.persistence.ManyToMany;
 import javax.persistence.PrePersist;
 import javax.persistence.PreUpdate;
 import javax.persistence.Table;
+import javax.persistence.Transient;
+
 import org.hibernate.annotations.Type;
 #endif
 import lombok.Getter;
@@ -67,6 +71,38 @@ public class ProxyUser implements UserDetails {
     private boolean enabled = true;
 
     /**
+     * Manual admin-UI lock. HTTP, SOCKS, and SSH ignore it.
+     */
+    @Column(name = "LOCKED", nullable = false)
+    @ColumnDefault("'F'")
+#if SPRING_BOOT_3
+    @Convert(converter = TrueFalseConverter.class)
+#else
+    @Type(type = "true_false")
+#endif
+    private boolean locked = false;
+
+    /**
+     * Failed admin-UI passwords since the last success or unlock.
+     */
+    @Column(name = "UI_FAILED_LOGINS", nullable = false)
+    @ColumnDefault("0")
+    private int uiFailedLogins = 0;
+
+    /**
+     * When still in the future, admin-UI sign-in is rejected until this instant.
+     */
+    @Column(name = "UI_LOCKED_UNTIL")
+    private Instant uiLockedUntil;
+
+    /**
+     * Set for a single login lookup when automatic lockout is switched off.
+     * Not stored. A manual {@link #locked} flag still rejects the sign-in.
+     */
+    @Transient
+    private boolean ignoreAutomaticLock;
+
+    /**
      * When false, this user cannot authenticate to the SSH proxy with a password.
      * HTTP, SOCKS, and admin login still use {@link #passwordHash}.
      */
@@ -79,7 +115,9 @@ public class ProxyUser implements UserDetails {
 #endif
     private boolean sshPasswordEnabled = true;
 
-    /** 0 = unlimited */
+    /**
+     * 0 = unlimited
+     */
     @Column(name = "MAX_CONNECTIONS", nullable = false)
     @ColumnDefault("0")
     private int maxConnections = 0;
@@ -207,9 +245,19 @@ public class ProxyUser implements UserDetails {
         return !isExpired();
     }
 
+    public boolean isAutomaticallyLocked() {
+        return uiLockedUntil != null && Instant.now().isBefore(uiLockedUntil);
+    }
+
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        if (locked) {
+            return false;
+        }
+        if (ignoreAutomaticLock) {
+            return true;
+        }
+        return !isAutomaticallyLocked();
     }
 
     @Override

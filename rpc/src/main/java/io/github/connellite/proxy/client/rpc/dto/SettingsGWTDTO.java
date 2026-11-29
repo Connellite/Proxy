@@ -35,4 +35,7 @@ public class SettingsGWTDTO implements IsSerializable {
     private List<String> bindHostOptions = new ArrayList<>();
     /** Empty allows every address on HTTP, HTTPS, SOCKS, and SSH. */
     private List<RelayAllowRowGWTDTO> proxyAllows = new ArrayList<>();
+    private boolean adminUiLockoutEnabled = true;
+    private int adminUiLockoutMaxAttempts = 5;
+    private int adminUiLockoutMinutes = 15;
 }

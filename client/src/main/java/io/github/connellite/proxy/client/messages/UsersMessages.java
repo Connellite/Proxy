@@ -145,6 +145,12 @@ public interface UsersMessages extends Messages {
     @Key("passwordKeep")
     String passwordKeep();
 
+    @Key("locked")
+    String locked();
+
+    @Key("lockedHint")
+    String lockedHint();
+
     @Key("adminUi")
     String adminUi();
 

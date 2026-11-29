@@ -126,7 +126,10 @@ public class ProxyUserService {
     }
 
     private void applyForm(ProxyUser user, ProxyUserForm form, boolean creating) {
+        boolean wasManual = user.isLocked();
+        boolean wasTemporary = user.isAutomaticallyLocked();
         user.setEnabled(form.isEnabled());
+        applyLock(user, form.isLocked(), wasManual, wasTemporary);
         user.setMaxConnections(Math.max(0, form.getMaxConnections()));
         user.setTrafficLimitBytes(normalizeLimit(form.getTrafficLimitBytes()));
         user.setSpeedLimitUpBps(normalizeLimit(form.getSpeedLimitUpBps()));
@@ -134,6 +137,19 @@ public class ProxyUserService {
         user.setExpiresAt(parseExpireDate(form.getExpiresAt()));
         if (creating || StringUtils.isNotBlank(form.getPassword())) {
             user.setPasswordHash(passwordEncoder.encode(form.getPassword()));
+        }
+    }
+
+    private static void applyLock(ProxyUser user, boolean locked, boolean wasManual, boolean wasTemporary) {
+        if (!locked) {
+            user.setLocked(false);
+            user.setUiLockedUntil(null);
+            user.setUiFailedLogins(0);
+            return;
+        }
+        if (!wasManual && !wasTemporary) {
+            user.setLocked(true);
+            user.setUiLockedUntil(null);
         }
     }
 

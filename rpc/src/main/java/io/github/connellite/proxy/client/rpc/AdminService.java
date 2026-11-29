@@ -99,6 +99,9 @@ public interface AdminService extends RemoteService {
 
     void changePassword(PasswordChangeGWTDTO form) throws AdminRpcException;
 
+    /** Saves admin-UI lockout only. Listeners keep running. */
+    void saveAdminUiLockout(boolean enabled, int maxAttempts, int lockMinutes) throws AdminRpcException;
+
     EncryptionGWTDTO getEncryption();
 
     TlsStatusGWTDTO previewEncryption(EncryptionGWTDTO form) throws AdminRpcException;

@@ -45,6 +45,9 @@ public class AdminRpcManualMapper {
         dto.setLastError(proxyServerManager.getLastError());
         dto.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(
                 settings.getHttpBindHost(), settings.getSocksBindHost(), settings.getSshBindHost())));
+        dto.setAdminUiLockoutEnabled(settings.isAdminUiLockoutEnabled());
+        dto.setAdminUiLockoutMaxAttempts(settings.getAdminUiLockoutMaxAttempts());
+        dto.setAdminUiLockoutMinutes(settings.getAdminUiLockoutMinutes());
         return dto;
     }
 

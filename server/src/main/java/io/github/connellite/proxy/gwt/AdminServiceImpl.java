@@ -82,6 +82,7 @@ import io.github.connellite.proxy.dns.server.DotServer;
 import io.github.connellite.proxy.dns.server.QueryLog;
 import io.github.connellite.proxy.dns.relay.tcp.TcpServer;
 import io.github.connellite.proxy.dns.relay.tcp.TcpSessionLog;
+import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.ProxyAllowService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.ProxyUserService;
@@ -128,6 +129,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final UpstreamProxyService upstreamProxyService;
     private final HttpStripHeaderService stripHeaderService;
     private final SettingsService settingsService;
+    private final AdminUiLockoutService adminUiLockoutService;
     private final ProxyServerManager proxyServerManager;
     private final ProxyMetrics proxyMetrics;
     private final TrafficStatsService trafficStatsService;
@@ -298,6 +300,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
         form.setCreating(false);
         form.setId(user.getId());
         form.setEnabled(user.isEnabled());
+        form.setLocked(user.isLocked() || user.isAutomaticallyLocked());
         form.setRoleAdmin(user.hasAdminRole());
         form.setRoleUser(user.hasUserRole());
         form.setBootstrapAdmin(userService.isBootstrapAdmin(user.getId()));
@@ -633,6 +636,15 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             userService.changePassword(auth.getName(), passwordChangeFormMapper.toForm(form));
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to change password", ex);
+        }
+    }
+
+    @Override
+    public void saveAdminUiLockout(boolean enabled, int maxAttempts, int lockMinutes) throws AdminRpcException {
+        try {
+            adminUiLockoutService.updatePolicy(enabled, maxAttempts, lockMinutes);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save admin UI lockout", ex);
         }
     }
 

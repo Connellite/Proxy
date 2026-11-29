@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminUserDetailsService implements UserDetailsService {
 
     private final ProxyUserRepository userRepository;
+    private final SettingsService settingsService;
 
     @Override
     @Transactional(readOnly = true)
@@ -22,6 +23,9 @@ public class AdminUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         if (!user.isEnabled() || !user.hasAdminRole()) {
             throw new UsernameNotFoundException("User not found");
+        }
+        if (!settingsService.get().isAdminUiLockoutEnabled()) {
+            user.setIgnoreAutomaticLock(true);
         }
         return user;
     }

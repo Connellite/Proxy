@@ -5,7 +5,9 @@ import io.github.connellite.proxy.model.ProxyUser;
 import io.github.connellite.proxy.model.Role;
 import io.github.connellite.proxy.repository.ProxyUserRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -58,6 +60,23 @@ class ProxyAuthServiceTest {
 
         authService.releaseConnection(first);
         authService.releaseConnection(second);
+    }
+
+    @Test
+    void uiLockDoesNotBlockProxyPassword() {
+        ProxyUser user = userWithMaxConnections("ada", 0);
+        user.setLocked(true);
+        user.setUiLockedUntil(Instant.now().plusSeconds(600));
+        user.setUiFailedLogins(5);
+        user.setPasswordHash("hash");
+        ProxyUserRepository repository = mock(ProxyUserRepository.class);
+        when(repository.findByIdIgnoreCase("ada")).thenReturn(Optional.of(user));
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.matches("secret", "hash")).thenReturn(true);
+        TrafficStatsService trafficStats = mock(TrafficStatsService.class);
+        ProxyAuthService authService = new ProxyAuthService(repository, null, encoder, null, trafficStats);
+
+        assertThat(authService.authenticate("ada", "secret")).isPresent();
     }
 
     private static ProxyAuthService authServiceFor(ProxyUser user) {

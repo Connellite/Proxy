@@ -20,6 +20,9 @@ public interface AppSettingsMapper {
     @Mapping(target = "httpBindHost", source = "httpBindHost", qualifiedByName = "trimToEmpty")
     @Mapping(target = "socksBindHost", source = "socksBindHost", qualifiedByName = "trimToEmpty")
     @Mapping(target = "sshBindHost", source = "sshBindHost", qualifiedByName = "trimToEmpty")
+    @Mapping(target = "adminUiLockoutEnabled", ignore = true)
+    @Mapping(target = "adminUiLockoutMaxAttempts", ignore = true)
+    @Mapping(target = "adminUiLockoutMinutes", ignore = true)
     void apply(@MappingTarget AppSettings settings, SettingsGWTDTO form);
 
     @Named("trimToEmpty")

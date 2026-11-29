@@ -93,6 +93,8 @@ public interface AdminServiceAsync {
 
     void changePassword(PasswordChangeGWTDTO form, AsyncCallback<Void> callback);
 
+    void saveAdminUiLockout(boolean enabled, int maxAttempts, int lockMinutes, AsyncCallback<Void> callback);
+
     void getEncryption(AsyncCallback<EncryptionGWTDTO> callback);
 
     void previewEncryption(EncryptionGWTDTO form, AsyncCallback<TlsStatusGWTDTO> callback);

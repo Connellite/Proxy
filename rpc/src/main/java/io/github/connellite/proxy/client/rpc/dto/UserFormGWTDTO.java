@@ -15,6 +15,7 @@ public class UserFormGWTDTO implements IsSerializable {
     private String password;
     private String expiresAt;
     private boolean enabled;
+    private boolean locked;
     private boolean roleAdmin;
     private boolean roleUser;
     private boolean bootstrapAdmin;

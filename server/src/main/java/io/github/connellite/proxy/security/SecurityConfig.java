@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.security;
 
+import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.AdminUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +24,7 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 public class SecurityConfig {
 
     private final AdminUserDetailsService adminUserDetailsService;
+    private final AdminUiLockoutService adminUiLockoutService;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -33,7 +35,8 @@ public class SecurityConfig {
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(form -> form
                         .loginPage("/login")
-                        .defaultSuccessUrl("/admin.html", true)
+                        .successHandler(new AdminUiLoginSuccessHandler(adminUiLockoutService))
+                        .failureHandler(new AdminUiLoginFailureHandler(adminUiLockoutService))
                         .permitAll())
                 .logout(logout -> logout
                         // GWT uses Window.Location.assign("/logout") → GET
@@ -54,7 +57,8 @@ public class SecurityConfig {
                 .and()
                 .formLogin()
                 .loginPage("/login")
-                .defaultSuccessUrl("/admin.html", true)
+                .successHandler(new AdminUiLoginSuccessHandler(adminUiLockoutService))
+                .failureHandler(new AdminUiLoginFailureHandler(adminUiLockoutService))
                 .permitAll()
                 .and()
                 .logout()

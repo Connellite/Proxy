@@ -2,6 +2,8 @@ package io.github.connellite.proxy.client.ui;
 
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
+import com.google.gwt.event.logical.shared.ValueChangeEvent;
+import com.google.gwt.event.logical.shared.ValueChangeHandler;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
@@ -52,6 +54,9 @@ public class SettingsPage extends Composite {
     private final PasswordTextBox currentPassword = new PasswordTextBox();
     private final PasswordTextBox newPassword = new PasswordTextBox();
     private final PasswordTextBox confirmPassword = new PasswordTextBox();
+    private final CheckBox adminUiLockoutEnabled = Forms.checkbox(text.adminUiLockoutEnabled());
+    private final PlainIntegerBox adminUiLockoutAttempts = new PlainIntegerBox();
+    private final PlainIntegerBox adminUiLockoutMinutes = new PlainIntegerBox();
 
     public SettingsPage(AppShell shell) {
         this.shell = shell;
@@ -63,6 +68,17 @@ public class SettingsPage extends Composite {
         sshPort.setMax(65535);
         newPassword.getElement().setAttribute("minlength", "4");
         confirmPassword.getElement().setAttribute("minlength", "4");
+        adminUiLockoutAttempts.setMin(1);
+        adminUiLockoutAttempts.setMax(20);
+        adminUiLockoutMinutes.setMin(1);
+        adminUiLockoutMinutes.setMax(1440);
+        adminUiLockoutEnabled.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
+            @Override
+            public void onValueChange(ValueChangeEvent<Boolean> event) {
+                updateLockoutFields();
+            }
+        });
+        updateLockoutFields();
 
         FlowPanel root = new FlowPanel();
         FlowPanel header = new FlowPanel();
@@ -183,6 +199,23 @@ public class SettingsPage extends Composite {
         passwordPanel.add(Forms.formActions(changePwd));
         root.add(passwordPanel);
 
+        FlowPanel lockoutPanel = new FlowPanel();
+        lockoutPanel.setStyleName("panel form");
+        lockoutPanel.add(new HTML(UiTemplates.HEADINGS.h2(text.adminUiLockout())));
+        lockoutPanel.add(adminUiLockoutEnabled);
+        lockoutPanel.add(Forms.field(text.adminUiLockoutAttempts(), adminUiLockoutAttempts));
+        lockoutPanel.add(Forms.field(text.adminUiLockoutMinutes(), adminUiLockoutMinutes));
+        Button saveLockout = new Button(text.adminUiLockoutSave());
+        saveLockout.setStyleName("primary");
+        saveLockout.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                saveAdminUiLockout();
+            }
+        });
+        lockoutPanel.add(Forms.formActions(saveLockout));
+        root.add(lockoutPanel);
+
         initWidget(root);
         load();
     }
@@ -271,6 +304,10 @@ public class SettingsPage extends Composite {
                 httpPort.setIntValue(dto.getHttpPort());
                 socksPort.setIntValue(dto.getSocksPort());
                 sshPort.setIntValue(dto.getSshPort());
+                adminUiLockoutEnabled.setValue(dto.isAdminUiLockoutEnabled());
+                adminUiLockoutAttempts.setIntValue(dto.getAdminUiLockoutMaxAttempts());
+                adminUiLockoutMinutes.setIntValue(dto.getAdminUiLockoutMinutes());
+                updateLockoutFields();
                 renderAllows(dto.getProxyAllows());
                 adminPortHint.setText(text.adminPortHint());
                 status.setText(text.listenerStatus(
@@ -335,6 +372,32 @@ public class SettingsPage extends Composite {
                 shell.showFlash(text.passwordChanged(), true);
             }
         });
+    }
+
+    private void updateLockoutFields() {
+        boolean on = Boolean.TRUE.equals(adminUiLockoutEnabled.getValue());
+        adminUiLockoutAttempts.setEnabled(on);
+        adminUiLockoutMinutes.setEnabled(on);
+    }
+
+    private void saveAdminUiLockout() {
+        Integer attempts = adminUiLockoutAttempts.getIntValue();
+        Integer minutes = adminUiLockoutMinutes.getIntValue();
+        shell.getRpc().saveAdminUiLockout(
+                Boolean.TRUE.equals(adminUiLockoutEnabled.getValue()),
+                attempts == null ? 0 : attempts,
+                minutes == null ? 0 : minutes,
+                new AsyncCallback<Void>() {
+                    @Override
+                    public void onFailure(Throwable caught) {
+                        Rpc.showFailure(caught);
+                    }
+
+                    @Override
+                    public void onSuccess(Void result) {
+                        shell.showFlash(text.adminUiLockoutSaved(), true);
+                    }
+                });
     }
 
     private SettingsGWTDTO collectSettings() {

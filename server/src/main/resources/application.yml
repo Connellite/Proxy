@@ -58,6 +58,11 @@ proxy:
   bootstrap:
     admin-username: admin
     admin-password: admin
+  # First-run defaults. After the config table exists, change these on the Settings page.
+  admin-ui-lockout:
+    enabled: true
+    max-attempts: 5
+    lock-minutes: 15
   http:
     enabled: false
     bind-host: 0.0.0.0

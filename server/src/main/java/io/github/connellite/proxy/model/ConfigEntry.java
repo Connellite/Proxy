@@ -78,6 +78,9 @@ public class ConfigEntry {
     public static final String CLIENT_HELLO_SPLIT_UPSTREAM_MODE = "client_hello_split_upstream_mode";
     public static final String CLIENT_HELLO_SPLIT_UPSTREAM_POSITION = "client_hello_split_upstream_position";
     public static final String HTTP_HEADER_MANGLE_ENABLED = "http_header_mangle_enabled";
+    public static final String ADMIN_UI_LOCKOUT_ENABLED = "admin_ui_lockout_enabled";
+    public static final String ADMIN_UI_LOCKOUT_MAX_ATTEMPTS = "admin_ui_lockout_max_attempts";
+    public static final String ADMIN_UI_LOCKOUT_MINUTES = "admin_ui_lockout_minutes";
     public static final String BYTES_UP_TOTAL = "bytes_up_total";
     public static final String BYTES_DOWN_TOTAL = "bytes_down_total";
 
