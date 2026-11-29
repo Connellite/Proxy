@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.proxy.outbound;
 
+import com.google.common.base.Strings;
 import io.github.connellite.proxy.dto.UpstreamSnapshot;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.channel.ChannelHandler;
@@ -103,7 +104,7 @@ class HttpConnectUpstreamHandler extends ChannelInitializer<SocketChannel> {
             connect.headers().set(HttpHeaderNames.HOST, authority);
             connect.headers().set(HttpHeaderNames.CONNECTION, "keep-alive");
             if (upstream.hasAuth()) {
-                String credentials = nullToEmpty(upstream.username()) + ":" + nullToEmpty(upstream.password());
+                String credentials = Strings.nullToEmpty(upstream.username()) + ":" + Strings.nullToEmpty(upstream.password());
                 String token = Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
                 connect.headers().set(HttpHeaderNames.PROXY_AUTHORIZATION, "Basic " + token);
             }
@@ -156,9 +157,5 @@ class HttpConnectUpstreamHandler extends ChannelInitializer<SocketChannel> {
             }
         } catch (Exception ignored) {
         }
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 }

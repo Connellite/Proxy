@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.proxy.outbound;
 
+import com.google.common.base.Strings;
 import com.google.common.net.InetAddresses;
 import io.github.connellite.proxy.dto.UpstreamSnapshot;
 import io.netty.channel.ChannelHandler;
@@ -80,7 +81,7 @@ final class Socks5UpstreamHandler extends SimpleChannelInboundHandler<Object> {
             ctx.pipeline().addBefore(ctx.name(), null, new Socks5PasswordAuthResponseDecoder());
             ctx.writeAndFlush(new DefaultSocks5PasswordAuthRequest(
                     upstream.username(),
-                    nullToEmpty(upstream.password())));
+                    Strings.nullToEmpty(upstream.password())));
         } else if (method == Socks5AuthMethod.NO_AUTH) {
             sendConnect(ctx);
         } else {
@@ -179,9 +180,5 @@ final class Socks5UpstreamHandler extends SimpleChannelInboundHandler<Object> {
             }
         } catch (Exception ignored) {
         }
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 }
