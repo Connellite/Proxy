@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
 /**
@@ -19,6 +22,9 @@ import java.time.temporal.ChronoUnit;
 @Service
 @RequiredArgsConstructor
 public class AdminUiLockoutService {
+
+    private static final DateTimeFormatter LOCK_UNTIL_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssX").withZone(ZoneId.systemDefault());
 
     public static final int MIN_ATTEMPTS = 1;
     public static final int MAX_ATTEMPTS = 20;
@@ -39,9 +45,11 @@ public class AdminUiLockoutService {
         }
         AppSettings settings = settingsService.get();
         if (!settings.isAdminUiLockoutEnabled()) {
+            log.info("Admin UI sign-in rejected for '{}': wrong password", user.getId());
             return false;
         }
         if (user.isAutomaticallyLocked()) {
+            logLocked(user);
             return true;
         }
         if (user.getUiLockedUntil() != null) {
@@ -49,24 +57,41 @@ public class AdminUiLockoutService {
             user.setUiFailedLogins(0);
         }
         int attempts = user.getUiFailedLogins() + 1;
+        int maxAttempts = settings.getAdminUiLockoutMaxAttempts();
         user.setUiFailedLogins(attempts);
-        if (attempts >= settings.getAdminUiLockoutMaxAttempts()) {
+        log.info("Admin UI sign-in rejected for '{}': wrong password, attempt {} of {}",
+                user.getId(), attempts, maxAttempts);
+        if (attempts >= maxAttempts) {
             user.setUiLockedUntil(Instant.now().plus(settings.getAdminUiLockoutMinutes(), ChronoUnit.MINUTES));
             userRepository.save(user);
-            log.info("Admin UI locked for '{}' until {}", user.getId(), user.getUiLockedUntil());
+            logLocked(user);
             return true;
         }
         userRepository.save(user);
         return false;
     }
 
-    @Transactional
-    public void recordSuccess(String username) {
-        if (!settingsService.get().isAdminUiLockoutEnabled()) {
+    @Transactional(readOnly = true)
+    public void logLocked(String username) {
+        ProxyUser user = find(username);
+        if (user == null) {
+            log.info("Admin UI sign-in rejected for '{}': locked", username);
             return;
         }
+        logLocked(user);
+    }
+
+    @Transactional(readOnly = true)
+    public void logExpired(String username) {
+        ProxyUser user = find(username);
+        log.info("Admin UI sign-in rejected for '{}': expired", user == null ? username : user.getId());
+    }
+
+    @Transactional
+    public void recordSuccess(String username) {
         ProxyUser user = adminUser(username);
-        if (user == null) {
+        log.info("Admin UI sign-in succeeded for '{}'", user == null ? username : user.getId());
+        if (user == null || !settingsService.get().isAdminUiLockoutEnabled()) {
             return;
         }
         if (user.getUiFailedLogins() == 0 && user.getUiLockedUntil() == null) {
@@ -94,15 +119,28 @@ public class AdminUiLockoutService {
         settingsService.save(settings);
     }
 
-    private ProxyUser adminUser(String username) {
-        String name = StringUtils.trimToNull(username);
-        if (name == null) {
-            return null;
+    private void logLocked(ProxyUser user) {
+        if (user.isAutomaticallyLocked()) {
+            String until = user.getUiLockedUntil() == null ? "null" : LOCK_UNTIL_FMT.format(user.getUiLockedUntil());
+            log.info("Admin UI sign-in rejected for '{}': locked until {}", user.getId(), until);
+            return;
         }
-        ProxyUser user = userRepository.findByIdIgnoreCase(name).orElse(null);
+        log.info("Admin UI sign-in rejected for '{}': locked", user.getId());
+    }
+
+    private ProxyUser adminUser(String username) {
+        ProxyUser user = find(username);
         if (user == null || !user.isEnabled() || !user.hasAdminRole()) {
             return null;
         }
         return user;
+    }
+
+    private ProxyUser find(String username) {
+        String name = StringUtils.trimToNull(username);
+        if (name == null) {
+            return null;
+        }
+        return userRepository.findByIdIgnoreCase(name).orElse(null);
     }
 }
