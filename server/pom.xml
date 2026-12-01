@@ -520,6 +520,8 @@
                                 <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS,sun.security.util.Password$ConsoleHolder</buildArg>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
+<!--                                 SunJGSS is not added automatically; without it GSSManager reports "Unsupported mechanism" for Kerberos https://github.com/oracle/graal/issues/5950 -->
+                                <buildArg>-H:AdditionalSecurityProviders=sun.security.jgss.SunProvider</buildArg>
                                 <buildArg>--features=io.github.connellite.proxy.config.feature.BouncyCastleFeature</buildArg>
                                 <buildArg>--initialize-at-build-time=org.bouncycastle</buildArg>
                                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>
