@@ -25,6 +25,10 @@ public class ProxyApplication extends SpringBootServletInitializer {
             // Required for SystemTray / Desktop.browse on desktop Windows sessions.
             System.setProperty("java.awt.headless", "false");
         }
+        // Platform.includedIn is replaced with a constant at image build time, so on Linux this call
+        // is unreachable and WindowsConsoleUtf8 (@Platforms(WINDOWS), kernel32) is dropped.
+        // A runtime isWindows() check does not do that: the class stays reachable and the Linux image fails to link.
+        // ImageInfo.inImageRuntimeCode() is folded to true in the image and is false on a JVM, where main() runs.
         if (ImageInfo.inImageRuntimeCode() && Platform.includedIn(Platform.WINDOWS.class)) {
             WindowsConsoleUtf8.enable();
             System.setProperty("logging.charset.console", "UTF-8");

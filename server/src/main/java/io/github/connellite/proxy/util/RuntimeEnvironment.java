@@ -2,12 +2,17 @@ package io.github.connellite.proxy.util;
 
 import lombok.experimental.UtilityClass;
 import org.apache.commons.lang3.SystemUtils;
-import org.graalvm.nativeimage.ImageInfo;
 
 import java.awt.GraphicsEnvironment;
 
 @UtilityClass
 public final class RuntimeEnvironment {
+
+    /**
+     * Same key {@code org.graalvm.nativeimage.ImageInfo} reads. The SDK jar is {@code provided}
+     * and is not on the Tomcat or plain-JVM classpath, so the class itself must not be referenced.
+     */
+    private static final String IMAGE_CODE_PROPERTY = "org.graalvm.nativeimage.imagecode";
 
     public static boolean isLinux() {
         return SystemUtils.IS_OS_LINUX;
@@ -18,7 +23,7 @@ public final class RuntimeEnvironment {
     }
 
     public static boolean isNativeImage() {
-        return ImageInfo.inImageRuntimeCode();
+        return "runtime".equals(System.getProperty(IMAGE_CODE_PROPERTY));
     }
 
     public static boolean isHeadless() {
