@@ -147,6 +147,9 @@ public class SshdNativeConfiguration {
             }
 
             hints.resources().registerPattern("org/apache/sshd/sshd-version.properties");
+            // Krb5LoginModule.commit and javax.security.auth.Subject format messages from these JDK bundles
+            hints.resources().registerResourceBundle("sun.security.util.Resources");
+            hints.resources().registerResourceBundle("sun.security.util.AuthResources");
         }
 
         private static void registerTypeName(RuntimeHints hints, ClassLoader classLoader, String className) {

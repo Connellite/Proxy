@@ -43,6 +43,20 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
     private ReadOnlyAwareSftpFileSystemAccessor() {
     }
 
+    /**
+     * Skips the {@code user} view (NTFS alternate data streams on Windows). The SFTP replies do not use it,
+     * and volumes without named streams fail it for every entry with "The parameter is incorrect".
+     */
+    @Override
+    public Map<String, ?> readFileAttributes(
+            SftpSubsystemProxy subsystem, Path file, String view, LinkOption... options)
+            throws IOException {
+        if (view != null && view.regionMatches(true, 0, "user:", 0, 5)) {
+            return Map.of();
+        }
+        return SftpFileSystemAccessor.super.readFileAttributes(subsystem, file, view, options);
+    }
+
     @Override
     public SeekableByteChannel openFile(
             SftpSubsystemProxy subsystem, FileHandle fileHandle, Path file,
