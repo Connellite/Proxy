@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.client.util;
+package io.github.connellite.proxy.client.util.picker;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.NativeEvent;

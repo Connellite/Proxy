@@ -576,6 +576,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             dto.setPath(listing.path());
             dto.setParent(listing.parent());
             dto.getDirectories().addAll(listing.directories());
+            dto.getFiles().addAll(listing.files());
             return dto;
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to list server folders", ex);

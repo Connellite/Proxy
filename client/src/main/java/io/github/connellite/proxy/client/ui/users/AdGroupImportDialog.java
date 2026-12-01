@@ -17,8 +17,8 @@ import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.UsersMessages;
 import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
-import io.github.connellite.proxy.client.util.AbstractPickerDialog;
 import io.github.connellite.proxy.client.util.Rpc;
+import io.github.connellite.proxy.client.util.picker.AbstractPickerDialog;
 
 import java.util.ArrayList;
 import java.util.List;

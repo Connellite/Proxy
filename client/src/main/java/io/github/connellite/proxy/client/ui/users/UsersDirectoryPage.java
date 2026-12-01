@@ -28,6 +28,7 @@ import io.github.connellite.proxy.client.util.EnumListBox;
 import io.github.connellite.proxy.client.util.Forms;
 import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
+import io.github.connellite.proxy.client.util.picker.FilePickerDialog;
 
 import java.util.List;
 
@@ -99,7 +100,23 @@ public class UsersDirectoryPage extends Composite {
         FlowPanel kerberos = new FlowPanel();
         kerberos.setStyleName("panel form");
         kerberos.add(new HTML(UiTemplates.HEADINGS.h2(text.kerberos())));
-        kerberos.add(Forms.field(text.krbKeytab(), keytabPath, text.krbKeytabHint()));
+        Button browseKeytab = new Button(AppMessages.SFTP.browse());
+        browseKeytab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                new FilePickerDialog(shell.getRpc(), keytabPath.getText(), new FilePickerDialog.Callback() {
+                    @Override
+                    public void onSelected(String path) {
+                        keytabPath.setText(path);
+                    }
+                });
+            }
+        });
+        FlowPanel keytabRow = new FlowPanel();
+        keytabRow.setStyleName("input-browse");
+        keytabRow.add(keytabPath);
+        keytabRow.add(browseKeytab);
+        kerberos.add(Forms.field(text.krbKeytab(), keytabRow, text.krbKeytabHint()));
         kerberos.add(Forms.twoCol(
                 Forms.field(text.krbSpn(), servicePrincipal, text.krbSpnHint()),
                 Forms.field(text.krbRealm(), realm, text.krbRealmHint())));
