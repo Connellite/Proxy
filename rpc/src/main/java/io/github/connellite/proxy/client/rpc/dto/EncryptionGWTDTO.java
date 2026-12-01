@@ -29,4 +29,12 @@ public class EncryptionGWTDTO implements IsSerializable {
     private TlsStatusGWTDTO tlsStatus;
     /** Local bind choices: 0.0.0.0, 127.0.0.1, and current machine IPv4 addresses. */
     private List<String> bindHostOptions = new ArrayList<>();
+    private boolean acmeEnabled;
+    private String acmeContactEmail;
+    private String acmeDirectoryUrl;
+    private boolean acmeTermsAccepted;
+    private String acmeHttpBindHost;
+    private int acmeRenewWithinDays;
+    /** True while an order is running in this process. Not stored. */
+    private boolean acmeOrdering;
 }

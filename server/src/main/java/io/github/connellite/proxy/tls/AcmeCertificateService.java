@@ -1,0 +1,271 @@
+package io.github.connellite.proxy.tls;
+
+#if SPRING_BOOT_3
+import jakarta.annotation.PreDestroy;
+#else
+import javax.annotation.PreDestroy;
+#endif
+import io.github.connellite.proxy.dto.AppSettings;
+import io.github.connellite.proxy.dto.TlsStatus;
+import io.github.connellite.proxy.proxy.ProxyServerManager;
+import io.github.connellite.proxy.service.SettingsService;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.shredzone.acme4j.Account;
+import org.shredzone.acme4j.AccountBuilder;
+import org.shredzone.acme4j.Authorization;
+import org.shredzone.acme4j.Certificate;
+import org.shredzone.acme4j.Order;
+import org.shredzone.acme4j.Problem;
+import org.shredzone.acme4j.Session;
+import org.shredzone.acme4j.Status;
+import org.shredzone.acme4j.challenge.Http01Challenge;
+import org.shredzone.acme4j.util.KeyPairUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.KeyPair;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Orders and renews the server certificate from any RFC 8555 directory using HTTP-01.
+ */
+@Slf4j
+@Component
+@org.springframework.core.annotation.Order(20)
+public class AcmeCertificateService implements ApplicationRunner {
+
+    static final URI LETS_ENCRYPT_DIRECTORY = URI.create("https://acme-v02.api.letsencrypt.org/directory");
+    private static final Duration CHALLENGE_TIMEOUT = Duration.ofMinutes(2);
+    private static final Duration ORDER_TIMEOUT = Duration.ofMinutes(2);
+    private static final long TWELVE_HOURS_MS = 12L * 60 * 60 * 1000;
+
+    private final SettingsService settingsService;
+    private final TlsService tlsService;
+    private final ProxyServerManager proxyServerManager;
+    private final AcmeHttp01Server http01Server;
+    private final Path dataDir;
+
+    private final ExecutorService orders = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "acme-order");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    @Getter
+    private volatile boolean ordering;
+
+    public AcmeCertificateService(SettingsService settingsService,
+                                  TlsService tlsService,
+                                  ProxyServerManager proxyServerManager,
+                                  AcmeHttp01Server http01Server,
+                                  @Qualifier("dataDir") Path dataDir) {
+        this.settingsService = settingsService;
+        this.tlsService = tlsService;
+        this.proxyServerManager = proxyServerManager;
+        this.http01Server = http01Server;
+        this.dataDir = dataDir;
+    }
+
+    /** Empty or blank means Let's Encrypt production. */
+    public static URI directoryUri(String configured) {
+        String trimmed = StringUtils.trimToNull(configured);
+        if (trimmed == null) {
+            return LETS_ENCRYPT_DIRECTORY;
+        }
+        URI uri = URI.create(trimmed);
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))) {
+            throw new IllegalArgumentException("ACME directory URL must be http or https");
+        }
+        if (uri.getHost() == null) {
+            throw new IllegalArgumentException("ACME directory URL must be http or https");
+        }
+        return uri;
+    }
+
+    public static String directoryKey(String configured) {
+        return directoryUri(configured).normalize().toString();
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        orderInBackground();
+    }
+
+    @Scheduled(fixedDelay = TWELVE_HOURS_MS, initialDelay = TWELVE_HOURS_MS)
+    public void scheduledOrder() {
+        orderInBackground();
+    }
+
+    /** Returns immediately. The order runs on the ACME thread. */
+    public void orderInBackground() {
+        orders.execute(this::orderIfNeeded);
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        orders.shutdownNow();
+        http01Server.stop();
+    }
+
+    private void orderIfNeeded() {
+        AppSettings settings = settingsService.get();
+        if (!settings.isAcmeEnabled() || !needsOrder(settings)) {
+            return;
+        }
+        ordering = true;
+        try {
+            issue(settingsService.get());
+        } catch (Exception ex) {
+            log.error("ACME order failed", ex);
+        } finally {
+            ordering = false;
+            http01Server.stop();
+        }
+    }
+
+    private boolean needsOrder(AppSettings settings) {
+        TlsStatus status = tlsService.status(settings);
+        if (!status.isValidCert() || !tlsService.coversServerName(settings)) {
+            return true;
+        }
+        Instant notAfter = status.getNotAfter();
+        if (notAfter == null) {
+            return true;
+        }
+        int days = settings.getAcmeRenewWithinDays();
+        if (days < 1) {
+            days = 30;
+        }
+        return !notAfter.isAfter(Instant.now().plus(Duration.ofDays(days)));
+    }
+
+    private void issue(AppSettings settings) throws Exception {
+        String domain = StringUtils.trimToNull(settings.getHttpsServerName());
+        if (domain == null) {
+            throw new IllegalArgumentException("ACME requires a DNS server name");
+        }
+        Path directory = dataDir.resolve("acme");
+        Files.createDirectories(directory);
+        KeyPair accountKey = loadOrCreateAccountKey(directory);
+        Session session = new Session(directoryUri(settings.getAcmeDirectoryUrl()));
+        Account account = loginOrRegister(session, accountKey, settings);
+        Order order = account.newOrder().domains(domain).create();
+        try {
+            for (Authorization authorization : order.getAuthorizations()) {
+                if (authorization.getStatus() == Status.VALID) {
+                    continue;
+                }
+                Http01Challenge challenge = authorization.findChallenge(Http01Challenge.class)
+                        .orElseThrow(() -> new IllegalStateException("HTTP-01 challenge is not offered"));
+                http01Server.prepare(challenge.getToken(), challenge.getAuthorization());
+                http01Server.start(StringUtils.defaultIfBlank(settings.getAcmeHttpBindHost(), "0.0.0.0"));
+                challenge.trigger();
+                Status challengeStatus = challenge.waitForCompletion(CHALLENGE_TIMEOUT);
+                if (challengeStatus != Status.VALID) {
+                    throw new IllegalStateException("HTTP-01 challenge failed: " + detail(challenge.getError(), challengeStatus));
+                }
+            }
+            KeyPair domainKey = KeyPairUtils.createECKeyPair("secp256r1");
+            order.execute(domainKey, csr -> csr.addDomain(domain));
+            Status orderStatus = order.waitForCompletion(ORDER_TIMEOUT);
+            if (orderStatus != Status.VALID) {
+                throw new IllegalStateException("ACME order failed: " + detail(order.getError(), orderStatus));
+            }
+            writeMaterial(directory, domainKey, order.getCertificate());
+        } finally {
+            http01Server.stop();
+        }
+        AppSettings current = settingsService.get();
+        current.setHttpsCertificatePath(directory.resolve("cert.pem").toAbsolutePath().toString());
+        current.setHttpsCertificateChain(null);
+        current.setHttpsPrivateKeyPath(directory.resolve("key.pem").toAbsolutePath().toString());
+        current.setHttpsPrivateKey(null);
+        settingsService.save(current);
+        proxyServerManager.restart();
+        log.info("ACME certificate installed for {}", domain);
+    }
+
+    private Account loginOrRegister(Session session, KeyPair accountKey, AppSettings settings) throws Exception {
+        String location = StringUtils.trimToNull(settings.getAcmeAccountUrl());
+        if (location != null) {
+            try {
+                return session.login(URI.create(location).toURL(), accountKey).getAccount();
+            } catch (Exception ex) {
+                log.warn("Stored ACME account could not be used, registering again", ex);
+            }
+        }
+        AccountBuilder builder = new AccountBuilder()
+                .agreeToTermsOfService()
+                .useKeyPair(accountKey);
+        String email = StringUtils.trimToNull(settings.getAcmeContactEmail());
+        if (email != null) {
+            builder.addEmail(email);
+        }
+        Account account = builder.create(session);
+        if (account.getLocation() != null) {
+            AppSettings current = settingsService.get();
+            current.setAcmeAccountUrl(account.getLocation().toString());
+            settingsService.save(current);
+        }
+        return account;
+    }
+
+    private static KeyPair loadOrCreateAccountKey(Path directory) throws Exception {
+        Path accountFile = directory.resolve("account.key");
+        if (Files.isRegularFile(accountFile)) {
+            try (Reader reader = Files.newBufferedReader(accountFile, StandardCharsets.UTF_8)) {
+                return KeyPairUtils.readKeyPair(reader);
+            }
+        }
+        KeyPair created = KeyPairUtils.createECKeyPair("secp256r1");
+        Path temporary = directory.resolve("account.key.tmp");
+        try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+            KeyPairUtils.writeKeyPair(created, writer);
+        }
+        moveReplacing(temporary, accountFile);
+        return created;
+    }
+
+    private static void writeMaterial(Path directory, KeyPair domainKey, Certificate certificate) throws Exception {
+        Path certificateTemporary = directory.resolve("cert.pem.tmp");
+        Path keyTemporary = directory.resolve("key.pem.tmp");
+        try (Writer writer = Files.newBufferedWriter(certificateTemporary, StandardCharsets.UTF_8)) {
+            certificate.writeCertificate(writer);
+        }
+        try (Writer writer = Files.newBufferedWriter(keyTemporary, StandardCharsets.UTF_8)) {
+            KeyPairUtils.writeKeyPair(domainKey, writer);
+        }
+        moveReplacing(keyTemporary, directory.resolve("key.pem"));
+        moveReplacing(certificateTemporary, directory.resolve("cert.pem"));
+    }
+
+    private static void moveReplacing(Path source, Path target) throws Exception {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static String detail(Optional<Problem> problem, Status status) {
+        return problem.map(Problem::toString).orElse(status.name());
+    }
+}

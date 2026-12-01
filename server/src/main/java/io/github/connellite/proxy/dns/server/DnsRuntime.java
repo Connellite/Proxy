@@ -3,7 +3,7 @@ package io.github.connellite.proxy.dns.server;
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.dns.DnsRelaySnapshot;
-import io.github.connellite.proxy.proxy.http.ProxyTlsService;
+import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.service.SettingsService;
 import io.netty.handler.codec.quic.QuicSslContext;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,7 @@ public class DnsRuntime {
 
     private final DnsRelayCatalog catalog;
     private final SettingsService settingsService;
-    private final ProxyTlsService tlsService;
+    private final TlsService tlsService;
     private final DnsServer dnsServer;
     private final DohServer dohServer;
     private final Doh3Server doh3Server;

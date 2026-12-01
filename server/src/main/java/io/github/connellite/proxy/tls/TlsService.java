@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.proxy.http;
+package io.github.connellite.proxy.tls;
 
 import io.github.connellite.proxy.dto.TlsStatus;
 import io.github.connellite.proxy.dto.AppSettings;
@@ -17,6 +17,7 @@ import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.apache.http.conn.ssl.DefaultHostnameVerifier;
+import com.google.common.net.InetAddresses;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -47,18 +48,23 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * TLS for the HTTPS-to-proxy listener: accept PEM certificate chain / private key
- * (or file paths), validate the pair and server name. No local CA is generated.
+ * TLS material for the HTTPS proxy and the DNS listeners (DoH, DoT, DoQ, DoH3):
+ * accept a PEM certificate chain and private key (or file paths) and validate the pair.
+ * No local CA is generated.
  */
 @Slf4j
 @Component
-public class ProxyTlsService {
+public class TlsService {
 
     private static final int SAN_DNS = 2;
     private static final int SAN_IP = 7;
     private static final DefaultHostnameVerifier HOSTNAME_VERIFIER = new DefaultHostnameVerifier();
+    private static final Pattern DNS_NAME = Pattern.compile(
+            "(?i)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*");
+    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     static {
         if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
@@ -200,17 +206,79 @@ public class ProxyTlsService {
         if (StringUtils.isNotBlank(settings.getHttpsPrivateKey()) && StringUtils.isNotBlank(settings.getHttpsPrivateKeyPath())) {
             throw new IllegalArgumentException("private key data and file can't be set together");
         }
+        if (settings.isAcmeEnabled()) {
+            validateAcme(settings);
+            if (hasCustomMaterial(settings)) {
+                requireValidPair(settings);
+            }
+            return;
+        }
         if (settings.isHttpsEnabled() || hasCustomMaterial(settings)) {
-            if (!hasCustomPair(settings)) {
-                throw new IllegalArgumentException(
-                        "Both certificate chain and private key are required (PEM content or file paths)");
-            }
-            TlsStatus status = status(settings);
-            if (!status.isValidPair()) {
-                throw new IllegalArgumentException(status.getWarningValidation() != null
-                        ? status.getWarningValidation()
-                        : "TLS certificate/private key pair is invalid");
-            }
+            requireValidPair(settings);
+        }
+    }
+
+    /** True when the current certificate names the configured server name. */
+    public boolean coversServerName(AppSettings settings) {
+        if (settings == null || !hasCustomPair(settings)) {
+            return false;
+        }
+        String serverName = StringUtils.trimToNull(settings.getHttpsServerName());
+        if (serverName == null) {
+            return false;
+        }
+        try {
+            return nameMatches(parseCertificates(loadCertificateChain(settings)).get(0), serverName);
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    private void requireValidPair(AppSettings settings) {
+        if (!hasCustomPair(settings)) {
+            throw new IllegalArgumentException(
+                    "Both certificate chain and private key are required (PEM content or file paths)");
+        }
+        TlsStatus status = status(settings);
+        if (!status.isValidPair()) {
+            throw new IllegalArgumentException(status.getWarningValidation() != null
+                    ? status.getWarningValidation()
+                    : "TLS certificate/private key pair is invalid");
+        }
+    }
+
+    private static void validateAcme(AppSettings settings) {
+        requireDnsName(settings.getHttpsServerName());
+        if (!settings.isAcmeTermsAccepted()) {
+            throw new IllegalArgumentException("ACME terms of service must be accepted");
+        }
+        int days = settings.getAcmeRenewWithinDays();
+        if (days < 1 || days > 60) {
+            throw new IllegalArgumentException("ACME renewal window must be between 1 and 60 days");
+        }
+        if (StringUtils.isBlank(settings.getAcmeHttpBindHost())) {
+            throw new IllegalArgumentException("ACME HTTP-01 bind address is required");
+        }
+        AcmeCertificateService.directoryUri(settings.getAcmeDirectoryUrl());
+        String email = StringUtils.trimToNull(settings.getAcmeContactEmail());
+        if (email != null && !EMAIL.matcher(email).matches()) {
+            throw new IllegalArgumentException("ACME contact email is invalid");
+        }
+    }
+
+    private static void requireDnsName(String serverName) {
+        String name = StringUtils.trimToNull(serverName);
+        if (name == null) {
+            throw new IllegalArgumentException("ACME requires a DNS server name");
+        }
+        if (name.endsWith(".")) {
+            name = name.substring(0, name.length() - 1);
+        }
+        if (InetAddresses.isInetAddress(name)) {
+            throw new IllegalArgumentException("ACME http-01 requires a DNS name, not an IP address");
+        }
+        if (!DNS_NAME.matcher(name).matches() || name.length() > 253) {
+            throw new IllegalArgumentException("ACME requires a DNS server name");
         }
     }
 
@@ -353,6 +421,9 @@ public class ProxyTlsService {
     private static PrivateKey toPrivateKey(Object object) throws Exception {
         JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(BouncyCastleProvider.PROVIDER_NAME);
         if (object instanceof PEMKeyPair pemKeyPair) {
+            if (pemKeyPair.getPublicKeyInfo() == null) {
+                return converter.getPrivateKey(pemKeyPair.getPrivateKeyInfo());
+            }
             return converter.getKeyPair(pemKeyPair).getPrivate();
         }
         if (object instanceof PrivateKeyInfo privateKeyInfo) {

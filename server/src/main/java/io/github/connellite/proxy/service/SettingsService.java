@@ -181,6 +181,13 @@ public class SettingsService {
         settings.setHttpsCertificatePath(StringUtils.trimToNull(map.get(ConfigEntry.HTTPS_CERTIFICATE_PATH)));
         settings.setHttpsPrivateKey(StringUtils.trimToNull(map.get(ConfigEntry.HTTPS_PRIVATE_KEY)));
         settings.setHttpsPrivateKeyPath(StringUtils.trimToNull(map.get(ConfigEntry.HTTPS_PRIVATE_KEY_PATH)));
+        settings.setAcmeEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.ACME_ENABLED), settings.isAcmeEnabled()));
+        settings.setAcmeContactEmail(StringUtils.trimToNull(map.get(ConfigEntry.ACME_CONTACT_EMAIL)));
+        settings.setAcmeDirectoryUrl(StringUtils.trimToNull(map.get(ConfigEntry.ACME_DIRECTORY_URL)));
+        settings.setAcmeTermsAccepted(ParseUtils.parseBoolean(map.get(ConfigEntry.ACME_TERMS_ACCEPTED), settings.isAcmeTermsAccepted()));
+        settings.setAcmeHttpBindHost(ParseUtils.parseString(map.get(ConfigEntry.ACME_HTTP_BIND_HOST), settings.getAcmeHttpBindHost()));
+        settings.setAcmeRenewWithinDays(ParseUtils.parseInt(map.get(ConfigEntry.ACME_RENEW_WITHIN_DAYS), settings.getAcmeRenewWithinDays()));
+        settings.setAcmeAccountUrl(StringUtils.trimToNull(map.get(ConfigEntry.ACME_ACCOUNT_URL)));
         settings.setSocksEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SOCKS_ENABLED), settings.isSocksEnabled()));
         settings.setSocksBindHost(ParseUtils.parseString(map.get(ConfigEntry.SOCKS_BIND_HOST), settings.getSocksBindHost()));
         settings.setSocksPort(ParseUtils.parseInt(map.get(ConfigEntry.SOCKS_PORT), settings.getSocksPort()));
@@ -241,6 +248,13 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.HTTPS_CERTIFICATE_PATH, settings.getHttpsCertificatePath()));
         entries.add(new ConfigEntry(ConfigEntry.HTTPS_PRIVATE_KEY, settings.getHttpsPrivateKey()));
         entries.add(new ConfigEntry(ConfigEntry.HTTPS_PRIVATE_KEY_PATH, settings.getHttpsPrivateKeyPath()));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_ENABLED, Boolean.toString(settings.isAcmeEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_CONTACT_EMAIL, settings.getAcmeContactEmail()));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_DIRECTORY_URL, settings.getAcmeDirectoryUrl()));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_TERMS_ACCEPTED, Boolean.toString(settings.isAcmeTermsAccepted())));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_HTTP_BIND_HOST, settings.getAcmeHttpBindHost()));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_RENEW_WITHIN_DAYS, Integer.toString(settings.getAcmeRenewWithinDays())));
+        entries.add(new ConfigEntry(ConfigEntry.ACME_ACCOUNT_URL, settings.getAcmeAccountUrl()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_ENABLED, Boolean.toString(settings.isSocksEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_BIND_HOST, settings.getSocksBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_PORT, Integer.toString(settings.getSocksPort())));

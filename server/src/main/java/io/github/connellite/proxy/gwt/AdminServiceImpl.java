@@ -67,7 +67,8 @@ import io.github.connellite.proxy.model.SshUserKey;
 import io.github.connellite.proxy.model.UpstreamProxy;
 import io.github.connellite.proxy.model.UpstreamProxyType;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
-import io.github.connellite.proxy.proxy.http.ProxyTlsService;
+import io.github.connellite.proxy.tls.AcmeCertificateService;
+import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.service.HttpStripHeaderService;
 import io.github.connellite.proxy.dns.DnsRelayRouteService;
 import io.github.connellite.proxy.dns.relay.RelayAllowService;
@@ -132,7 +133,8 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final ProxyServerManager proxyServerManager;
     private final ProxyMetrics proxyMetrics;
     private final TrafficStatsService trafficStatsService;
-    private final ProxyTlsService tlsService;
+    private final TlsService tlsService;
+    private final AcmeCertificateService acmeCertificateService;
     private final ProxyUserFormMapper proxyUserFormMapper;
     private final PasswordChangeFormMapper passwordChangeFormMapper;
     private final UpstreamProxyFormMapper upstreamProxyFormMapper;
@@ -651,6 +653,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     public EncryptionGWTDTO getEncryption() {
         AppSettings settings = settingsService.get();
         EncryptionGWTDTO dto = adminRpcManualMapper.toEncryptionGWTDTO(settings);
+        dto.setAcmeOrdering(acmeCertificateService.isOrdering());
         dto.setTlsStatus(tlsStatusMapper.toDto(tlsService.status(settings), appZoneId));
         return dto;
     }
@@ -674,6 +677,9 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             tlsService.validateSettingsOrThrow(settings);
             settingsService.save(settings);
             proxyServerManager.restart();
+            if (settings.isAcmeEnabled()) {
+                acmeCertificateService.orderInBackground();
+            }
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to save encryption settings", ex);
         }

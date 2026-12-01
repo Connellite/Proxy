@@ -6,6 +6,7 @@ import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
 import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.rpc.AsyncCallback;
+import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.Composite;
@@ -35,14 +36,25 @@ public class EncryptionPage extends Composite {
     private final BindHostList httpsBindHost = new BindHostList();
     private final PlainIntegerBox httpsPort = new PlainIntegerBox();
     private final TextBox serverName = new TextBox();
+    private final Anchor manualTab = new Anchor(text.tabManual());
+    private final Anchor acmeTab = new Anchor(text.tabAcme());
+    private final FlowPanel manualPanel = new FlowPanel();
+    private final FlowPanel acmePanel = new FlowPanel();
     private final TextArea certificateChain = new TextArea();
     private final TextBox certificatePath = new TextBox();
     private final TextArea privateKey = new TextArea();
     private final TextBox privateKeyPath = new TextBox();
+    private final TextBox acmeDirectoryUrl = new TextBox();
+    private final TextBox acmeContactEmail = new TextBox();
+    private final CheckBox acmeTerms = Forms.checkbox(text.acmeTerms());
+    private final BindHostList acmeHttpBindHost = new BindHostList();
+    private final PlainIntegerBox acmeRenewWithinDays = new PlainIntegerBox();
+    private final Label acmeOrdering = new Label(text.acmeOrdering());
     private final Label keyHint = new Label();
     private final HTML runtime = new HTML();
     private final FlowPanel tlsPanel = new FlowPanel();
     private boolean privateKeySaved;
+    private boolean acmeMode;
     private static final Templates TEMPLATES = GWT.create(Templates.class);
 
     interface Templates extends SafeHtmlTemplates {
@@ -69,6 +81,13 @@ public class EncryptionPage extends Composite {
         certificateChain.setVisibleLines(10);
         certificateChain.getElement().setAttribute("placeholder", text.certificatePlaceholder());
         privateKey.setVisibleLines(8);
+        acmeDirectoryUrl.getElement().setAttribute("maxlength", "1024");
+        acmeDirectoryUrl.getElement().setAttribute("placeholder", text.acmeDirectoryUrlPlaceholder());
+        acmeContactEmail.getElement().setAttribute("maxlength", "254");
+        acmeRenewWithinDays.setMin(1);
+        acmeRenewWithinDays.setMax(60);
+        acmeOrdering.setStyleName("field-hint");
+        acmeOrdering.setVisible(false);
 
         FlowPanel root = new FlowPanel();
         FlowPanel header = new FlowPanel();
@@ -79,25 +98,62 @@ public class EncryptionPage extends Composite {
         header.add(runtime);
         root.add(header);
 
-        FlowPanel form = new FlowPanel();
-        form.setStyleName("panel form");
-        form.add(httpsEnabled);
-        form.add(Forms.twoCol(
+        FlowPanel listener = new FlowPanel();
+        listener.setStyleName("panel form");
+        listener.add(httpsEnabled);
+        listener.add(Forms.twoCol(
                 Forms.field(text.httpsBind(), httpsBindHost, AppMessages.COMMON.bindHint()),
                 Forms.field(text.httpsPort(), httpsPort)));
-        form.add(httpsAuthRequired);
-        form.add(Forms.field(text.serverName(), serverName, text.serverNameHint()));
-        form.add(Forms.field(text.certificates(), certificateChain, text.certificatesHint()));
-        form.add(Forms.field(text.certificatePath(), certificatePath, text.certificatePathHint()));
-        form.add(Forms.field(text.privateKey(), privateKey, text.privateKeyHint()));
+        listener.add(httpsAuthRequired);
+        root.add(listener);
+
+        FlowPanel certificate = new FlowPanel();
+        certificate.setStyleName("panel form");
+        certificate.add(Forms.field(text.serverName(), serverName, text.serverNameHint()));
+
+        FlowPanel tabs = new FlowPanel();
+        tabs.setStyleName("dash-tabs");
+        manualTab.setHref("#");
+        acmeTab.setHref("#");
+        manualTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showManual();
+            }
+        });
+        acmeTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showAcme();
+            }
+        });
+        tabs.add(manualTab);
+        tabs.add(acmeTab);
+        certificate.add(tabs);
+
+        manualPanel.add(Forms.field(text.certificates(), certificateChain, text.certificatesHint()));
+        manualPanel.add(Forms.field(text.certificatePath(), certificatePath, text.certificatePathHint()));
+        manualPanel.add(Forms.field(text.privateKey(), privateKey, text.privateKeyHint()));
         keyHint.setStyleName("field-hint");
         keyHint.setVisible(false);
-        form.add(keyHint);
-        form.add(Forms.field(text.privateKeyPath(), privateKeyPath, text.privateKeyPathHint()));
+        manualPanel.add(keyHint);
+        manualPanel.add(Forms.field(text.privateKeyPath(), privateKeyPath, text.privateKeyPathHint()));
+        certificate.add(manualPanel);
+
+        acmePanel.add(Forms.field(text.acmeDirectoryUrl(), acmeDirectoryUrl, text.acmeDirectoryUrlHint()));
+        acmePanel.add(Forms.field(text.acmeContactEmail(), acmeContactEmail, text.acmeContactEmailHint()));
+        acmePanel.add(acmeTerms);
+        acmePanel.add(Forms.field(text.acmeHttpBind(), acmeHttpBindHost, text.acmeHttpBindHint()));
+        acmePanel.add(Forms.field(text.acmeRenewWithinDays(), acmeRenewWithinDays, text.acmeRenewWithinDaysHint()));
+        acmePanel.add(acmeOrdering);
+        certificate.add(acmePanel);
 
         tlsPanel.setStyleName("tls-status");
         tlsPanel.setVisible(false);
-        form.add(tlsPanel);
+        certificate.add(tlsPanel);
+        root.add(certificate);
 
         Button save = new Button(text.saveSettings());
         save.setStyleName("primary");
@@ -115,10 +171,26 @@ public class EncryptionPage extends Composite {
                 shell.showSettings();
             }
         });
-        form.add(Forms.formActions(save, back));
-        root.add(form);
+        root.add(Forms.formActions(save, back));
         initWidget(root);
+        showManual();
         load();
+    }
+
+    private void showManual() {
+        acmeMode = false;
+        manualPanel.setVisible(true);
+        acmePanel.setVisible(false);
+        manualTab.setStyleName("dash-tab active");
+        acmeTab.setStyleName("dash-tab");
+    }
+
+    private void showAcme() {
+        acmeMode = true;
+        manualPanel.setVisible(false);
+        acmePanel.setVisible(true);
+        manualTab.setStyleName("dash-tab");
+        acmeTab.setStyleName("dash-tab active");
     }
 
     private void load() {
@@ -150,6 +222,17 @@ public class EncryptionPage extends Composite {
                 ? text.privateKeySavedPlaceholder()
                 : text.privateKeyEmptyPlaceholder());
         privateKeyPath.setText(nullToEmpty(dto.getPrivateKeyPath()));
+        acmeDirectoryUrl.setText(nullToEmpty(dto.getAcmeDirectoryUrl()));
+        acmeContactEmail.setText(nullToEmpty(dto.getAcmeContactEmail()));
+        acmeTerms.setValue(dto.isAcmeTermsAccepted());
+        acmeHttpBindHost.fill(dto.getBindHostOptions(), dto.getAcmeHttpBindHost());
+        acmeRenewWithinDays.setIntValue(dto.getAcmeRenewWithinDays() > 0 ? dto.getAcmeRenewWithinDays() : 30);
+        acmeOrdering.setVisible(dto.isAcmeOrdering());
+        if (dto.isAcmeEnabled()) {
+            showAcme();
+        } else {
+            showManual();
+        }
         runtime.setText(text.httpsRuntime(dto.isHttpsRunning()
                 ? AppMessages.COMMON.running() : AppMessages.COMMON.stopped()));
         keyHint.setText(privateKeySaved ? text.privateKeySavedHint() : "");
@@ -189,6 +272,13 @@ public class EncryptionPage extends Composite {
         dto.setPrivateKey(privateKey.getText());
         dto.setPrivateKeyPath(privateKeyPath.getText().trim());
         dto.setPrivateKeySaved(privateKeySaved);
+        dto.setAcmeEnabled(acmeMode);
+        dto.setAcmeDirectoryUrl(acmeDirectoryUrl.getText().trim());
+        dto.setAcmeContactEmail(acmeContactEmail.getText().trim());
+        dto.setAcmeTermsAccepted(acmeTerms.getValue());
+        dto.setAcmeHttpBindHost(acmeHttpBindHost.selected());
+        Integer renewDays = acmeRenewWithinDays.getIntValue();
+        dto.setAcmeRenewWithinDays(renewDays == null ? 0 : renewDays);
         return dto;
     }
 
