@@ -53,8 +53,7 @@ import java.util.concurrent.Executors;
 public class AcmeCertificateService implements ApplicationRunner {
 
     static final URI LETS_ENCRYPT_DIRECTORY = URI.create("https://acme-v02.api.letsencrypt.org/directory");
-    private static final Duration CHALLENGE_TIMEOUT = Duration.ofMinutes(2);
-    private static final Duration ORDER_TIMEOUT = Duration.ofMinutes(2);
+    private static final Duration TIMEOUT = Duration.ofMinutes(2);
     private static final long TWELVE_HOURS_MS = 12L * 60 * 60 * 1000;
 
     private final SettingsService settingsService;
@@ -179,14 +178,18 @@ public class AcmeCertificateService implements ApplicationRunner {
                 http01Server.prepare(challenge.getToken(), challenge.getAuthorization());
                 http01Server.start(StringUtils.defaultIfBlank(settings.getAcmeHttpBindHost(), "0.0.0.0"));
                 challenge.trigger();
-                Status challengeStatus = challenge.waitForCompletion(CHALLENGE_TIMEOUT);
+                Status challengeStatus = challenge.waitForCompletion(TIMEOUT);
                 if (challengeStatus != Status.VALID) {
                     throw new IllegalStateException("HTTP-01 challenge failed: " + detail(challenge.getError(), challengeStatus));
                 }
             }
+            Status readyStatus = order.waitUntilReady(TIMEOUT);
+            if (readyStatus != Status.READY && readyStatus != Status.VALID) {
+                throw new IllegalStateException("ACME order failed: " + detail(order.getError(), readyStatus));
+            }
             KeyPair domainKey = KeyPairUtils.createECKeyPair("secp256r1");
             order.execute(domainKey, csr -> csr.addDomain(domain));
-            Status orderStatus = order.waitForCompletion(ORDER_TIMEOUT);
+            Status orderStatus = order.waitForCompletion(TIMEOUT);
             if (orderStatus != Status.VALID) {
                 throw new IllegalStateException("ACME order failed: " + detail(order.getError(), orderStatus));
             }
