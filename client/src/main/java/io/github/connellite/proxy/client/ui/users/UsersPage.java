@@ -1,10 +1,9 @@
-package io.github.connellite.proxy.client.ui;
+package io.github.connellite.proxy.client.ui.users;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
-import com.google.gwt.safehtml.client.SafeHtmlTemplates.Template;
 import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
@@ -19,6 +18,8 @@ import io.github.connellite.proxy.client.messages.UsersMessages;
 import io.github.connellite.proxy.client.rpc.dto.UserConnectionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UsersPageGWTDTO;
+import io.github.connellite.proxy.client.ui.AppShell;
+import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.AutoRefresh;
 import io.github.connellite.proxy.client.util.CellCopy;
 import io.github.connellite.proxy.client.util.Formatters;

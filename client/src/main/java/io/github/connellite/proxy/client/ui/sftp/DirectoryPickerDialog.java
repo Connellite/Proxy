@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.client.ui;
+package io.github.connellite.proxy.client.ui.sftp;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.event.dom.client.ClickEvent;

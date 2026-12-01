@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.client.ui;
+package io.github.connellite.proxy.client.ui.dashboard;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
@@ -9,6 +9,8 @@ import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import io.github.connellite.proxy.client.messages.AppMessages;
+import io.github.connellite.proxy.client.ui.AppShell;
+import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.messages.CommonMessages;
 import io.github.connellite.proxy.client.messages.DashboardMessages;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;

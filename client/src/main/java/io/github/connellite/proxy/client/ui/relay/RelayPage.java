@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.client.ui;
+package io.github.connellite.proxy.client.ui.relay;
 
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
@@ -9,6 +9,8 @@ import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.RelayMessages;
+import io.github.connellite.proxy.client.ui.AppShell;
+import io.github.connellite.proxy.client.ui.UiTemplates;
 
 /** DNS and TCP relay shell. DNS is shown until the relay tab is opened. */
 public class RelayPage extends Composite {

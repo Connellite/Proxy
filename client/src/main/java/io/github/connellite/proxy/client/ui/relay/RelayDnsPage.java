@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.client.ui;
+package io.github.connellite.proxy.client.ui.relay;
 
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
@@ -14,6 +14,8 @@ import com.google.gwt.user.client.ui.TextBox;
 
 import java.util.List;
 import io.github.connellite.proxy.client.messages.AppMessages;
+import io.github.connellite.proxy.client.ui.AppShell;
+import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.messages.RelayMessages;
 import io.github.connellite.proxy.client.rpc.dto.RelayAllowRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayPageGWTDTO;

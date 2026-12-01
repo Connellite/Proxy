@@ -4,7 +4,6 @@ import com.google.gwt.core.client.GWT;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
-import com.google.gwt.safehtml.client.SafeHtmlTemplates.Template;
 import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
@@ -17,8 +16,19 @@ import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.SimplePanel;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.ShellMessages;
+import io.github.connellite.proxy.client.ui.dashboard.DashboardPage;
+import io.github.connellite.proxy.client.ui.encryption.EncryptionPage;
+import io.github.connellite.proxy.client.ui.relay.RelayPage;
+import io.github.connellite.proxy.client.ui.settings.SettingsPage;
+import io.github.connellite.proxy.client.ui.sftp.SftpPage;
+import io.github.connellite.proxy.client.ui.stripheaders.HttpStripHeadersPage;
+import io.github.connellite.proxy.client.ui.upstream.UpstreamProxiesPage;
+import io.github.connellite.proxy.client.ui.upstream.UpstreamProxyFormPage;
+import io.github.connellite.proxy.client.ui.users.SshAccessPage;
+import io.github.connellite.proxy.client.ui.users.UserFormPage;
 import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
+import io.github.connellite.proxy.client.ui.users.UsersPage;
 import io.github.connellite.proxy.client.util.AutoRefresh;
 import lombok.Getter;
 
@@ -256,7 +266,7 @@ public class AppShell extends Composite {
         content.setWidget(new RelayPage(this));
     }
 
-    void attachRefresh(AutoRefresh refresh) {
+    public void attachRefresh(AutoRefresh refresh) {
         autoRefresh.add(refresh);
     }
 
