@@ -86,7 +86,6 @@ import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.ProxyAllowService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.ProxyUserService;
-import io.github.connellite.proxy.service.ServerDirectoryService;
 import io.github.connellite.proxy.service.SftpAccessService;
 import io.github.connellite.proxy.service.SshUserKeyService;
 import io.github.connellite.proxy.service.SettingsService;
@@ -94,6 +93,7 @@ import io.github.connellite.proxy.service.TrafficStatsService;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import io.github.connellite.proxy.service.UserConnectionLog;
 import io.github.connellite.proxy.util.LocalBindAddresses;
+import io.github.connellite.proxy.util.ServerDirectoryUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -124,7 +124,6 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
 
     private final ProxyUserService userService;
     private final SshUserKeyService sshUserKeyService;
-    private final ServerDirectoryService serverDirectoryService;
     private final SftpAccessService sftpAccessService;
     private final UpstreamProxyService upstreamProxyService;
     private final HttpStripHeaderService stripHeaderService;
@@ -454,7 +453,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public DirectoryListingGWTDTO listServerDirectories(String path) throws AdminRpcException {
         try {
-            DirectoryListing listing = serverDirectoryService.list(path);
+            DirectoryListing listing = ServerDirectoryUtils.list(path);
             DirectoryListingGWTDTO dto = new DirectoryListingGWTDTO();
             dto.setPath(listing.path());
             dto.setParent(listing.parent());
@@ -468,7 +467,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public String createServerDirectory(String parentPath, String name) throws AdminRpcException {
         try {
-            return serverDirectoryService.create(parentPath, name);
+            return ServerDirectoryUtils.create(parentPath, name);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to create folder", ex);
         }

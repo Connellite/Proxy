@@ -102,6 +102,7 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
         sshd.setPublickeyAuthenticator(this::authenticatePublicKey);
         sshd.setKeyboardInteractiveAuthenticator(DefaultKeyboardInteractiveAuthenticator.INSTANCE);
         sshd.setShellFactory(channel -> new SshAuthMessageCommand());
+
         UserSftpSubsystemFactory sftp = new UserSftpSubsystemFactory(this::sftpGrant);
         sshd.setCommandFactory((channel, command) -> sftp.createSubsystem(channel));
         sshd.setSubsystemFactories(List.of(sftp));

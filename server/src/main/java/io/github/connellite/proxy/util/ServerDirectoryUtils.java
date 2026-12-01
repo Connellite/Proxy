@@ -1,8 +1,9 @@
-package io.github.connellite.proxy.service;
+package io.github.connellite.proxy.util;
 
 import io.github.connellite.proxy.dto.DirectoryListing;
+import lombok.experimental.UtilityClass;
+import net.greypanther.natsort.CaseInsensitiveSimpleNaturalComparator;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -13,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -20,13 +22,15 @@ import java.util.List;
  * admin RPC, which requires {@code ROLE_ADMIN}. Folders the server process cannot open are left out
  * (see {@link #isBrowsable(Path)}), so the picker never offers a folder that fails on expand or over SFTP.
  */
-@Service
-public class ServerDirectoryService {
+@UtilityClass
+public final class ServerDirectoryUtils {
 
     /** Guards the RPC payload for huge directories. */
     private static final int MAX_ENTRIES = 2000;
 
-    public DirectoryListing list(String path) {
+    private static final Comparator<String> PATH_ORDER = CaseInsensitiveSimpleNaturalComparator.getInstance();
+
+    public static DirectoryListing list(String path) {
         String trimmed = StringUtils.trimToNull(path);
         if (trimmed == null) {
             return roots();
@@ -34,7 +38,7 @@ public class ServerDirectoryService {
         Path dir = existingAbsoluteDirectory(trimmed);
 
         List<String> children = new ArrayList<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, ServerDirectoryService::isBrowsable)) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, ServerDirectoryUtils::isBrowsable)) {
             for (Path child : stream) {
                 children.add(child.toString());
                 if (children.size() >= MAX_ENTRIES) {
@@ -46,7 +50,7 @@ public class ServerDirectoryService {
         } catch (IOException ex) {
             throw new IllegalArgumentException("Cannot read folder " + dir + ": " + ex.getMessage());
         }
-        children.sort(String.CASE_INSENSITIVE_ORDER);
+        children.sort(PATH_ORDER);
         Path parent = dir.getParent();
         return new DirectoryListing(dir.toString(), parent == null ? null : parent.toString(), children);
     }
@@ -63,7 +67,7 @@ public class ServerDirectoryService {
      * Creates {@code name} directly inside {@code parentPath} and returns the new folder's absolute path.
      * The name must be a single path segment.
      */
-    public String create(String parentPath, String name) {
+    public static String create(String parentPath, String name) {
         String trimmedName = StringUtils.trimToNull(name);
         if (trimmedName == null) {
             throw new IllegalArgumentException("Folder name is required");
@@ -119,7 +123,7 @@ public class ServerDirectoryService {
                 roots.add(root.toString());
             }
         }
-        roots.sort(String.CASE_INSENSITIVE_ORDER);
+        roots.sort(PATH_ORDER);
         return new DirectoryListing(null, null, roots);
     }
 }

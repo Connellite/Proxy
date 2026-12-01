@@ -5,6 +5,7 @@ import io.github.connellite.proxy.model.SftpAccess;
 import io.github.connellite.proxy.proxy.ssh.sftp.SftpGrant;
 import io.github.connellite.proxy.repository.ProxyUserRepository;
 import io.github.connellite.proxy.repository.SftpAccessRepository;
+import io.github.connellite.proxy.util.ServerDirectoryUtils;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -89,7 +90,7 @@ public class SftpAccessService {
         if (!Files.isDirectory(path)) {
             throw new IllegalArgumentException("SFTP folder does not exist or is not a directory: " + trimmed);
         }
-        if (!ServerDirectoryService.isBrowsable(path)) {
+        if (!ServerDirectoryUtils.isBrowsable(path)) {
             throw new IllegalArgumentException("The server process has no read access to the SFTP folder: " + trimmed);
         }
         String real;

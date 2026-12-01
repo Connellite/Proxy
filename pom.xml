@@ -48,6 +48,7 @@
         <micrometer.version>1.16.7</micrometer.version>
         <sshd.version>2.20.0</sshd.version>
         <commons-lang3.version>3.21.0</commons-lang3.version>
+        <natural-comparator.version>1.1</natural-comparator.version>
         <httpclient.version>4.5.14</httpclient.version>
         <native-build-tools.version>0.10.6</native-build-tools.version>
         <nativeimage.version>23.1.2</nativeimage.version>
@@ -172,6 +173,11 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons-lang3.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.grey-panther</groupId>
+                <artifactId>natural-comparator</artifactId>
+                <version>${natural-comparator.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.graalvm.sdk</groupId>
