@@ -28,6 +28,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.net.URI;
@@ -261,10 +262,17 @@ public class AcmeCertificateService implements ApplicationRunner {
         try {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException ex) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException moveFailed) {
+                Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+                Files.deleteIfExists(source);
+                log.warn("Replacing {} fell back to copy and delete", target, moveFailed);
+            }
         }
     }
 
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
     private static String detail(Optional<Problem> problem, Status status) {
         return problem.map(Problem::toString).orElse(status.name());
     }
