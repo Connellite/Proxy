@@ -20,15 +20,13 @@ import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.InlineLabel;
-import com.google.gwt.user.client.ui.Label;
-import com.google.gwt.user.client.ui.PopupPanel;
 import com.google.gwt.user.client.ui.TextBox;
-import com.google.gwt.user.client.ui.Tree;
 import com.google.gwt.user.client.ui.TreeItem;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.SftpMessages;
 import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
+import io.github.connellite.proxy.client.util.AbstractPickerDialog;
 import io.github.connellite.proxy.client.util.Rpc;
 
 import java.util.ArrayList;
@@ -39,7 +37,7 @@ import java.util.List;
  * expanded to {@code initialPath} when it exists. The chosen absolute path goes to
  * {@link Callback#onSelected(String)}.
  */
-public class DirectoryPickerDialog extends PopupPanel {
+public class DirectoryPickerDialog extends AbstractPickerDialog {
 
     public interface Callback {
         void onSelected(String path);
@@ -47,34 +45,14 @@ public class DirectoryPickerDialog extends PopupPanel {
 
     private final AdminServiceAsync rpc;
     private final Callback callback;
-    private final Tree tree = new Tree();
     private final TextBox pathBox = new TextBox();
     private final Button select = new Button(AppMessages.COMMON.select());
 
     public DirectoryPickerDialog(AdminServiceAsync rpc, String initialPath, Callback callback) {
-        super(false, true);
+        super(AppMessages.SFTP.chooseFolder());
         this.rpc = rpc;
         this.callback = callback;
-        setStyleName("dir-picker");
-        setGlassEnabled(true);
-        setGlassStyleName("dir-picker-glass");
-
-        FlowPanel header = new FlowPanel();
-        header.setStyleName("dir-picker-header");
         SftpMessages text = AppMessages.SFTP;
-        Label title = new Label(text.chooseFolder());
-        title.setStyleName("dir-picker-title");
-        Button close = new Button("\u00d7");
-        close.setStyleName("dir-picker-close");
-        close.setTitle(AppMessages.COMMON.close());
-        close.addClickHandler(new ClickHandler() {
-            @Override
-            public void onClick(ClickEvent event) {
-                hide();
-            }
-        });
-        header.add(title);
-        header.add(close);
 
         // Icons are CSS masks over static/icons/*.svg (see app.css), so their colour stays in CSS.
         Anchor newFolder = new Anchor(text.newFolder(), "#");
@@ -87,7 +65,6 @@ public class DirectoryPickerDialog extends PopupPanel {
             }
         });
 
-        tree.addStyleName("dir-tree");
         tree.addSelectionHandler(new SelectionHandler<TreeItem>() {
             @Override
             public void onSelection(SelectionEvent<TreeItem> event) {
@@ -108,8 +85,6 @@ public class DirectoryPickerDialog extends PopupPanel {
             public void onKeyDown(KeyDownEvent event) {
                 if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
                     choose();
-                } else if (event.getNativeKeyCode() == KeyCodes.KEY_ESCAPE) {
-                    hide();
                 }
             }
         });
@@ -130,22 +105,12 @@ public class DirectoryPickerDialog extends PopupPanel {
                 hide();
             }
         });
-        FlowPanel footer = new FlowPanel();
-        footer.setStyleName("dir-picker-footer");
-        footer.add(select);
-        footer.add(cancel);
+        addToFooter(select);
+        addToFooter(cancel);
 
-        FlowPanel body = new FlowPanel();
-        body.setStyleName("dir-picker-body");
-        body.add(newFolder);
-        body.add(tree);
-        body.add(pathRow);
-
-        FlowPanel root = new FlowPanel();
-        root.add(header);
-        root.add(body);
-        root.add(footer);
-        setWidget(root);
+        addToBody(newFolder);
+        addToBody(tree);
+        addToBody(pathRow);
 
         String target = initialPath == null ? "" : initialPath.trim();
         pathBox.setText(target);
@@ -215,13 +180,9 @@ public class DirectoryPickerDialog extends PopupPanel {
         tree.setSelectedItem(item);
     }
 
-    /**
-     * Scrolls only the tree box (not the page) so the row sits near the top third.
-     */
-    private void scrollIntoView(FolderItem item) {
-        Element box = tree.getElement();
-        int top = item.getAbsoluteTop() - box.getAbsoluteTop() + box.getScrollTop();
-        box.setScrollTop(Math.max(0, top - box.getClientHeight() / 3));
+    @Override
+    protected String itemSearchText(TreeItem item) {
+        return item instanceof FolderItem ? ((FolderItem) item).label : null;
     }
 
     private void updateSelectState() {
@@ -324,11 +285,13 @@ public class DirectoryPickerDialog extends PopupPanel {
     private final class FolderItem extends TreeItem {
 
         private final String path;
+        private final String label;
         private boolean loaded;
         private boolean loading;
 
         FolderItem(String path, String label) {
             this.path = path;
+            this.label = label;
             getElement().addClassName("dir-tree-item");
             SafeHtmlBuilder html = new SafeHtmlBuilder();
             html.appendHtmlConstant("<span class=\"dir-tree-icon\"></span><span class=\"dir-tree-name\">");
@@ -427,6 +390,7 @@ public class DirectoryPickerDialog extends PopupPanel {
                         addItem(new FolderItem(dir, lastSegment(dir)));
                     }
                     setState(true, false);
+                    applySearch();
                     if (after != null) {
                         after.run();
                     }

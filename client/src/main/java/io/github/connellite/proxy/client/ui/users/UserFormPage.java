@@ -34,6 +34,8 @@ public class UserFormPage extends Composite {
     private final CommonMessages common = AppMessages.COMMON;
     private final HTML title = new HTML(UiTemplates.HEADINGS.h1(text.titleUser()));
     private final TextBox username = new TextBox();
+    private final TextBox externalName = new TextBox();
+    private final FlowPanel externalNameField = Forms.field(text.externalName(), externalName, text.externalNameHint());
     private final PasswordTextBox password = new PasswordTextBox();
     private final CheckBox enabled = Forms.checkbox(common.enabled());
     private final CheckBox locked = Forms.checkbox(text.locked());
@@ -63,6 +65,10 @@ public class UserFormPage extends Composite {
         FlowPanel panel = new FlowPanel();
         panel.setStyleName("panel form");
         panel.add(Forms.field(text.username(), username));
+        externalName.setReadOnly(true);
+        externalName.addStyleName("mono");
+        externalNameField.setVisible(false);
+        panel.add(externalNameField);
         panel.add(Forms.field(id == null ? text.password() : text.passwordKeep(), password));
         panel.add(enabled);
         locked.getElement().getStyle().setProperty("marginBottom", "0.35rem");
@@ -123,6 +129,8 @@ public class UserFormPage extends Composite {
                 bootstrapAdmin = form.isBootstrapAdmin();
                 title.setHTML(creating ? UiTemplates.HEADINGS.h1(text.titleNew()) : UiTemplates.HEADINGS.h1(text.titleEdit()));
                 username.setText(nullToEmpty(form.getId()));
+                externalName.setText(nullToEmpty(form.getExternalName()));
+                externalNameField.setVisible(!nullToEmpty(form.getExternalName()).isEmpty());
                 password.setText(nullToEmpty(form.getPassword()));
                 expiresAt.setDateValue(nullToEmpty(form.getExpiresAt()));
                 enabled.setValue(form.isEnabled());

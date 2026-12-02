@@ -31,6 +31,9 @@ public interface CommonMessages extends Messages {
     @Key("select")
     String select();
 
+    @Key("search")
+    String search();
+
     @Key("enabled")
     String enabled();
 

@@ -2,7 +2,9 @@ package io.github.connellite.proxy.config.hint;
 
 #if SPRING_BOOT_3
 import io.github.connellite.proxy.mapper.AppSettingsMapper;
+import io.github.connellite.proxy.mapper.DirectorySettingsMapper;
 import io.github.connellite.proxy.mapper.PasswordChangeFormMapper;
+import io.github.connellite.proxy.mapper.ProxyGroupMapper;
 import io.github.connellite.proxy.mapper.ProxyUserFormMapper;
 import io.github.connellite.proxy.mapper.TlsStatusMapper;
 import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
@@ -24,7 +26,9 @@ public class MapStructNativeConfiguration {
             "io.github.connellite.proxy.mapper.PasswordChangeFormMapperImpl",
             "io.github.connellite.proxy.mapper.UpstreamProxyFormMapperImpl",
             "io.github.connellite.proxy.mapper.AppSettingsMapperImpl",
-            "io.github.connellite.proxy.mapper.TlsStatusMapperImpl"
+            "io.github.connellite.proxy.mapper.TlsStatusMapperImpl",
+            "io.github.connellite.proxy.mapper.DirectorySettingsMapperImpl",
+            "io.github.connellite.proxy.mapper.ProxyGroupMapperImpl"
     };
 
     static final class Hints implements RuntimeHintsRegistrar {
@@ -43,7 +47,9 @@ public class MapStructNativeConfiguration {
                     PasswordChangeFormMapper.class,
                     UpstreamProxyFormMapper.class,
                     AppSettingsMapper.class,
-                    TlsStatusMapper.class
+                    TlsStatusMapper.class,
+                    DirectorySettingsMapper.class,
+                    ProxyGroupMapper.class
             }) {
                 hints.reflection().registerType(type, CATEGORIES);
             }

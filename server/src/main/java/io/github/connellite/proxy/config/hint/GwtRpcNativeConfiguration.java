@@ -26,11 +26,14 @@ import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeaderRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayAllowRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayQueryRowGWTDTO;
@@ -41,6 +44,7 @@ import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshUserKeyRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
@@ -125,6 +129,10 @@ public class GwtRpcNativeConfiguration {
                 OutboundSettingsGWTDTO.class,
                 ClientHelloSplitModeGWT.class,
                 AutoRefreshIntervalGWT.class,
+                DirectorySettingsGWTDTO.class,
+                DirectoryStatusGWTDTO.class,
+                ProxyGroupRowGWTDTO.class,
+                SshAuthModeGWT.class,
                 ArrayList.class,
                 LinkedList.class,
                 Vector.class,

@@ -58,6 +58,12 @@ public class ProxyUser implements UserDetails {
     @Column(name = "USR_ID", length = 64)
     private String id = "";
 
+    /**
+     * Directory identity of a domain account: the AD objectSid ({@code S-1-5-21-…}).
+     */
+    @Column(name = "EXTERNAL_NAME", length = 256)
+    private String externalName;
+
     @Column(name = "PASSWORD_HASH", nullable = false, length = 100)
     private String passwordHash;
 
@@ -218,6 +224,10 @@ public class ProxyUser implements UserDetails {
 
     public boolean hasUserRole() {
         return hasRole(Role.USER);
+    }
+
+    public boolean isDomainAccount() {
+        return externalName != null && !externalName.isBlank();
     }
 
     @Override

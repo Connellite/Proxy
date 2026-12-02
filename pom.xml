@@ -48,6 +48,7 @@
         <acme4j.version>3.5.1</acme4j.version>
         <micrometer.version>1.16.7</micrometer.version>
         <sshd.version>2.20.0</sshd.version>
+        <unboundid-ldapsdk.version>7.0.6</unboundid-ldapsdk.version>
         <commons-lang3.version>3.21.0</commons-lang3.version>
         <natural-comparator.version>1.1</natural-comparator.version>
         <httpclient.version>4.5.14</httpclient.version>
@@ -179,6 +180,11 @@
                 <groupId>org.apache.sshd</groupId>
                 <artifactId>sshd-sftp</artifactId>
                 <version>${sshd.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.unboundid</groupId>
+                <artifactId>unboundid-ldapsdk</artifactId>
+                <version>${unboundid-ldapsdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.commons</groupId>

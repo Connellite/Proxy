@@ -1,21 +1,31 @@
 package io.github.connellite.proxy.service;
 
+import io.github.connellite.proxy.directory.AdDirectoryService;
+import io.github.connellite.proxy.dto.AdUserRecord;
 import io.github.connellite.proxy.dto.AuthenticatedSession;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.model.ProxyUser;
+import io.github.connellite.proxy.model.Role;
 import io.github.connellite.proxy.model.SshUserKey;
+import io.github.connellite.proxy.proxy.ssh.SshAuthMode;
 import io.github.connellite.proxy.proxy.ssh.SshKeyMaterial;
 import io.github.connellite.proxy.repository.ProxyUserRepository;
+import io.github.connellite.proxy.repository.RoleRepository;
 import io.github.connellite.proxy.repository.SshUserKeyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.PublicKey;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,11 +36,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RequiredArgsConstructor
 public class ProxyAuthService {
 
+    private static final int MAX_USER_ID_LENGTH = 64;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final ProxyUserRepository userRepository;
     private final SshUserKeyRepository sshUserKeyRepository;
     private final PasswordEncoder passwordEncoder;
     private final SettingsService settingsService;
     private final TrafficStatsService trafficStatsService;
+    private final AdDirectoryService directoryService;
+    private final ProxyGroupService groupService;
+    private final RoleRepository roleRepository;
     private final ConcurrentHashMap<String, UserConnectionState> connectionStates = new ConcurrentHashMap<>();
 
     public boolean isHttpAuthRequired() {
@@ -77,6 +93,10 @@ public class ProxyAuthService {
             log.info("SSH password auth rejected for '{}': unknown user, no active ROLE_USER, disabled, expired or over traffic limit", username);
             return Optional.empty();
         }
+        if (user.get().isDomainAccount()) {
+            log.info("SSH password auth rejected for '{}': domain accounts", username);
+            return Optional.empty();
+        }
         if (!user.get().isSshPasswordEnabled()) {
             log.info("SSH password auth rejected for '{}': SSH password login is disabled for this user", username);
             return Optional.empty();
@@ -97,6 +117,10 @@ public class ProxyAuthService {
         if (user.isEmpty()) {
             return Optional.empty();
         }
+        if (user.get().isDomainAccount()) {
+            log.info("SSH public key auth rejected for '{}': domain accounts", username);
+            return Optional.empty();
+        }
         String fingerprint;
         try {
             fingerprint = SshKeyMaterial.fingerprint(key);
@@ -108,6 +132,103 @@ public class ProxyAuthService {
             return Optional.empty();
         }
         return Optional.of(new AuthenticatedSession(user.get()));
+    }
+
+    /**
+     * SSH {@code gssapi-with-mic} after the Kerberos context and MIC are verified by SSHD.
+     * Looks the principal up in AD, requires the SSH user name to equal the AD username attribute,
+     * requires membership in an imported group with SSH access, then finds the account by objectSid
+     * or creates it. Not transactional: LDAP must not hold a database connection.
+     */
+    public Optional<AuthenticatedSession> authenticateGssapi(String sshUsername, String principal) {
+        if (!SshAuthMode.fromWire(settingsService.get().getSshAuthMode()).allowsDomain()) {
+            log.info("SSH Kerberos auth rejected for '{}': AD sign-in is off", principal);
+            return Optional.empty();
+        }
+        Optional<AdUserRecord> found;
+        try {
+            found = directoryService.resolveUser(principal);
+        } catch (RuntimeException ex) {
+            log.warn("SSH Kerberos auth rejected for '{}': directory lookup failed: {}", principal, ex.getMessage());
+            return Optional.empty();
+        }
+        if (found.isEmpty()) {
+            log.info("SSH Kerberos auth rejected for '{}': no matching AD user", principal);
+            return Optional.empty();
+        }
+        AdUserRecord adUser = found.get();
+        if (sshUsername == null || !adUser.username().equalsIgnoreCase(sshUsername.trim())) {
+            log.info("SSH Kerberos auth rejected for '{}': SSH user '{}' is not AD user '{}'",
+                    principal, sshUsername, adUser.username());
+            return Optional.empty();
+        }
+        if (!groupService.hasSshAccess(adUser.groupExternalNames())) {
+            log.info("SSH Kerberos auth rejected for '{}': not in an AD group with SSH access", principal);
+            return Optional.empty();
+        }
+        Optional<ProxyUser> account = domainAccount(adUser);
+        if (account.isEmpty()) {
+            return Optional.empty();
+        }
+        ProxyUser user = account.get();
+        if (!user.hasUserRole()) {
+            log.info("SSH Kerberos auth rejected for '{}': account '{}' has no active ROLE_USER", principal, user.getId());
+            return Optional.empty();
+        }
+        trafficStatsService.warmLiveTotal(user);
+        if (!user.isUsable() || trafficStatsService.isOverTrafficLimit(user.getId(), user.getTrafficLimitBytes())) {
+            log.info("SSH Kerberos auth rejected for '{}': account '{}' is disabled, expired or over traffic limit",
+                    principal, user.getId());
+            return Optional.empty();
+        }
+        return Optional.of(new AuthenticatedSession(user));
+    }
+
+    /**
+     * Account linked to the AD objectSid, created on first login. A local account that already uses
+     * the AD user name is never linked, so an AD user cannot take it over.
+     */
+    private Optional<ProxyUser> domainAccount(AdUserRecord adUser) {
+        Optional<ProxyUser> linked = userRepository.findByExternalNameIgnoreCase(adUser.externalName());
+        if (linked.isPresent()) {
+            return linked;
+        }
+        String id = adUser.username();
+        if (id.length() > MAX_USER_ID_LENGTH) {
+            log.warn("SSH Kerberos auth rejected: AD user name '{}' is longer than {} characters", id, MAX_USER_ID_LENGTH);
+            return Optional.empty();
+        }
+        if (userRepository.existsByIdIgnoreCase(id)) {
+            log.warn("SSH Kerberos auth rejected: local account '{}' exists and is not linked to AD user {}",
+                    id, adUser.externalName());
+            return Optional.empty();
+        }
+        Optional<Role> userRole = roleRepository.findById(Role.USER);
+        if (userRole.isEmpty()) {
+            log.error("SSH Kerberos auth rejected: role {} is missing", Role.USER);
+            return Optional.empty();
+        }
+        ProxyUser user = new ProxyUser();
+        user.setId(id);
+        user.setExternalName(adUser.externalName());
+        user.setPasswordHash(passwordEncoder.encode(randomSecret()));
+        user.setSshPasswordEnabled(false);
+        user.setRoles(new HashSet<>(Set.of(userRole.get())));
+        try {
+            ProxyUser saved = userRepository.save(user);
+            log.info("Created account '{}' for AD user {}", saved.getId(), adUser.externalName());
+            return Optional.of(saved);
+        } catch (DataIntegrityViolationException ex) {
+            // A concurrent first login created it.
+            return userRepository.findByExternalNameIgnoreCase(adUser.externalName());
+        }
+    }
+
+    /** Never shown to anyone: domain accounts cannot sign in with a password. */
+    private static String randomSecret() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     private Optional<ProxyUser> usableProxyUser(String username) {

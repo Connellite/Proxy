@@ -14,7 +14,12 @@ import org.apache.sshd.common.session.SessionListener;
 import org.apache.sshd.common.util.security.SunJCESecurityProviderRegistrar;
 import org.apache.sshd.common.util.security.bouncycastle.BouncyCastleSecurityProviderRegistrar;
 import org.apache.sshd.common.util.security.eddsa.EdDSASecurityProviderRegistrar;
+import io.github.connellite.proxy.proxy.ssh.ProxyGssAuthenticator;
 import org.apache.sshd.server.SshServer;
+import org.apache.sshd.server.auth.gss.CredentialHelper;
+import org.apache.sshd.server.auth.gss.GSSAuthenticator;
+import org.apache.sshd.server.auth.gss.UserAuthGSS;
+import org.apache.sshd.server.auth.gss.UserAuthGSSFactory;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 import org.apache.sshd.server.session.ServerConnectionServiceFactory;
 import org.apache.sshd.sftp.server.SftpEventListener;
@@ -94,7 +99,13 @@ public class SshdNativeConfiguration {
                     EdDSASecurityProviderRegistrar.class,
                     SftpSubsystemFactory.class,
                     SftpSubsystem.class,
-                    RootedFileSystemProvider.class
+                    RootedFileSystemProvider.class,
+                    // gssapi-with-mic (Kerberos via keytab)
+                    GSSAuthenticator.class,
+                    ProxyGssAuthenticator.class,
+                    UserAuthGSS.class,
+                    UserAuthGSSFactory.class,
+                    CredentialHelper.class
             }) {
                 hints.reflection().registerType(type, TYPE_CATEGORIES);
             }
@@ -123,7 +134,14 @@ public class SshdNativeConfiguration {
                     "org.bouncycastle.jcajce.provider.digest.SHA256$Mappings",
                     "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi",
                     "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X25519",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X448"
+                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X448",
+                    // JAAS loads the keytab login module by name; JGSS resolves the Kerberos mechanism
+                    // from the SunJGSS provider by class name.
+                    "org.apache.sshd.server.auth.gss.CredentialHelper$FixedLoginConfiguration",
+                    "org.apache.sshd.server.auth.gss.CredentialHelper$G",
+                    "com.sun.security.auth.module.Krb5LoginModule",
+                    "sun.security.jgss.SunProvider",
+                    "sun.security.jgss.krb5.Krb5MechFactory"
             }) {
                 registerTypeName(hints, classLoader, typeName);
             }

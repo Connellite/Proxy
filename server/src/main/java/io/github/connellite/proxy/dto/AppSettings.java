@@ -80,6 +80,52 @@ public class AppSettings {
 
     private int sshPort = 2222;
 
+    /** {@code SshAuthMode} name: LOCAL, AD (Kerberos only) or MIX. */
+    private String sshAuthMode = "LOCAL";
+
+    /** Kerberos realm, e.g. {@code CORP.EXAMPLE}. Principals from other realms are rejected. */
+    private String krbRealm;
+
+    /** Acceptor principal in the keytab, e.g. {@code host/proxy.corp.example}. */
+    private String krbServicePrincipal;
+
+    private String krbKeytabPath;
+
+    /** {@code ldap://dc.corp.example:389} or {@code ldaps://…:636}. */
+    private String ldapUrl;
+
+    private String ldapBaseDn;
+
+    private boolean ldapAnonymous = false;
+
+    private String ldapBindDn;
+
+    private String ldapBindPassword;
+
+    private boolean ldapStartTls = false;
+
+    /** Lists groups for the import dialog. */
+    private String ldapGroupFilter = "(&(objectClass=group))";
+
+    /** Groups of one user; {@code {0}} is the user's DN. The matching rule follows nested groups. */
+    private String ldapUserGroupsFilter = "(&(objectClass=group)(member:1.2.840.113556.1.4.1941:={0}))";
+
+    /** One group by name; {@code {0}} is the group cn. Used to verify a group on import. */
+    private String ldapGroupByNameFilter = "(&(objectClass=group)(cn={0}))";
+
+    /** One user; {@code {0}} is the login taken from the Kerberos principal. */
+    private String ldapUserFilter = "(|(userPrincipalName={0})(sAMAccountName={0}))";
+
+    private String ldapExternalIdAttribute = "objectSid";
+
+    /** The external id attribute holds a binary SID that is stored as {@code S-1-…}. */
+    private boolean ldapExternalIdBinary = true;
+
+    private String ldapUsernameAttribute = "sAMAccountName";
+
+    /** Search users by {@code alice} instead of {@code alice@CORP.EXAMPLE}. */
+    private boolean ldapStripRealm = true;
+
     private boolean relayDnsEnabled = false;
 
     private String relayDnsBindHost = "0.0.0.0";

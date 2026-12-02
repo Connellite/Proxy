@@ -2,6 +2,8 @@ package io.github.connellite.proxy.proxy.ssh;
 
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
+import io.github.connellite.proxy.directory.KerberosPrincipalNames;
+import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.AuthenticatedSession;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.ssh.sftp.SftpGrant;
@@ -14,6 +16,7 @@ import io.github.connellite.proxy.service.SftpAccessService;
 import io.github.connellite.proxy.service.UserConnectionLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.sshd.common.AttributeRepository;
 import org.apache.sshd.common.SshConstants;
 import org.apache.sshd.common.SshException;
@@ -27,8 +30,10 @@ import org.apache.sshd.common.util.Readable;
 import org.apache.sshd.common.util.buffer.Buffer;
 import org.apache.sshd.common.util.net.SshdSocketAddress;
 import org.apache.sshd.core.CoreModuleProperties;
+import org.apache.sshd.server.ServerAuthenticationManager;
 import org.apache.sshd.server.ServerFactoryManager;
 import org.apache.sshd.server.SshServer;
+import org.apache.sshd.server.auth.gss.GSSAuthenticator;
 import org.apache.sshd.server.auth.keyboard.DefaultKeyboardInteractiveAuthenticator;
 import org.apache.sshd.server.forward.AgentForwardingFilter;
 import org.apache.sshd.server.forward.ForwardingFilter;
@@ -98,9 +103,28 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
         sshd.setHost(bindHost);
         sshd.setPort(port);
         sshd.setKeyPairProvider(hostKeyProvider(dataDir, hostKeys));
-        sshd.setPasswordAuthenticator(this::authenticatePassword);
-        sshd.setPublickeyAuthenticator(this::authenticatePublicKey);
-        sshd.setKeyboardInteractiveAuthenticator(DefaultKeyboardInteractiveAuthenticator.INSTANCE);
+
+        AppSettings settings = authService.currentSettings();
+        SshAuthMode authMode = SshAuthMode.fromWire(settings.getSshAuthMode());
+        if (authMode.allowsLocal()) {
+            sshd.setPasswordAuthenticator(this::authenticatePassword);
+            sshd.setPublickeyAuthenticator(this::authenticatePublicKey);
+            sshd.setKeyboardInteractiveAuthenticator(DefaultKeyboardInteractiveAuthenticator.INSTANCE);
+        } else {
+            sshd.setPasswordAuthenticator(null);
+            sshd.setPublickeyAuthenticator(null);
+            sshd.setKeyboardInteractiveAuthenticator(null);
+        }
+        if (authMode.allowsDomain()) {
+            GSSAuthenticator authenticator = new ProxyGssAuthenticator(
+                            KerberosPrincipalNames.servicePrincipal(settings.getKrbServicePrincipal(), settings.getKrbRealm()),
+                            StringUtils.trimToNull(settings.getKrbKeytabPath()),
+                            this::authenticateGssapi
+            );
+            sshd.setGSSAuthenticator(authenticator);
+        }
+        // Offer exactly the methods configured above.
+        sshd.setUserAuthFactories(ServerAuthenticationManager.resolveUserAuthFactories(sshd, null));
         sshd.setShellFactory(channel -> new SshAuthMessageCommand());
 
         UserSftpSubsystemFactory sftp = new UserSftpSubsystemFactory(this::sftpGrant);
@@ -123,8 +147,8 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
 
         sshd.start();
         this.server = sshd;
-        log.info("SSH tunnel proxy listening on {}:{} with host keys {}", bindHost, port,
-                hostKeys.stream().map(SshHostKeyType::getSshName).distinct().toList());
+        log.info("SSH tunnel proxy listening on {}:{} with host keys {}, auth mode {}", bindHost, port,
+                hostKeys.stream().map(SshHostKeyType::getSshName).distinct().toList(), authMode);
     }
 
     /**
@@ -180,6 +204,10 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
 
     private boolean authenticatePublicKey(String username, PublicKey key, ServerSession session) {
         return bindSession(authService.authenticatePublicKey(username, key), session);
+    }
+
+    private boolean authenticateGssapi(ServerSession session, String username, String principal) {
+        return bindSession(authService.authenticateGssapi(username, principal), session);
     }
 
     private static boolean bindSession(Optional<AuthenticatedSession> authenticated, ServerSession session) {

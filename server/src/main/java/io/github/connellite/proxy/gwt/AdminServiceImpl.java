@@ -15,11 +15,14 @@ import io.github.connellite.proxy.client.rpc.AdminService;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeaderRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayAllowRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayQueryRowGWTDTO;
@@ -41,13 +44,18 @@ import io.github.connellite.proxy.client.rpc.dto.UserConnectionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserFormGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UsersPageGWTDTO;
+import io.github.connellite.proxy.directory.AdDirectoryService;
+import io.github.connellite.proxy.dto.AdGroupRecord;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.DirectoryListing;
+import io.github.connellite.proxy.dto.DirectoryStatus;
 import io.github.connellite.proxy.dto.IssuedSshKey;
 import io.github.connellite.proxy.dto.UserThroughput;
 import io.github.connellite.proxy.mapper.AdminRpcManualMapper;
 import io.github.connellite.proxy.mapper.AppSettingsMapper;
+import io.github.connellite.proxy.mapper.DirectorySettingsMapper;
 import io.github.connellite.proxy.mapper.PasswordChangeFormMapper;
+import io.github.connellite.proxy.mapper.ProxyGroupMapper;
 import io.github.connellite.proxy.mapper.ProxyUserFormMapper;
 import io.github.connellite.proxy.mapper.TlsStatusMapper;
 import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
@@ -85,6 +93,7 @@ import io.github.connellite.proxy.dns.relay.tcp.TcpServer;
 import io.github.connellite.proxy.dns.relay.tcp.TcpSessionLog;
 import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.ProxyAllowService;
+import io.github.connellite.proxy.service.ProxyGroupService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.ProxyUserService;
 import io.github.connellite.proxy.service.SftpAccessService;
@@ -112,7 +121,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -155,6 +166,10 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final Doh3Server relayDoh3Server;
     private final DotServer relayDotServer;
     private final DoqServer relayDoqServer;
+    private final AdDirectoryService adDirectoryService;
+    private final ProxyGroupService proxyGroupService;
+    private final DirectorySettingsMapper directorySettingsMapper;
+    private final ProxyGroupMapper proxyGroupMapper;
 
     /**
      * Spring Boot serves {@code *.gwt.rpc} from the classpath ({@code static/proxyAdmin/}),
@@ -258,6 +273,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             UserThroughput speed = trafficStatsService.throughputFor(user.getId());
             UserRowGWTDTO row = new UserRowGWTDTO();
             row.setId(user.getId());
+            row.setExternalName(user.getExternalName());
             row.setEnabled(user.isEnabled());
             row.setExpired(user.isExpired());
             row.setRoleAdmin(user.hasAdminRole());
@@ -300,6 +316,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
         ProxyUser user = userService.getRequired(id);
         form.setCreating(false);
         form.setId(user.getId());
+        form.setExternalName(user.getExternalName());
         form.setEnabled(user.isEnabled());
         form.setLocked(user.isLocked() || user.isAutomaticallyLocked());
         form.setRoleAdmin(user.hasAdminRole());
@@ -408,6 +425,105 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to revoke SSH key", ex);
         }
+    }
+
+    @Override
+    public DirectorySettingsGWTDTO getDirectorySettings() {
+        AppSettings settings = settingsService.get();
+        DirectorySettingsGWTDTO dto = directorySettingsMapper.toGWTDTO(settings);
+        dto.setStatus(toStatusGWTDTO(adDirectoryService.status(settings)));
+        dto.setGroups(new ArrayList<>(proxyGroupMapper.toRows(proxyGroupService.findAll())));
+        return dto;
+    }
+
+    @Override
+    public void saveDirectorySettings(DirectorySettingsGWTDTO form) throws AdminRpcException {
+        try {
+            AppSettings settings = settingsService.get();
+            directorySettingsMapper.apply(settings, form);
+            settingsService.save(settings);
+            proxyServerManager.restart();
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save directory settings", ex);
+        }
+    }
+
+    @Override
+    public DirectoryStatusGWTDTO testDirectoryConnection(DirectorySettingsGWTDTO form) throws AdminRpcException {
+        try {
+            AppSettings candidate = settingsService.get();
+            directorySettingsMapper.apply(candidate, form);
+            return toStatusGWTDTO(adDirectoryService.test(candidate));
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to test directory connection", ex);
+        }
+    }
+
+    @Override
+    public List<ProxyGroupRowGWTDTO> getProxyGroups() {
+        return new ArrayList<>(proxyGroupMapper.toRows(proxyGroupService.findAll()));
+    }
+
+    @Override
+    public void setProxyGroupAccess(long id, boolean sshAccess, boolean uiAccess) throws AdminRpcException {
+        try {
+            proxyGroupService.setAccess(id, sshAccess, uiAccess);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to update group", ex);
+        }
+    }
+
+    @Override
+    public void removeProxyGroup(long id) throws AdminRpcException {
+        try {
+            proxyGroupService.remove(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to remove group", ex);
+        }
+    }
+
+    @Override
+    public List<ProxyGroupRowGWTDTO> listAdGroups() throws AdminRpcException {
+        try {
+            Set<String> imported = proxyGroupService.importedExternalNames();
+            List<ProxyGroupRowGWTDTO> rows = new ArrayList<>();
+            for (AdGroupRecord group : adDirectoryService.listGroups()) {
+                ProxyGroupRowGWTDTO row = new ProxyGroupRowGWTDTO();
+                row.setName(group.name());
+                row.setExternalName(group.externalName());
+                row.setImported(imported.contains(group.externalName().toUpperCase(Locale.ROOT)));
+                rows.add(row);
+            }
+            return rows;
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to list AD groups", ex);
+        }
+    }
+
+    @Override
+    public int importAdGroups(List<ProxyGroupRowGWTDTO> groups) throws AdminRpcException {
+        try {
+            List<AdGroupRecord> requested = new ArrayList<>();
+            if (groups != null) {
+                for (ProxyGroupRowGWTDTO row : groups) {
+                    requested.add(new AdGroupRecord(null, row.getName(), row.getExternalName()));
+                }
+            }
+            return proxyGroupService.importGroups(requested);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to import AD groups", ex);
+        }
+    }
+
+    private DirectoryStatusGWTDTO toStatusGWTDTO(DirectoryStatus status) {
+        DirectoryStatusGWTDTO dto = new DirectoryStatusGWTDTO();
+        dto.setKeytabReadable(status.keytabReadable());
+        dto.setKeytabMessage(status.keytabMessage());
+        dto.setDomain(status.domain());
+        dto.setLastLdapError(status.lastLdapError());
+        dto.setLastLdapErrorAt(formatInstant(status.lastLdapErrorAt()));
+        dto.setLastLdapSuccessAt(formatInstant(status.lastLdapSuccessAt()));
+        return dto;
     }
 
     @Override

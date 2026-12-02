@@ -11,6 +11,8 @@ import lombok.Setter;
 public class UserRowGWTDTO implements IsSerializable {
 
     private String id;
+    /** AD objectSid of a domain account; empty for local accounts. */
+    private String externalName;
     private boolean enabled;
     private boolean usable;
     private boolean expired;
