@@ -28,11 +28,13 @@ import java.security.Security;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertificateFactory;
 import java.security.cert.PKIXBuilderParameters;
+import java.security.cert.PKIXRevocationChecker;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -49,6 +51,7 @@ public class TlsCertificateValidator {
 
     private static final int SAN_DNS = 2;
     private static final int SAN_IP = 7;
+    private static final String REVOCATION_DISABLED_PROPERTY = "proxy.tls.revocation.disabled";
     private static final DefaultHostnameVerifier HOSTNAME_VERIFIER = new DefaultHostnameVerifier();
 
     static {
@@ -217,8 +220,14 @@ public class TlsCertificateValidator {
             params.addCertStore(java.security.cert.CertStore.getInstance(
                     "Collection",
                     new java.security.cert.CollectionCertStoreParameters(certs)));
+            CertPathBuilder builder = CertPathBuilder.getInstance("PKIX");
             params.setRevocationEnabled(false);
-            CertPathBuilder.getInstance("PKIX").build(params);
+            if (!Boolean.getBoolean(REVOCATION_DISABLED_PROPERTY)) {
+                PKIXRevocationChecker revocation = (PKIXRevocationChecker) builder.getRevocationChecker();
+                revocation.setOptions(EnumSet.of(PKIXRevocationChecker.Option.SOFT_FAIL));
+                params.addCertPathChecker(revocation);
+            }
+            builder.build(params);
             return null;
         } catch (Exception ex) {
             String detail = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();

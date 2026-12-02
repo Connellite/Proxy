@@ -40,28 +40,12 @@ public class TlsService {
     }
 
     public synchronized SslContext serverContext(AppSettings settings) throws Exception {
-        if (!hasCustomPair(settings)) {
-            throw new IllegalStateException(
-                    "HTTPS requires a certificate chain and private key (PEM content or file paths)");
-        }
-        TlsMaterial material = loadMaterial(settings);
-        TlsCertificateValidator.ValidatedTls validated = validate(settings, material);
-        if (validated.context() == null) {
-            throw new IllegalStateException(validated.status().getWarningValidation() != null
-                    ? validated.status().getWarningValidation()
-                    : "TLS certificate/private key pair is invalid");
-        }
-        log.info("Using TLS certificate (subject={})", validated.status().getSubject());
-        return validated.context();
+        return validatedMaterial(settings, "HTTPS").validated().context();
     }
 
     /** HTTPS context with ALPN for HTTP/2 and HTTP/1.1. Used by DNS-over-HTTPS. */
     public synchronized SslContext dohServerContext(AppSettings settings) throws Exception {
-        if (!hasCustomPair(settings)) {
-            throw new IllegalStateException(
-                    "DoH requires a certificate chain and private key (PEM content or file paths)");
-        }
-        TlsMaterial material = loadMaterial(settings);
+        TlsMaterial material = validatedMaterial(settings, "DoH").material();
         return SslContextBuilder.forServer(
                         new ByteArrayInputStream(material.certificateChain),
                         new ByteArrayInputStream(material.privateKey))
@@ -76,11 +60,7 @@ public class TlsService {
 
     /** QUIC context with ALPN {@code doq}. */
     public synchronized QuicSslContext doqServerContext(AppSettings settings) throws Exception {
-        if (!hasCustomPair(settings)) {
-            throw new IllegalStateException(
-                    "DoQ requires a certificate chain and private key (PEM content or file paths)");
-        }
-        TlsMaterial material = loadMaterial(settings);
+        TlsMaterial material = validatedMaterial(settings, "DoQ").material();
         List<X509Certificate> certs = TlsCertificateValidator.parseCertificates(material.certificateChain);
         return QuicSslContextBuilder.forServer(TlsCertificateValidator.readPrivateKey(material.privateKey), null, certs.toArray(X509Certificate[]::new))
                 .applicationProtocols("doq")
@@ -89,11 +69,7 @@ public class TlsService {
 
     /** QUIC context with ALPN {@code h3}. Used by DNS-over-HTTP/3. */
     public synchronized QuicSslContext doh3ServerContext(AppSettings settings) throws Exception {
-        if (!hasCustomPair(settings)) {
-            throw new IllegalStateException(
-                    "DoH3 requires a certificate chain and private key (PEM content or file paths)");
-        }
-        TlsMaterial material = loadMaterial(settings);
+        TlsMaterial material = validatedMaterial(settings, "DoH3").material();
         List<X509Certificate> certs = TlsCertificateValidator.parseCertificates(material.certificateChain);
         return QuicSslContextBuilder.forServer(TlsCertificateValidator.readPrivateKey(material.privateKey), null, certs.toArray(X509Certificate[]::new))
                 .applicationProtocols(Http3.supportedApplicationProtocols())
@@ -102,11 +78,7 @@ public class TlsService {
 
     /** TLS context with ALPN {@code dot}. */
     public synchronized SslContext dotServerContext(AppSettings settings) throws Exception {
-        if (!hasCustomPair(settings)) {
-            throw new IllegalStateException(
-                    "DoT requires a certificate chain and private key (PEM content or file paths)");
-        }
-        TlsMaterial material = loadMaterial(settings);
+        TlsMaterial material = validatedMaterial(settings, "DoT").material();
         return SslContextBuilder.forServer(
                         new ByteArrayInputStream(material.certificateChain),
                         new ByteArrayInputStream(material.privateKey))
@@ -242,6 +214,22 @@ public class TlsService {
         return TlsCertificateValidator.validate(material.certificateChain, material.privateKey, serverName);
     }
 
+    private ValidatedMaterial validatedMaterial(AppSettings settings, String listener) throws Exception {
+        if (!hasCustomPair(settings)) {
+            throw new IllegalStateException(
+                    listener + " requires a certificate chain and private key (PEM content or file paths)");
+        }
+        TlsMaterial material = loadMaterial(settings);
+        TlsCertificateValidator.ValidatedTls validated = validate(settings, material);
+        if (validated.context() == null) {
+            throw new IllegalStateException(validated.status().getWarningValidation() != null
+                    ? validated.status().getWarningValidation()
+                    : "TLS certificate/private key pair is invalid");
+        }
+        log.info("Using TLS certificate for {} (subject={})", listener, validated.status().getSubject());
+        return new ValidatedMaterial(material, validated);
+    }
+
     private static TlsMaterial loadMaterial(AppSettings settings) throws Exception {
         return new TlsMaterial(loadCertificateChain(settings), loadPrivateKey(settings));
     }
@@ -292,6 +280,9 @@ public class TlsService {
 
     private static boolean hasInlinePrivateKey(AppSettings settings) {
         return settings != null && StringUtils.isNotBlank(settings.getHttpsPrivateKey());
+    }
+
+    private record ValidatedMaterial(TlsMaterial material, TlsCertificateValidator.ValidatedTls validated) {
     }
 
     private record TlsMaterial(byte[] certificateChain, byte[] privateKey) {

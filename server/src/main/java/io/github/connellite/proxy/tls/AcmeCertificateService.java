@@ -143,7 +143,7 @@ public class AcmeCertificateService implements ApplicationRunner {
 
     private boolean needsOrder(AppSettings settings) {
         TlsStatus status = tlsService.status(settings);
-        if (!status.isValidCert() || !tlsService.coversServerName(settings)) {
+        if (!status.isValidCert() || !status.isValidChain() || !tlsService.coversServerName(settings)) {
             return true;
         }
         Instant notAfter = status.getNotAfter();
