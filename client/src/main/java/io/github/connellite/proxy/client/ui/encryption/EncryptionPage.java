@@ -6,6 +6,7 @@ import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
 import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.Timer;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
@@ -112,6 +113,12 @@ public class EncryptionPage extends Composite {
         certificate.add(tabs);
         certificate.add(manualPage);
         certificate.add(acmePage);
+        acmePage.addResetAccountHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                resetAcmeAccount();
+            }
+        });
 
         tlsPanel.setStyleName("tls-status");
         tlsPanel.setVisible(false);
@@ -240,6 +247,24 @@ public class EncryptionPage extends Composite {
             @Override
             public void onSuccess(Void result) {
                 shell.showFlash(text.saved(), true);
+                load();
+            }
+        });
+    }
+
+    private void resetAcmeAccount() {
+        if (!Window.confirm(text.acmeResetAccountConfirm())) {
+            return;
+        }
+        shell.getRpc().resetAcmeAccount(new AsyncCallback<Void>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(Void result) {
+                shell.showFlash(text.acmeAccountReset(), true);
                 load();
             }
         });

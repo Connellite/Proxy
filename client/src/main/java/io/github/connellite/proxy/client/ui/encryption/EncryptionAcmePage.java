@@ -1,5 +1,8 @@
 package io.github.connellite.proxy.client.ui.encryption;
 
+import com.google.gwt.event.dom.client.ClickHandler;
+import com.google.gwt.event.shared.HandlerRegistration;
+import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
@@ -22,6 +25,7 @@ public class EncryptionAcmePage extends Composite {
     private final BindHostList httpBindHost = new BindHostList();
     private final PlainIntegerBox renewWithinDays = new PlainIntegerBox();
     private final Label ordering = new Label(text.acmeOrdering());
+    private final Button resetAccount = new Button(text.acmeResetAccount());
 
     public EncryptionAcmePage() {
         directoryUrl.getElement().setAttribute("maxlength", "1024");
@@ -31,6 +35,7 @@ public class EncryptionAcmePage extends Composite {
         renewWithinDays.setMax(60);
         ordering.setStyleName("field-hint");
         ordering.setVisible(false);
+        resetAccount.setStyleName("button");
 
         FlowPanel root = new FlowPanel();
         root.add(Forms.field(text.acmeDirectoryUrl(), directoryUrl, text.acmeDirectoryUrlHint()));
@@ -39,7 +44,12 @@ public class EncryptionAcmePage extends Composite {
         root.add(Forms.field(text.acmeHttpBind(), httpBindHost, text.acmeHttpBindHint()));
         root.add(Forms.field(text.acmeRenewWithinDays(), renewWithinDays, text.acmeRenewWithinDaysHint()));
         root.add(ordering);
+        root.add(Forms.field(text.acmeAccount(), resetAccount, text.acmeResetAccountHint()));
         initWidget(root);
+    }
+
+    public HandlerRegistration addResetAccountHandler(ClickHandler handler) {
+        return resetAccount.addClickHandler(handler);
     }
 
     public void apply(EncryptionGWTDTO dto) {
@@ -53,6 +63,7 @@ public class EncryptionAcmePage extends Composite {
 
     public void setOrdering(boolean active) {
         ordering.setVisible(active);
+        resetAccount.setEnabled(!active);
     }
 
     public void write(EncryptionGWTDTO dto) {

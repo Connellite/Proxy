@@ -53,9 +53,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 @org.springframework.core.annotation.Order(20)
 public class AcmeCertificateService implements ApplicationRunner {
 
-    static final URI LETS_ENCRYPT_DIRECTORY = URI.create("https://acme-v02.api.letsencrypt.org/directory");
+    private static final URI LETS_ENCRYPT_DIRECTORY = URI.create("https://acme-v02.api.letsencrypt.org/directory");
     private static final Duration TIMEOUT = Duration.ofMinutes(2);
     private static final long TWELVE_HOURS_MS = 12L * 60 * 60 * 1000;
+    private static final String ACME_DIRECTORY = "acme";
+    private static final String ACCOUNT_KEY_FILE = "account.key";
 
     private final SettingsService settingsService;
     private final TlsService tlsService;
@@ -136,6 +138,18 @@ public class AcmeCertificateService implements ApplicationRunner {
         return pendingOrders.get() > 0;
     }
 
+    /** Forgets the registered account: the next order registers a new key with the directory. */
+    public void resetAccount() throws IOException {
+        if (isOrdering()) {
+            throw new IllegalStateException("An ACME order is in progress, try again when it finishes");
+        }
+        AppSettings settings = settingsService.get();
+        settings.setAcmeAccountUrl(null);
+        settingsService.save(settings);
+        Files.deleteIfExists(dataDir.resolve(ACME_DIRECTORY).resolve(ACCOUNT_KEY_FILE));
+        log.info("ACME account reset");
+    }
+
     @PreDestroy
     public void shutdown() {
         orders.shutdownNow();
@@ -177,7 +191,7 @@ public class AcmeCertificateService implements ApplicationRunner {
         if (domain == null) {
             throw new IllegalArgumentException("ACME requires a DNS server name");
         }
-        Path directory = dataDir.resolve("acme");
+        Path directory = dataDir.resolve(ACME_DIRECTORY);
         Files.createDirectories(directory);
         KeyPair accountKey = loadOrCreateAccountKey(directory);
         Session session = new Session(directoryUri(settings.getAcmeDirectoryUrl()));
@@ -248,7 +262,7 @@ public class AcmeCertificateService implements ApplicationRunner {
     }
 
     private static KeyPair loadOrCreateAccountKey(Path directory) throws Exception {
-        Path accountFile = directory.resolve("account.key");
+        Path accountFile = directory.resolve(ACCOUNT_KEY_FILE);
         if (Files.isRegularFile(accountFile)) {
             try (Reader reader = Files.newBufferedReader(accountFile, StandardCharsets.UTF_8)) {
                 return KeyPairUtils.readKeyPair(reader);

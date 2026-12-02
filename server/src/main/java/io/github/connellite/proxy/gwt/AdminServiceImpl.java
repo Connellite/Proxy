@@ -686,6 +686,18 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     }
 
     @Override
+    public void resetAcmeAccount() throws AdminRpcException {
+        try {
+            acmeCertificateService.resetAccount();
+            if (settingsService.get().isAcmeEnabled()) {
+                acmeCertificateService.orderInBackground();
+            }
+        } catch (IOException | RuntimeException ex) {
+            throw toRpcException("Failed to reset ACME account", ex);
+        }
+    }
+
+    @Override
     public RelayPageGWTDTO getRelayPage() {
         AppSettings settings = settingsService.get();
         RelayPageGWTDTO page = new RelayPageGWTDTO();

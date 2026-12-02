@@ -159,4 +159,19 @@ public interface EncryptionMessages extends Messages {
 
     @Key("acmeOrdering")
     String acmeOrdering();
+
+    @Key("acmeAccount")
+    String acmeAccount();
+
+    @Key("acmeResetAccount")
+    String acmeResetAccount();
+
+    @Key("acmeResetAccountHint")
+    String acmeResetAccountHint();
+
+    @Key("acmeResetAccountConfirm")
+    String acmeResetAccountConfirm();
+
+    @Key("acmeAccountReset")
+    String acmeAccountReset();
 }
