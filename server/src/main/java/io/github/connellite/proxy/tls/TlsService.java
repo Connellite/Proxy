@@ -125,9 +125,6 @@ public class TlsService {
         }
         if (settings.isAcmeEnabled()) {
             validateAcme(settings);
-            if (hasCustomMaterial(settings)) {
-                requireValidPair(settings);
-            }
             return;
         }
         if (settings.isHttpsEnabled() || hasCustomMaterial(settings)) {
