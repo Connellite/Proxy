@@ -18,18 +18,15 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsChecker;
-import java.util.ArrayList;
-import java.util.List;
+
 import java.util.Optional;
 
 /**
  * Admin UI form login for AD users: the password is checked by an LDAP bind as the user, and access
  * requires live membership in an imported group with UI access. The account is found by objectSid or
- * created like on the first Kerberos SSH login. {@code ROLE_ADMIN} is granted to the session only, so
- * removing the user from the group takes effect on the next sign-in.
+ * created like on the first Kerberos SSH login; its roles are re-synced from the group flags each time,
+ * so removing the user from the group takes effect on the next sign-in.
  * <p>
  * Returns null (local provider decides) when no group has UI access, LDAP is not set up, or the name
  * belongs to a local account. Runs before the local provider. Not a bean, so the global authentication
@@ -90,17 +87,17 @@ public class AdAdminAuthenticationProvider implements AuthenticationProvider {
         }
         ProxyUser user = authService.domainAccount(adUser)
                 .orElseThrow(() -> new BadCredentialsException(BAD_CREDENTIALS));
+        if (!user.hasAdminRole()) {
+            log.info("Admin UI sign-in rejected for '{}': account '{}' has no active {}", username, user.getId(), Role.ADMIN);
+            throw new BadCredentialsException(BAD_CREDENTIALS);
+        }
         if (!settings.isAdminUiLockoutEnabled()) {
             user.setIgnoreAutomaticLock(true);
         }
         statusChecker.check(user);
 
-        List<GrantedAuthority> authorities = new ArrayList<>(user.getAuthorities());
-        if (!user.hasAdminRole()) {
-            authorities.add(new SimpleGrantedAuthority(Role.ADMIN));
-        }
         log.info("Admin UI sign-in via AD for '{}' ({})", user.getId(), adUser.externalName());
-        return new UsernamePasswordAuthenticationToken(user, null, authorities);
+        return new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
     }
 
     @Override

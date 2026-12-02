@@ -53,6 +53,7 @@ class ProxyAuthServiceGssapiTest {
         when(trafficStats.isOverTrafficLimit(any(), anyLong())).thenReturn(false);
         when(encoder.encode(anyString())).thenReturn("random-hash");
         when(roles.findById(Role.USER)).thenReturn(Optional.of(userRole()));
+        when(roles.findById(Role.ADMIN)).thenReturn(Optional.of(role(Role.ADMIN)));
         when(users.findByExternalNameIgnoreCase(USER_SID)).thenReturn(Optional.empty());
         when(users.save(any(ProxyUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(directory.resolveUser(PRINCIPAL)).thenReturn(Optional.of(
@@ -73,6 +74,35 @@ class ProxyAuthServiceGssapiTest {
         assertThat(saved.getValue().getPasswordHash()).isEqualTo("random-hash");
         assertThat(saved.getValue().isSshPasswordEnabled()).isFalse();
         assertThat(saved.getValue().hasUserRole()).isTrue();
+        assertThat(saved.getValue().hasAdminRole()).isFalse();
+    }
+
+    @Test
+    void uiOnlyGroupCreatesAdminWithoutProxyAccess() {
+        when(groups.hasSshAccess(Set.of(GROUP_SID))).thenReturn(false);
+        when(groups.hasUiAccess(Set.of(GROUP_SID))).thenReturn(true);
+
+        Optional<ProxyUser> account = authService.domainAccount(
+                new AdUserRecord("CN=Alice,DC=corp,DC=example", "alice", USER_SID, Set.of(GROUP_SID)));
+
+        assertThat(account).isPresent();
+        assertThat(account.get().hasAdminRole()).isTrue();
+        assertThat(account.get().hasUserRole()).isFalse();
+    }
+
+    @Test
+    void linkedAccountRolesFollowGroups() {
+        ProxyUser linked = domainUser("alice");
+        when(users.findByExternalNameIgnoreCase(USER_SID)).thenReturn(Optional.of(linked));
+        when(groups.hasSshAccess(Set.of(GROUP_SID))).thenReturn(false);
+        when(groups.hasUiAccess(Set.of(GROUP_SID))).thenReturn(true);
+
+        ProxyUser account = authService.domainAccount(
+                new AdUserRecord("CN=Alice,DC=corp,DC=example", "alice", USER_SID, Set.of(GROUP_SID))).orElseThrow();
+
+        assertThat(account.hasAdminRole()).isTrue();
+        assertThat(account.hasUserRole()).isFalse();
+        verify(users).save(linked);
     }
 
     @Test
@@ -147,8 +177,12 @@ class ProxyAuthServiceGssapiTest {
     }
 
     private static Role userRole() {
+        return role(Role.USER);
+    }
+
+    private static Role role(String id) {
         Role role = new Role();
-        role.setId(Role.USER);
+        role.setId(id);
         role.setActive(true);
         return role;
     }

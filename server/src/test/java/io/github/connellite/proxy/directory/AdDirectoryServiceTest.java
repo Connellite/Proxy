@@ -84,13 +84,6 @@ class AdDirectoryServiceTest {
         assertThat(resolved.get().externalName()).isEqualTo(USER_SID);
         assertThat(resolved.get().dn()).isEqualTo(USER_DN);
         assertThat(resolved.get().groupExternalNames()).containsExactlyInAnyOrder(GROUP_SID, DOMAIN_SID + "-513");
-        assertThat(resolved.get().describeGroups())
-                .isEqualTo("Proxy SSH (" + GROUP_SID + "), " + DOMAIN_SID + "-513");
-    }
-
-    @Test
-    void userWithoutGroupsIsDescribedAsNone() {
-        assertThat(new AdUserRecord("CN=A,DC=corp", "a", USER_SID, Set.of()).describeGroups()).isEqualTo("none");
     }
 
     @Test

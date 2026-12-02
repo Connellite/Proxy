@@ -26,6 +26,7 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -188,25 +189,27 @@ public class ProxyAuthService {
     /**
      * Account linked to the AD objectSid, created on first login (SSH or admin UI). A local account that
      * already uses the AD user name is never linked, so an AD user cannot take it over.
+     * <p>
+     * Roles follow the imported groups on every login: SSH access gives {@code ROLE_USER},
+     * UI access gives {@code ROLE_ADMIN}.
      */
     public Optional<ProxyUser> domainAccount(AdUserRecord adUser) {
+        Optional<Set<Role>> roles = domainRoles(adUser);
+        if (roles.isEmpty()) {
+            return Optional.empty();
+        }
         Optional<ProxyUser> linked = userRepository.findByExternalNameIgnoreCase(adUser.externalName());
         if (linked.isPresent()) {
-            return linked;
+            return Optional.of(syncRoles(linked.get(), roles.get()));
         }
         String id = adUser.username();
         if (id.length() > MAX_USER_ID_LENGTH) {
-            log.warn("SSH Kerberos auth rejected: AD user name '{}' is longer than {} characters", id, MAX_USER_ID_LENGTH);
+            log.warn("AD sign-in rejected: AD user name '{}' is longer than {} characters", id, MAX_USER_ID_LENGTH);
             return Optional.empty();
         }
         if (userRepository.existsByIdIgnoreCase(id)) {
-            log.warn("SSH Kerberos auth rejected: local account '{}' exists and is not linked to AD user {}",
+            log.warn("AD sign-in rejected: local account '{}' exists and is not linked to AD user {}",
                     id, adUser.externalName());
-            return Optional.empty();
-        }
-        Optional<Role> userRole = roleRepository.findById(Role.USER);
-        if (userRole.isEmpty()) {
-            log.error("SSH Kerberos auth rejected: role {} is missing", Role.USER);
             return Optional.empty();
         }
         ProxyUser user = new ProxyUser();
@@ -214,15 +217,62 @@ public class ProxyAuthService {
         user.setExternalName(adUser.externalName());
         user.setPasswordHash(passwordEncoder.encode(randomSecret()));
         user.setSshPasswordEnabled(false);
-        user.setRoles(new HashSet<>(Set.of(userRole.get())));
+        user.setRoles(roles.get());
         try {
             ProxyUser saved = userRepository.save(user);
-            log.info("Created account '{}' for AD user {}", saved.getId(), adUser.externalName());
+            log.info("Created account '{}' for AD user {} with roles {}", saved.getId(), adUser.externalName(),
+                    roleIds(roles.get()));
             return Optional.of(saved);
         } catch (DataIntegrityViolationException ex) {
             // A concurrent first login created it.
-            return userRepository.findByExternalNameIgnoreCase(adUser.externalName());
+            return userRepository.findByExternalNameIgnoreCase(adUser.externalName())
+                    .map(existing -> syncRoles(existing, roles.get()));
         }
+    }
+
+    private Optional<Set<Role>> domainRoles(AdUserRecord adUser) {
+        Set<Role> roles = new HashSet<>();
+        if (groupService.hasSshAccess(adUser.groupExternalNames())) {
+            Optional<Role> role = roleRepository.findById(Role.USER);
+            if (role.isEmpty()) {
+                log.error("AD sign-in rejected: role {} is missing", Role.USER);
+                return Optional.empty();
+            }
+            roles.add(role.get());
+        }
+        if (groupService.hasUiAccess(adUser.groupExternalNames())) {
+            Optional<Role> role = roleRepository.findById(Role.ADMIN);
+            if (role.isEmpty()) {
+                log.error("AD sign-in rejected: role {} is missing", Role.ADMIN);
+                return Optional.empty();
+            }
+            roles.add(role.get());
+        }
+        return Optional.of(roles);
+    }
+
+    private ProxyUser syncRoles(ProxyUser user, Set<Role> roles) {
+        Set<String> current = roleIds(user.getRoles());
+        Set<String> wanted = roleIds(roles);
+        if (current.equals(wanted)) {
+            return user;
+        }
+        user.setRoles(new HashSet<>(roles));
+        ProxyUser saved = userRepository.save(user);
+        log.info("Roles of AD account '{}' changed from {} to {}", saved.getId(), current, wanted);
+        return saved;
+    }
+
+    private static Set<String> roleIds(Set<Role> roles) {
+        Set<String> ids = new TreeSet<>();
+        if (roles != null) {
+            for (Role role : roles) {
+                if (role != null && role.getId() != null) {
+                    ids.add(role.getId());
+                }
+            }
+        }
+        return ids;
     }
 
     /** Never shown to anyone: domain accounts cannot sign in with a password. */

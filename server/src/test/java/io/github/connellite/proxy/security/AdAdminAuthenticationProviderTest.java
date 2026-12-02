@@ -60,14 +60,22 @@ class AdAdminAuthenticationProviderTest {
     }
 
     @Test
-    void grantsAdminForSessionOnly() {
+    void signsInWithSyncedAdminRole() {
         Authentication result = provider.authenticate(login("alice", "secret"));
 
         assertThat(result).isNotNull();
         assertThat(result.getName()).isEqualTo("alice");
         assertThat(result.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-                .contains(Role.ADMIN, Role.USER);
-        assertThat(((ProxyUser) result.getPrincipal()).hasAdminRole()).isFalse();
+                .containsExactly(Role.ADMIN);
+    }
+
+    @Test
+    void accountWithoutAdminRoleIsRejected() {
+        ProxyUser proxyOnly = domainUser(Role.USER);
+        when(authService.domainAccount(AD_ALICE)).thenReturn(Optional.of(proxyOnly));
+
+        assertThatThrownBy(() -> provider.authenticate(login("alice", "secret")))
+                .isInstanceOf(BadCredentialsException.class);
     }
 
     @Test
@@ -134,11 +142,15 @@ class AdAdminAuthenticationProviderTest {
     }
 
     private static ProxyUser domainUser() {
+        return domainUser(Role.ADMIN);
+    }
+
+    private static ProxyUser domainUser(String roleId) {
         ProxyUser user = new ProxyUser();
         user.setId("alice");
         user.setExternalName(USER_SID);
         Role role = new Role();
-        role.setId(Role.USER);
+        role.setId(roleId);
         role.setActive(true);
         user.setRoles(new HashSet<>(Set.of(role)));
         return user;

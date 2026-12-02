@@ -163,6 +163,9 @@ public interface UsersMessages extends Messages {
     @Key("rolesFormHint")
     String rolesFormHint();
 
+    @Key("rolesFromAdHint")
+    String rolesFromAdHint();
+
     @Key("maxConnections")
     String maxConnections();
 

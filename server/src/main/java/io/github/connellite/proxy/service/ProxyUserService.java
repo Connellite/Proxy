@@ -138,7 +138,7 @@ public class ProxyUserService {
         user.setSpeedLimitUpBps(normalizeLimit(form.getSpeedLimitUpBps()));
         user.setSpeedLimitDownBps(normalizeLimit(form.getSpeedLimitDownBps()));
         user.setExpiresAt(parseExpireDate(form.getExpiresAt()));
-        if (creating || StringUtils.isNotBlank(form.getPassword())) {
+        if (creating || (!user.isDomainAccount() && StringUtils.isNotBlank(form.getPassword()))) {
             user.setPasswordHash(passwordEncoder.encode(form.getPassword()));
         }
     }
@@ -157,6 +157,10 @@ public class ProxyUserService {
     }
 
     private void applyRoles(ProxyUser user, ProxyUserForm form) {
+        // Domain account roles come from the AD group flags and are re-synced on each sign-in.
+        if (user.isDomainAccount()) {
+            return;
+        }
         Set<Role> roles = new HashSet<>();
         boolean bootstrap = isBootstrapAdmin(user.getId());
         // Bootstrap admin always keeps ROLE_ADMIN; ROLE_USER is optional.
