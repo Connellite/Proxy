@@ -9,7 +9,7 @@ public enum SshAuthMode {
 
     /** Password, public key and keyboard-interactive against local accounts. */
     LOCAL,
-    /** Kerberos {@code gssapi-with-mic} only, authorized by AD group. */
+    /** AD users only: Kerberos {@code gssapi-with-mic} or AD password, authorized by AD group. */
     AD,
     /** Both of the above. */
     MIX;

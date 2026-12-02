@@ -83,19 +83,33 @@ public class ProxyAuthService {
 
     /**
      * SSH password auth. HTTP and SOCKS keep using {@link #authenticate} and ignore this flag.
+     * <p>
+     * Domain accounts, and names with no local account, go to AD when AD sign-in is on: the password is
+     * checked by an LDAP bind, like a Linux host joined with SSSD. Not transactional: LDAP must not hold
+     * a database connection.
      */
-    @Transactional(readOnly = true)
     public Optional<AuthenticatedSession> authenticateSshPassword(String username, String password) {
-        if (password == null) {
+        String name = StringUtils.trimToNull(username);
+        if (password == null || name == null) {
             return Optional.empty();
         }
-        Optional<ProxyUser> user = usableProxyUser(username);
+        SshAuthMode mode = SshAuthMode.fromWire(settingsService.get().getSshAuthMode());
+        Optional<ProxyUser> existing = userRepository.findByIdIgnoreCase(name);
+        if (existing.isEmpty() || existing.get().isDomainAccount()) {
+            if (mode.allowsDomain()) {
+                return authenticateDomainSshPassword(name, password, existing.orElse(null));
+            }
+            if (existing.isPresent()) {
+                log.info("SSH password auth rejected for '{}': domain account and AD sign-in is off", name);
+                return Optional.empty();
+            }
+        } else if (!mode.allowsLocal()) {
+            log.info("SSH password auth rejected for '{}': local account and SSH sign-in is AD only", name);
+            return Optional.empty();
+        }
+        Optional<ProxyUser> user = usableProxyUser(name);
         if (user.isEmpty()) {
             log.info("SSH password auth rejected for '{}': unknown user, no active ROLE_USER, disabled, expired or over traffic limit", username);
-            return Optional.empty();
-        }
-        if (user.get().isDomainAccount()) {
-            log.info("SSH password auth rejected for '{}': domain accounts", username);
             return Optional.empty();
         }
         if (!user.get().isSshPasswordEnabled()) {
@@ -163,9 +177,45 @@ public class ProxyAuthService {
                     principal, sshUsername, adUser.username());
             return Optional.empty();
         }
+        return domainSshSession(adUser, "SSH Kerberos auth", principal);
+    }
+
+    /**
+     * AD password over SSH. The SSH user name must be the AD username attribute, as for Kerberos, and an
+     * existing domain account must belong to the same objectSid.
+     */
+    private Optional<AuthenticatedSession> authenticateDomainSshPassword(String name, String password,
+                                                                         ProxyUser existing) {
+        AdUserRecord adUser;
+        try {
+            Optional<AdUserRecord> found = directoryService.resolveFormLogin(name);
+            if (found.isEmpty() || !found.get().username().equalsIgnoreCase(name)) {
+                log.info("SSH password auth rejected for '{}': unknown user (no local account, no matching AD user)",
+                        name);
+                return Optional.empty();
+            }
+            adUser = found.get();
+            if (existing != null && !adUser.externalName().equalsIgnoreCase(existing.getExternalName())) {
+                log.info("SSH password auth rejected for '{}': account is linked to {}, AD returned {}",
+                        name, existing.getExternalName(), adUser.externalName());
+                return Optional.empty();
+            }
+            if (!directoryService.checkPassword(adUser, password)) {
+                log.info("SSH password auth rejected for '{}': wrong AD password", name);
+                return Optional.empty();
+            }
+        } catch (RuntimeException ex) {
+            log.warn("SSH password auth rejected for '{}': directory lookup failed: {}", name, ex.getMessage());
+            return Optional.empty();
+        }
+        return domainSshSession(adUser, "SSH password auth", name);
+    }
+
+    /** Group check, account find-or-create with role sync, then the usual usability checks. */
+    private Optional<AuthenticatedSession> domainSshSession(AdUserRecord adUser, String method, String who) {
         if (!groupService.hasSshAccess(adUser.groupExternalNames())) {
-            log.info("SSH Kerberos auth rejected for '{}': not in an imported AD group with SSH access; user groups: {}",
-                    principal, adUser.describeGroups());
+            log.info("{} rejected for '{}': not in an imported AD group with SSH access; user groups: {}",
+                    method, who, adUser.describeGroups());
             return Optional.empty();
         }
         Optional<ProxyUser> account = domainAccount(adUser);
@@ -174,13 +224,13 @@ public class ProxyAuthService {
         }
         ProxyUser user = account.get();
         if (!user.hasUserRole()) {
-            log.info("SSH Kerberos auth rejected for '{}': account '{}' has no active ROLE_USER", principal, user.getId());
+            log.info("{} rejected for '{}': account '{}' has no active ROLE_USER", method, who, user.getId());
             return Optional.empty();
         }
         trafficStatsService.warmLiveTotal(user);
         if (!user.isUsable() || trafficStatsService.isOverTrafficLimit(user.getId(), user.getTrafficLimitBytes())) {
-            log.info("SSH Kerberos auth rejected for '{}': account '{}' is disabled, expired or over traffic limit",
-                    principal, user.getId());
+            log.info("{} rejected for '{}': account '{}' is disabled, expired or over traffic limit",
+                    method, who, user.getId());
             return Optional.empty();
         }
         return Optional.of(new AuthenticatedSession(user));

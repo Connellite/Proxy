@@ -34,6 +34,8 @@ class ProxyAuthServiceGssapiTest {
     private static final String PRINCIPAL = "alice@CORP.EXAMPLE";
     private static final String USER_SID = "S-1-5-21-1-2-3-1104";
     private static final String GROUP_SID = "S-1-5-21-1-2-3-1201";
+    private static final AdUserRecord AD_ALICE =
+            new AdUserRecord("CN=Alice,DC=corp,DC=example", "alice", USER_SID, Set.of(GROUP_SID));
 
     private final AppSettings settings = new AppSettings();
     private final ProxyUserRepository users = mock(ProxyUserRepository.class);
@@ -155,7 +157,7 @@ class ProxyAuthServiceGssapiTest {
     }
 
     @Test
-    void domainAccountCannotUsePasswordOrPublicKey() throws Exception {
+    void domainAccountIgnoresLocalPasswordAndPublicKey() throws Exception {
         ProxyUser domain = domainUser("alice");
         domain.setSshPasswordEnabled(true);
         domain.setPasswordHash("hash");
@@ -166,6 +168,66 @@ class ProxyAuthServiceGssapiTest {
         assertThat(authService.authenticateSshPassword("alice", "secret")).isEmpty();
         assertThat(authService.authenticatePublicKey("alice", key)).isEmpty();
         verify(keys, never()).findByUser_IdAndFingerprint(any(), any());
+        verify(encoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void domainSshPasswordIsCheckedInAd() {
+        ProxyUser domain = domainUser("alice");
+        when(users.findByIdIgnoreCase("alice")).thenReturn(Optional.of(domain));
+        when(users.findByExternalNameIgnoreCase(USER_SID)).thenReturn(Optional.of(domain));
+        when(directory.resolveFormLogin("alice")).thenReturn(Optional.of(AD_ALICE));
+        when(directory.checkPassword(AD_ALICE, "ad-secret")).thenReturn(true);
+
+        Optional<AuthenticatedSession> session = authService.authenticateSshPassword("alice", "ad-secret");
+
+        assertThat(session).isPresent();
+        assertThat(session.get().userId()).isEqualTo("alice");
+    }
+
+    @Test
+    void firstSshPasswordLoginCreatesDomainAccount() {
+        when(directory.resolveFormLogin("alice")).thenReturn(Optional.of(AD_ALICE));
+        when(directory.checkPassword(AD_ALICE, "ad-secret")).thenReturn(true);
+
+        assertThat(authService.authenticateSshPassword("alice", "ad-secret")).isPresent();
+        verify(users).save(any(ProxyUser.class));
+    }
+
+    @Test
+    void wrongAdPasswordIsRejected() {
+        when(directory.resolveFormLogin("alice")).thenReturn(Optional.of(AD_ALICE));
+        when(directory.checkPassword(AD_ALICE, "nope")).thenReturn(false);
+
+        assertThat(authService.authenticateSshPassword("alice", "nope")).isEmpty();
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void adOnlyModeAcceptsAdPasswordAndRejectsLocalPassword() {
+        settings.setSshAuthMode("AD");
+        when(directory.resolveFormLogin("alice")).thenReturn(Optional.of(AD_ALICE));
+        when(directory.checkPassword(AD_ALICE, "ad-secret")).thenReturn(true);
+        ProxyUser local = new ProxyUser();
+        local.setId("bob");
+        local.setSshPasswordEnabled(true);
+        local.setPasswordHash("hash");
+        local.setRoles(new HashSet<>(Set.of(userRole())));
+        when(users.findByIdIgnoreCase("bob")).thenReturn(Optional.of(local));
+        when(encoder.matches("secret", "hash")).thenReturn(true);
+
+        assertThat(authService.authenticateSshPassword("alice", "ad-secret")).isPresent();
+        assertThat(authService.authenticateSshPassword("bob", "secret")).isEmpty();
+        verify(encoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void domainSshPasswordRejectedInLocalMode() {
+        settings.setSshAuthMode("LOCAL");
+        when(users.findByIdIgnoreCase("alice")).thenReturn(Optional.of(domainUser("alice")));
+
+        assertThat(authService.authenticateSshPassword("alice", "ad-secret")).isEmpty();
+        verify(directory, never()).resolveFormLogin(any());
     }
 
     private static ProxyUser domainUser(String id) {

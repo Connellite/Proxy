@@ -106,15 +106,10 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
 
         AppSettings settings = authService.currentSettings();
         SshAuthMode authMode = SshAuthMode.fromWire(settings.getSshAuthMode());
-        if (authMode.allowsLocal()) {
-            sshd.setPasswordAuthenticator(this::authenticatePassword);
-            sshd.setPublickeyAuthenticator(this::authenticatePublicKey);
-            sshd.setKeyboardInteractiveAuthenticator(DefaultKeyboardInteractiveAuthenticator.INSTANCE);
-        } else {
-            sshd.setPasswordAuthenticator(null);
-            sshd.setPublickeyAuthenticator(null);
-            sshd.setKeyboardInteractiveAuthenticator(null);
-        }
+        // Every mode takes a password: local accounts check the stored hash, AD users bind to AD.
+        sshd.setPasswordAuthenticator(this::authenticatePassword);
+        sshd.setKeyboardInteractiveAuthenticator(DefaultKeyboardInteractiveAuthenticator.INSTANCE);
+        sshd.setPublickeyAuthenticator(authMode.allowsLocal() ? this::authenticatePublicKey : null);
         if (authMode.allowsDomain()) {
             GSSAuthenticator authenticator = new ProxyGssAuthenticator(
                             KerberosPrincipalNames.servicePrincipal(settings.getKrbServicePrincipal(), settings.getKrbRealm()),
