@@ -5,14 +5,16 @@ import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
 import com.google.gwt.safehtml.shared.SafeHtml;
+import com.google.gwt.user.client.Timer;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
+import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
-import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.EncryptionMessages;
@@ -35,14 +37,17 @@ public class EncryptionPage extends Composite {
     private final BindHostList httpsBindHost = new BindHostList();
     private final PlainIntegerBox httpsPort = new PlainIntegerBox();
     private final TextBox serverName = new TextBox();
-    private final TextArea certificateChain = new TextArea();
-    private final TextBox certificatePath = new TextBox();
-    private final TextArea privateKey = new TextArea();
-    private final TextBox privateKeyPath = new TextBox();
-    private final Label keyHint = new Label();
+    private final Anchor manualTab = new Anchor(text.tabManual());
+    private final Anchor acmeTab = new Anchor(text.tabAcme());
+    private final EncryptionManualPage manualPage = new EncryptionManualPage();
+    private final EncryptionAcmePage acmePage = new EncryptionAcmePage();
     private final HTML runtime = new HTML();
     private final FlowPanel tlsPanel = new FlowPanel();
-    private boolean privateKeySaved;
+    private boolean acmeMode;
+
+    private static final int ORDERING_POLL_MS = 3_000;
+    private final Timer orderingPoll = new OrderingPollTimer();
+
     private static final Templates TEMPLATES = GWT.create(Templates.class);
 
     interface Templates extends SafeHtmlTemplates {
@@ -62,13 +67,6 @@ public class EncryptionPage extends Composite {
         httpsPort.setMax(65535);
         serverName.getElement().setAttribute("maxlength", "255");
         serverName.getElement().setAttribute("placeholder", text.serverNamePlaceholder());
-        certificatePath.getElement().setAttribute("maxlength", "1024");
-        certificatePath.getElement().setAttribute("placeholder", text.certificatePathPlaceholder());
-        privateKeyPath.getElement().setAttribute("maxlength", "1024");
-        privateKeyPath.getElement().setAttribute("placeholder", text.privateKeyPathPlaceholder());
-        certificateChain.setVisibleLines(10);
-        certificateChain.getElement().setAttribute("placeholder", text.certificatePlaceholder());
-        privateKey.setVisibleLines(8);
 
         FlowPanel root = new FlowPanel();
         FlowPanel header = new FlowPanel();
@@ -79,25 +77,53 @@ public class EncryptionPage extends Composite {
         header.add(runtime);
         root.add(header);
 
-        FlowPanel form = new FlowPanel();
-        form.setStyleName("panel form");
-        form.add(httpsEnabled);
-        form.add(Forms.twoCol(
+        FlowPanel listener = new FlowPanel();
+        listener.setStyleName("panel form");
+        listener.add(httpsEnabled);
+        listener.add(Forms.twoCol(
                 Forms.field(text.httpsBind(), httpsBindHost, AppMessages.COMMON.bindHint()),
                 Forms.field(text.httpsPort(), httpsPort)));
-        form.add(httpsAuthRequired);
-        form.add(Forms.field(text.serverName(), serverName, text.serverNameHint()));
-        form.add(Forms.field(text.certificates(), certificateChain, text.certificatesHint()));
-        form.add(Forms.field(text.certificatePath(), certificatePath, text.certificatePathHint()));
-        form.add(Forms.field(text.privateKey(), privateKey, text.privateKeyHint()));
-        keyHint.setStyleName("field-hint");
-        keyHint.setVisible(false);
-        form.add(keyHint);
-        form.add(Forms.field(text.privateKeyPath(), privateKeyPath, text.privateKeyPathHint()));
+        listener.add(httpsAuthRequired);
+        root.add(listener);
+
+        FlowPanel certificate = new FlowPanel();
+        certificate.setStyleName("panel form");
+        certificate.add(Forms.field(text.serverName(), serverName, text.serverNameHint()));
+
+        FlowPanel tabs = new FlowPanel();
+        tabs.setStyleName("dash-tabs");
+        manualTab.setHref("#");
+        acmeTab.setHref("#");
+        manualTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showManual();
+            }
+        });
+        acmeTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showAcme();
+            }
+        });
+        tabs.add(manualTab);
+        tabs.add(acmeTab);
+        certificate.add(tabs);
+        certificate.add(manualPage);
+        certificate.add(acmePage);
+        acmePage.addResetAccountHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                resetAcmeAccount();
+            }
+        });
 
         tlsPanel.setStyleName("tls-status");
         tlsPanel.setVisible(false);
-        form.add(tlsPanel);
+        certificate.add(tlsPanel);
+        root.add(certificate);
 
         Button save = new Button(text.saveSettings());
         save.setStyleName("primary");
@@ -115,10 +141,26 @@ public class EncryptionPage extends Composite {
                 shell.showSettings();
             }
         });
-        form.add(Forms.formActions(save, back));
-        root.add(form);
+        root.add(Forms.formActions(save, back));
         initWidget(root);
+        showManual();
         load();
+    }
+
+    private void showManual() {
+        acmeMode = false;
+        manualPage.setVisible(true);
+        acmePage.setVisible(false);
+        manualTab.setStyleName("dash-tab active");
+        acmeTab.setStyleName("dash-tab");
+    }
+
+    private void showAcme() {
+        acmeMode = true;
+        manualPage.setVisible(false);
+        acmePage.setVisible(true);
+        manualTab.setStyleName("dash-tab");
+        acmeTab.setStyleName("dash-tab active");
     }
 
     private void load() {
@@ -136,28 +178,62 @@ public class EncryptionPage extends Composite {
     }
 
     private void apply(EncryptionGWTDTO dto) {
-        privateKeySaved = dto.isPrivateKeySaved();
         httpsEnabled.setValue(dto.isHttpsEnabled());
         httpsAuthRequired.setValue(dto.isHttpsAuthRequired());
         httpsBindHost.fill(dto.getBindHostOptions(), dto.getHttpsBindHost());
         httpsPort.setIntValue(dto.getHttpsPort());
         serverName.setText(nullToEmpty(dto.getServerName()));
-        certificateChain.setText(nullToEmpty(dto.getCertificateChain()));
-        certificatePath.setText(nullToEmpty(dto.getCertificatePath()));
-        privateKey.setText("");
-        privateKey.setFocus(false);
-        privateKey.getElement().setAttribute("placeholder", privateKeySaved
-                ? text.privateKeySavedPlaceholder()
-                : text.privateKeyEmptyPlaceholder());
-        privateKeyPath.setText(nullToEmpty(dto.getPrivateKeyPath()));
+        manualPage.apply(dto);
+        acmePage.apply(dto);
+        if (dto.isAcmeEnabled()) {
+            showAcme();
+        } else {
+            showManual();
+        }
         runtime.setText(text.httpsRuntime(dto.isHttpsRunning()
                 ? AppMessages.COMMON.running() : AppMessages.COMMON.stopped()));
-        keyHint.setText(privateKeySaved ? text.privateKeySavedHint() : "");
-        keyHint.setVisible(privateKeySaved);
         if (dto.getLastError() != null && !dto.getLastError().isEmpty()) {
             shell.showFlash(dto.getLastError(), false);
         }
         renderTls(dto.getTlsStatus());
+        scheduleOrderingPoll(dto.isAcmeOrdering());
+    }
+
+    private void scheduleOrderingPoll(boolean ordering) {
+        orderingPoll.cancel();
+        if (ordering) {
+            orderingPoll.schedule(ORDERING_POLL_MS);
+        }
+    }
+
+    private void pollOrdering() {
+        if (!isAttached()) {
+            return;
+        }
+        shell.getRpc().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                scheduleOrderingPoll(true);
+            }
+
+            @Override
+            public void onSuccess(EncryptionGWTDTO dto) {
+                acmePage.setOrdering(dto.isAcmeOrdering());
+                runtime.setText(text.httpsRuntime(dto.isHttpsRunning()
+                        ? AppMessages.COMMON.running() : AppMessages.COMMON.stopped()));
+                renderTls(dto.getTlsStatus());
+                if (!dto.isAcmeOrdering()) {
+                    manualPage.apply(dto);
+                }
+                scheduleOrderingPoll(dto.isAcmeOrdering());
+            }
+        });
+    }
+
+    @Override
+    protected void onUnload() {
+        orderingPoll.cancel();
+        super.onUnload();
     }
 
     private void save() {
@@ -176,6 +252,24 @@ public class EncryptionPage extends Composite {
         });
     }
 
+    private void resetAcmeAccount() {
+        if (!Window.confirm(text.acmeResetAccountConfirm())) {
+            return;
+        }
+        shell.getRpc().resetAcmeAccount(new AsyncCallback<Void>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(Void result) {
+                shell.showFlash(text.acmeAccountReset(), true);
+                load();
+            }
+        });
+    }
+
     private EncryptionGWTDTO collect() {
         EncryptionGWTDTO dto = new EncryptionGWTDTO();
         dto.setHttpsEnabled(httpsEnabled.getValue());
@@ -184,11 +278,9 @@ public class EncryptionPage extends Composite {
         Integer port = httpsPort.getIntValue();
         dto.setHttpsPort(port == null ? 0 : port);
         dto.setServerName(serverName.getText().trim());
-        dto.setCertificateChain(certificateChain.getText());
-        dto.setCertificatePath(certificatePath.getText().trim());
-        dto.setPrivateKey(privateKey.getText());
-        dto.setPrivateKeyPath(privateKeyPath.getText().trim());
-        dto.setPrivateKeySaved(privateKeySaved);
+        dto.setAcmeEnabled(acmeMode);
+        manualPage.write(dto);
+        acmePage.write(dto);
         return dto;
     }
 
@@ -251,5 +343,12 @@ public class EncryptionPage extends Composite {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private class OrderingPollTimer extends Timer {
+        @Override
+        public void run() {
+            pollOrdering();
+        }
     }
 }

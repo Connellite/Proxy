@@ -38,6 +38,13 @@ public class ConfigEntry {
     public static final String HTTPS_CERTIFICATE_PATH = "https_certificate_path";
     public static final String HTTPS_PRIVATE_KEY = "https_private_key";
     public static final String HTTPS_PRIVATE_KEY_PATH = "https_private_key_path";
+    public static final String ACME_ENABLED = "acme_enabled";
+    public static final String ACME_CONTACT_EMAIL = "acme_contact_email";
+    public static final String ACME_DIRECTORY_URL = "acme_directory_url";
+    public static final String ACME_TERMS_ACCEPTED = "acme_terms_accepted";
+    public static final String ACME_HTTP_BIND_HOST = "acme_http_bind_host";
+    public static final String ACME_RENEW_WITHIN_DAYS = "acme_renew_within_days";
+    public static final String ACME_ACCOUNT_URL = "acme_account_url";
     public static final String SOCKS_ENABLED = "socks_enabled";
     public static final String SOCKS_BIND_HOST = "socks_bind_host";
     public static final String SOCKS_PORT = "socks_port";

@@ -37,6 +37,27 @@ public class AppSettings {
     /** Path to PEM private key file. */
     private String httpsPrivateKeyPath;
 
+    /** When true, a certificate is ordered from the ACME directory instead of a pasted PEM. */
+    private boolean acmeEnabled = false;
+
+    /** Optional contact email sent to the ACME server as {@code mailto:}. */
+    private String acmeContactEmail;
+
+    /** ACME directory URL. Empty means Let's Encrypt production. */
+    private String acmeDirectoryUrl;
+
+    /** Operator accepted the terms published by the directory. */
+    private boolean acmeTermsAccepted = false;
+
+    /** Address the short-lived HTTP-01 listener binds. The port is always 80. */
+    private String acmeHttpBindHost = "0.0.0.0";
+
+    /** Order again when the certificate expires within this many days. */
+    private int acmeRenewWithinDays = 30;
+
+    /** Account location at the current directory. Not shown in the admin UI. */
+    private String acmeAccountUrl;
+
     private boolean socksEnabled = false;
 
     private String socksBindHost = "0.0.0.0";

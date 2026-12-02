@@ -120,4 +120,58 @@ public interface EncryptionMessages extends Messages {
 
     @Key("names")
     String names();
+
+    @Key("tabManual")
+    String tabManual();
+
+    @Key("tabAcme")
+    String tabAcme();
+
+    @Key("acmeDirectoryUrl")
+    String acmeDirectoryUrl();
+
+    @Key("acmeDirectoryUrlHint")
+    String acmeDirectoryUrlHint();
+
+    @Key("acmeDirectoryUrlPlaceholder")
+    String acmeDirectoryUrlPlaceholder();
+
+    @Key("acmeContactEmail")
+    String acmeContactEmail();
+
+    @Key("acmeContactEmailHint")
+    String acmeContactEmailHint();
+
+    @Key("acmeTerms")
+    String acmeTerms();
+
+    @Key("acmeHttpBind")
+    String acmeHttpBind();
+
+    @Key("acmeHttpBindHint")
+    String acmeHttpBindHint();
+
+    @Key("acmeRenewWithinDays")
+    String acmeRenewWithinDays();
+
+    @Key("acmeRenewWithinDaysHint")
+    String acmeRenewWithinDaysHint();
+
+    @Key("acmeOrdering")
+    String acmeOrdering();
+
+    @Key("acmeAccount")
+    String acmeAccount();
+
+    @Key("acmeResetAccount")
+    String acmeResetAccount();
+
+    @Key("acmeResetAccountHint")
+    String acmeResetAccountHint();
+
+    @Key("acmeResetAccountConfirm")
+    String acmeResetAccountConfirm();
+
+    @Key("acmeAccountReset")
+    String acmeAccountReset();
 }

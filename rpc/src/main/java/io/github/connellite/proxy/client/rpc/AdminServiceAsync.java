@@ -101,6 +101,8 @@ public interface AdminServiceAsync {
 
     void saveEncryption(EncryptionGWTDTO form, AsyncCallback<Void> callback);
 
+    void resetAcmeAccount(AsyncCallback<Void> callback);
+
     void getRelayPage(AsyncCallback<RelayPageGWTDTO> callback);
 
     void saveRelaySettings(RelayPageGWTDTO form, AsyncCallback<Void> callback);

@@ -5,7 +5,7 @@ import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.proxy.http.HttpProxyServerInstance;
 import io.github.connellite.proxy.proxy.http.HttpsProxyServerInstance;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.proxy.http.ProxyTlsService;
+import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.proxy.socks.SocksProxyServer;
 import io.github.connellite.proxy.proxy.ssh.SshProxyServer;
 import io.github.connellite.proxy.dns.server.DnsRuntime;
@@ -38,7 +38,7 @@ public class ProxyServerManager implements ApplicationRunner {
 
     private final SettingsService settingsService;
     private final ProxyMetrics metrics;
-    private final ProxyTlsService tlsService;
+    private final TlsService tlsService;
     private final SocksProxyServer socksProxyServer;
     private final SshProxyServer sshProxyServer;
     private final DnsRuntime dnsRuntime;
@@ -54,7 +54,7 @@ public class ProxyServerManager implements ApplicationRunner {
                               ProxyMetrics metrics,
                               ProxyAuthService authService,
                               ProxyProperties properties,
-                              ProxyTlsService tlsService,
+                              TlsService tlsService,
                               SocksProxyServer socksProxyServer,
                               SshProxyServer sshProxyServer,
                               DnsRuntime dnsRuntime,

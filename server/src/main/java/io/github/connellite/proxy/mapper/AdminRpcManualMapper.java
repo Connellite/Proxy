@@ -8,6 +8,7 @@ import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.EncryptionForm;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.proxy.outbound.ClientHelloSplitMode;
+import io.github.connellite.proxy.tls.AcmeCertificateService;
 import io.github.connellite.proxy.util.LocalBindAddresses;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -91,7 +92,14 @@ public class AdminRpcManualMapper {
         dto.setPrivateKeySaved(StringUtils.isNotBlank(settings.getHttpsPrivateKey()));
         dto.setHttpsRunning(proxyServerManager.isHttpsRunning());
         dto.setLastError(proxyServerManager.getLastError());
-        dto.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(settings.getHttpsBindHost())));
+        dto.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(
+                settings.getHttpsBindHost(), settings.getAcmeHttpBindHost())));
+        dto.setAcmeEnabled(settings.isAcmeEnabled());
+        dto.setAcmeContactEmail(settings.getAcmeContactEmail() != null ? settings.getAcmeContactEmail() : "");
+        dto.setAcmeDirectoryUrl(settings.getAcmeDirectoryUrl() != null ? settings.getAcmeDirectoryUrl() : "");
+        dto.setAcmeTermsAccepted(settings.isAcmeTermsAccepted());
+        dto.setAcmeHttpBindHost(settings.getAcmeHttpBindHost());
+        dto.setAcmeRenewWithinDays(settings.getAcmeRenewWithinDays());
         return dto;
     }
 
@@ -113,8 +121,26 @@ public class AdminRpcManualMapper {
         settings.setHttpsBindHost(bridge.getHttpsBindHost().trim());
         settings.setHttpsPort(bridge.getHttpsPort());
         settings.setHttpsServerName(StringUtils.trimToNull(bridge.getServerName()));
-        applyCertificateFields(settings, bridge);
-        applyPrivateKeyFields(settings, bridge);
+        applyAcmeFields(settings, form);
+        if (!form.isAcmeEnabled()) {
+            applyCertificateFields(settings, bridge);
+            applyPrivateKeyFields(settings, bridge);
+        }
+    }
+
+    private static void applyAcmeFields(AppSettings settings, EncryptionGWTDTO form) {
+        String previousDirectory = AcmeCertificateService.directoryKey(settings.getAcmeDirectoryUrl());
+        String nextDirectory = AcmeCertificateService.directoryKey(form.getAcmeDirectoryUrl());
+        settings.setAcmeEnabled(form.isAcmeEnabled());
+        settings.setAcmeContactEmail(StringUtils.trimToNull(form.getAcmeContactEmail()));
+        settings.setAcmeDirectoryUrl(StringUtils.trimToNull(form.getAcmeDirectoryUrl()));
+        if (!previousDirectory.equals(nextDirectory)) {
+            settings.setAcmeAccountUrl(null);
+        }
+        settings.setAcmeTermsAccepted(form.isAcmeTermsAccepted());
+        String bindHost = StringUtils.trimToNull(form.getAcmeHttpBindHost());
+        settings.setAcmeHttpBindHost(bindHost != null ? bindHost : "0.0.0.0");
+        settings.setAcmeRenewWithinDays(form.getAcmeRenewWithinDays());
     }
 
     private static void applyCertificateFields(AppSettings settings, EncryptionForm form) {

@@ -45,6 +45,7 @@
         <jdbc-drivers.scope>runtime</jdbc-drivers.scope>
         <guava.version>33.8.0-jre</guava.version>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <acme4j.version>3.5.1</acme4j.version>
         <micrometer.version>1.16.7</micrometer.version>
         <sshd.version>2.20.0</sshd.version>
         <commons-lang3.version>3.21.0</commons-lang3.version>
@@ -151,8 +152,18 @@
             </dependency>
             <dependency>
                 <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
                 <artifactId>bcpkix-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.shredzone.acme4j</groupId>
+                <artifactId>acme4j-client</artifactId>
+                <version>${acme4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.micrometer</groupId>

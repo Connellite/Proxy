@@ -108,6 +108,9 @@ public interface AdminService extends RemoteService {
 
     void saveEncryption(EncryptionGWTDTO form) throws AdminRpcException;
 
+    /** Drops the stored ACME account location and key; the next order registers again. */
+    void resetAcmeAccount() throws AdminRpcException;
+
     RelayPageGWTDTO getRelayPage();
 
     void saveRelaySettings(RelayPageGWTDTO form) throws AdminRpcException;
