@@ -21,9 +21,11 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -115,17 +117,24 @@ public class AdDirectoryService {
         }
 
         Set<String> groups = new LinkedHashSet<>();
-        for (SearchResultEntry group : search(settings, settings.getLdapUserGroupsFilter(), user.getDN(), idAttribute)) {
+        Map<String, String> groupNames = new HashMap<>();
+        for (SearchResultEntry group : search(settings, settings.getLdapUserGroupsFilter(), user.getDN(),
+                idAttribute, GROUP_NAME_ATTRIBUTE)) {
             String sid = externalId(group, settings);
             if (sid != null) {
                 groups.add(sid);
+                String name = StringUtils.trimToNull(group.getAttributeValue(GROUP_NAME_ATTRIBUTE));
+                if (name != null) {
+                    groupNames.put(sid, name);
+                }
             }
         }
         String primaryGroup = primaryGroupSid(externalName, user.getAttributeValue(PRIMARY_GROUP_ID), settings);
         if (primaryGroup != null) {
             groups.add(primaryGroup);
         }
-        return Optional.of(new AdUserRecord(user.getDN(), username.trim(), externalName, Set.copyOf(groups)));
+        return Optional.of(new AdUserRecord(user.getDN(), username.trim(), externalName, Set.copyOf(groups),
+                Map.copyOf(groupNames)));
     }
 
     /** Groups matched by the group filter, sorted by name. */

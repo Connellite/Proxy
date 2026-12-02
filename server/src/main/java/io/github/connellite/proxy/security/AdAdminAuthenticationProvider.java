@@ -84,7 +84,8 @@ public class AdAdminAuthenticationProvider implements AuthenticationProvider {
         }
 
         if (!groupService.hasUiAccess(adUser.groupExternalNames())) {
-            log.info("Admin UI sign-in rejected for '{}': not in an AD group with UI access", username);
+            log.info("Admin UI sign-in rejected for '{}': not in an imported AD group with UI access; user groups: {}",
+                    username, adUser.describeGroups());
             throw new BadCredentialsException(BAD_CREDENTIALS);
         }
         ProxyUser user = authService.domainAccount(adUser)

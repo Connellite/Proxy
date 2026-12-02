@@ -163,7 +163,8 @@ public class ProxyAuthService {
             return Optional.empty();
         }
         if (!groupService.hasSshAccess(adUser.groupExternalNames())) {
-            log.info("SSH Kerberos auth rejected for '{}': not in an AD group with SSH access", principal);
+            log.info("SSH Kerberos auth rejected for '{}': not in an imported AD group with SSH access; user groups: {}",
+                    principal, adUser.describeGroups());
             return Optional.empty();
         }
         Optional<ProxyUser> account = domainAccount(adUser);

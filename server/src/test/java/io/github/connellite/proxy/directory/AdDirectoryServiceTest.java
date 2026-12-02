@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -70,6 +71,7 @@ class AdDirectoryServiceTest {
         }));
         ldap.answer("(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=" + USER_DN + "))",
                 new SearchResultEntry("CN=Proxy SSH,OU=Groups,DC=corp,DC=example", new Attribute[] {
+                        new Attribute("cn", "Proxy SSH"),
                         new Attribute("objectSid", LdapUtils.convertStringSidToBinary(GROUP_SID))
                 }));
         AdDirectoryService service = new AdDirectoryService(settingsService(settings()), ldap);
@@ -82,6 +84,13 @@ class AdDirectoryServiceTest {
         assertThat(resolved.get().externalName()).isEqualTo(USER_SID);
         assertThat(resolved.get().dn()).isEqualTo(USER_DN);
         assertThat(resolved.get().groupExternalNames()).containsExactlyInAnyOrder(GROUP_SID, DOMAIN_SID + "-513");
+        assertThat(resolved.get().describeGroups())
+                .isEqualTo("Proxy SSH (" + GROUP_SID + "), " + DOMAIN_SID + "-513");
+    }
+
+    @Test
+    void userWithoutGroupsIsDescribedAsNone() {
+        assertThat(new AdUserRecord("CN=A,DC=corp", "a", USER_SID, Set.of()).describeGroups()).isEqualTo("none");
     }
 
     @Test
