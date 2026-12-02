@@ -9,7 +9,6 @@ import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.TlsStatus;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.service.SettingsService;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.shredzone.acme4j.Account;
@@ -43,6 +42,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Orders and renews the server certificate from any RFC 8555 directory using HTTP-01.
@@ -68,8 +69,7 @@ public class AcmeCertificateService implements ApplicationRunner {
         return thread;
     });
 
-    @Getter
-    private volatile boolean ordering;
+    private final AtomicInteger pendingOrders = new AtomicInteger();
 
     public AcmeCertificateService(SettingsService settingsService,
                                   TlsService tlsService,
@@ -116,7 +116,24 @@ public class AcmeCertificateService implements ApplicationRunner {
 
     /** Returns immediately. The order runs on the ACME thread. */
     public void orderInBackground() {
-        orders.execute(this::orderIfNeeded);
+        pendingOrders.incrementAndGet();
+        try {
+            orders.execute(() -> {
+                try {
+                    orderIfNeeded();
+                } finally {
+                    pendingOrders.decrementAndGet();
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            pendingOrders.decrementAndGet();
+            throw ex;
+        }
+    }
+
+    /** True from the moment an order is queued until its check or issuance ends. */
+    public boolean isOrdering() {
+        return pendingOrders.get() > 0;
     }
 
     @PreDestroy
@@ -130,13 +147,11 @@ public class AcmeCertificateService implements ApplicationRunner {
         if (!settings.isAcmeEnabled() || !needsOrder(settings)) {
             return;
         }
-        ordering = true;
         try {
             issue(settingsService.get());
         } catch (Exception ex) {
             log.error("ACME order failed", ex);
         } finally {
-            ordering = false;
             http01Server.stop();
         }
     }

@@ -48,7 +48,11 @@ public class EncryptionAcmePage extends Composite {
         terms.setValue(dto.isAcmeTermsAccepted());
         httpBindHost.fill(dto.getBindHostOptions(), dto.getAcmeHttpBindHost());
         renewWithinDays.setIntValue(dto.getAcmeRenewWithinDays() > 0 ? dto.getAcmeRenewWithinDays() : 30);
-        ordering.setVisible(dto.isAcmeOrdering());
+        setOrdering(dto.isAcmeOrdering());
+    }
+
+    public void setOrdering(boolean active) {
+        ordering.setVisible(active);
     }
 
     public void write(EncryptionGWTDTO dto) {

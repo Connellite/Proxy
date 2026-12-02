@@ -5,6 +5,7 @@ import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
 import com.google.gwt.safehtml.shared.SafeHtml;
+import com.google.gwt.user.client.Timer;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
@@ -42,6 +43,10 @@ public class EncryptionPage extends Composite {
     private final HTML runtime = new HTML();
     private final FlowPanel tlsPanel = new FlowPanel();
     private boolean acmeMode;
+
+    private static final int ORDERING_POLL_MS = 3_000;
+    private final Timer orderingPoll = new OrderingPollTimer();
+
     private static final Templates TEMPLATES = GWT.create(Templates.class);
 
     interface Templates extends SafeHtmlTemplates {
@@ -184,6 +189,44 @@ public class EncryptionPage extends Composite {
             shell.showFlash(dto.getLastError(), false);
         }
         renderTls(dto.getTlsStatus());
+        scheduleOrderingPoll(dto.isAcmeOrdering());
+    }
+
+    private void scheduleOrderingPoll(boolean ordering) {
+        orderingPoll.cancel();
+        if (ordering) {
+            orderingPoll.schedule(ORDERING_POLL_MS);
+        }
+    }
+
+    private void pollOrdering() {
+        if (!isAttached()) {
+            return;
+        }
+        shell.getRpc().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                scheduleOrderingPoll(true);
+            }
+
+            @Override
+            public void onSuccess(EncryptionGWTDTO dto) {
+                acmePage.setOrdering(dto.isAcmeOrdering());
+                runtime.setText(text.httpsRuntime(dto.isHttpsRunning()
+                        ? AppMessages.COMMON.running() : AppMessages.COMMON.stopped()));
+                renderTls(dto.getTlsStatus());
+                if (!dto.isAcmeOrdering()) {
+                    manualPage.apply(dto);
+                }
+                scheduleOrderingPoll(dto.isAcmeOrdering());
+            }
+        });
+    }
+
+    @Override
+    protected void onUnload() {
+        orderingPoll.cancel();
+        super.onUnload();
     }
 
     private void save() {
@@ -275,5 +318,12 @@ public class EncryptionPage extends Composite {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private class OrderingPollTimer extends Timer {
+        @Override
+        public void run() {
+            pollOrdering();
+        }
     }
 }
