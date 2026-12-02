@@ -71,7 +71,7 @@ public class ProxyAuthService {
             return Optional.empty();
         }
         Optional<ProxyUser> user = usableProxyUser(username);
-        if (user.isEmpty()) {
+        if (user.isEmpty() || user.get().isDomainAccount()) {
             return Optional.empty();
         }
         if (!passwordEncoder.matches(password, user.get().getPasswordHash())) {
@@ -185,10 +185,10 @@ public class ProxyAuthService {
     }
 
     /**
-     * Account linked to the AD objectSid, created on first login. A local account that already uses
-     * the AD user name is never linked, so an AD user cannot take it over.
+     * Account linked to the AD objectSid, created on first login (SSH or admin UI). A local account that
+     * already uses the AD user name is never linked, so an AD user cannot take it over.
      */
-    private Optional<ProxyUser> domainAccount(AdUserRecord adUser) {
+    public Optional<ProxyUser> domainAccount(AdUserRecord adUser) {
         Optional<ProxyUser> linked = userRepository.findByExternalNameIgnoreCase(adUser.externalName());
         if (linked.isPresent()) {
             return linked;

@@ -78,12 +78,7 @@ public class AdLdapClient implements DisposableBean {
         requireConfigured(settings);
         SSLContext sslContext = sslContext();
         try (LDAPConnection connection = serverSet(settings, sslContext).getConnection()) {
-            if (settings.startTls()) {
-                ExtendedResult result = connection.processExtendedOperation(new StartTLSExtendedRequest(sslContext));
-                if (result.getResultCode() != ResultCode.SUCCESS) {
-                    throw new LDAPException(result);
-                }
-            }
+            startTls(connection, settings, sslContext);
             BindRequest bind = bindRequest(settings);
             if (bind != null) {
                 connection.bind(bind);
@@ -91,6 +86,32 @@ public class AdLdapClient implements DisposableBean {
             if (connection.getEntry(baseDn, "1.1") == null) {
                 throw new LDAPException(ResultCode.NO_SUCH_OBJECT, "Base DN not found: " + baseDn);
             }
+        }
+    }
+
+    /**
+     * Simple bind as {@code userDn} on a fresh connection (never the service-account pool).
+     * An empty password is refused here: AD treats it as an unauthenticated bind and reports success.
+     *
+     * @return false when AD rejects the password
+     */
+    public boolean checkPassword(LdapConnectionSettings settings, String userDn, String password) throws LDAPException {
+        if (password == null || password.isEmpty()) {
+            return false;
+        }
+        if (settings.urls().isEmpty()) {
+            throw new LDAPException(ResultCode.PARAM_ERROR, "LDAP URL is not set");
+        }
+        SSLContext sslContext = sslContext();
+        try (LDAPConnection connection = serverSet(settings, sslContext).getConnection()) {
+            startTls(connection, settings, sslContext);
+            connection.bind(new SimpleBindRequest(userDn, password));
+            return true;
+        } catch (LDAPException ex) {
+            if (ex.getResultCode() == ResultCode.INVALID_CREDENTIALS) {
+                return false;
+            }
+            throw ex;
         }
     }
 
@@ -162,6 +183,17 @@ public class AdLdapClient implements DisposableBean {
             servers.add(new SingleServerSet(parsed.getHost(), parsed.getPort(), socketFactory, options));
         }
         return servers.size() == 1 ? servers.get(0) : new FailoverServerSet(servers.toArray(new ServerSet[0]));
+    }
+
+    private static void startTls(LDAPConnection connection, LdapConnectionSettings settings, SSLContext sslContext)
+            throws LDAPException {
+        if (!settings.startTls()) {
+            return;
+        }
+        ExtendedResult result = connection.processExtendedOperation(new StartTLSExtendedRequest(sslContext));
+        if (result.getResultCode() != ResultCode.SUCCESS) {
+            throw new LDAPException(result);
+        }
     }
 
     private static BindRequest bindRequest(LdapConnectionSettings settings) {

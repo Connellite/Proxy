@@ -81,13 +81,29 @@ public class ProxyGroupService {
     /** True when any of the user's group SIDs belongs to an imported group with SSH access. */
     @Transactional(readOnly = true)
     public boolean hasSshAccess(Collection<String> groupExternalNames) {
+        return memberOfAny(groupExternalNames, repository.findBySshAccessTrue());
+    }
+
+    /** True when any of the user's group SIDs belongs to an imported group with admin UI access. */
+    @Transactional(readOnly = true)
+    public boolean hasUiAccess(Collection<String> groupExternalNames) {
+        return memberOfAny(groupExternalNames, repository.findByUiAccessTrue());
+    }
+
+    /** True when at least one imported group grants admin UI access. */
+    @Transactional(readOnly = true)
+    public boolean anyUiAccess() {
+        return !repository.findByUiAccessTrue().isEmpty();
+    }
+
+    private static boolean memberOfAny(Collection<String> groupExternalNames, List<ProxyGroup> allowed) {
         if (groupExternalNames == null || groupExternalNames.isEmpty()) {
             return false;
         }
         Set<String> memberOf = groupExternalNames.stream()
                 .map(ProxyGroupService::normalize)
                 .collect(Collectors.toSet());
-        return repository.findBySshAccessTrue().stream()
+        return allowed.stream()
                 .anyMatch(group -> memberOf.contains(normalize(group.getExternalName())));
     }
 

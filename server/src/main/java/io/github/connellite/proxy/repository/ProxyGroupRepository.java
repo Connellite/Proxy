@@ -20,4 +20,7 @@ public interface ProxyGroupRepository extends JpaRepository<ProxyGroup, Long> {
 
     @QueryHints(@QueryHint(name = "org.hibernate.cacheable", value = "true"))
     List<ProxyGroup> findBySshAccessTrue();
+
+    @QueryHints(@QueryHint(name = "org.hibernate.cacheable", value = "true"))
+    List<ProxyGroup> findByUiAccessTrue();
 }

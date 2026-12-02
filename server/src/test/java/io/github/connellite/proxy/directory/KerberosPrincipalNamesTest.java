@@ -33,6 +33,18 @@ class KerberosPrincipalNamesTest {
     }
 
     @Test
+    void formLoginAcceptsDownLevelAndUpnNames() {
+        assertThat(KerberosPrincipalNames.formLogin(" alice ", true)).isEqualTo("alice");
+        assertThat(KerberosPrincipalNames.formLogin("CORP\\alice", true)).isEqualTo("alice");
+        assertThat(KerberosPrincipalNames.formLogin("alice@corp.example", true)).isEqualTo("alice");
+        assertThat(KerberosPrincipalNames.formLogin("alice@corp.example", false)).isEqualTo("alice@corp.example");
+        assertThat(KerberosPrincipalNames.formLogin("CORP\\", true)).isNull();
+        assertThat(KerberosPrincipalNames.formLogin("CORP\\alice@corp", true)).isNull();
+        assertThat(KerberosPrincipalNames.formLogin("alice/admin", true)).isNull();
+        assertThat(KerberosPrincipalNames.formLogin(" ", true)).isNull();
+    }
+
+    @Test
     void servicePrincipalGetsRealmAppended() {
         assertThat(KerberosPrincipalNames.servicePrincipal("host/proxy.corp.example", "corp.example"))
                 .isEqualTo("host/proxy.corp.example@CORP.EXAMPLE");

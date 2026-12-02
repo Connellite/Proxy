@@ -1,7 +1,12 @@
 package io.github.connellite.proxy.security;
 
+import io.github.connellite.proxy.directory.AdDirectoryService;
+import io.github.connellite.proxy.repository.ProxyUserRepository;
 import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.AdminUserDetailsService;
+import io.github.connellite.proxy.service.ProxyAuthService;
+import io.github.connellite.proxy.service.ProxyGroupService;
+import io.github.connellite.proxy.service.SettingsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,7 +32,15 @@ public class SecurityConfig {
     private final AdminUiLockoutService adminUiLockoutService;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   SettingsService settingsService,
+                                                   ProxyUserRepository userRepository,
+                                                   AdDirectoryService directoryService,
+                                                   ProxyGroupService groupService,
+                                                   ProxyAuthService authService) throws Exception {
+        // Tried before the local user-details provider; it passes local accounts through untouched.
+        http.authenticationProvider(new AdAdminAuthenticationProvider(
+                settingsService, userRepository, directoryService, groupService, authService));
 #if SPRING_BOOT_3
         http
                 .authorizeHttpRequests(auth -> auth

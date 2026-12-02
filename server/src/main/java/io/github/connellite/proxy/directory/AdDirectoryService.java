@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * AD lookups for Kerberos SSH logins and the group import dialog.
+ * AD lookups for Kerberos SSH logins, admin UI logins and the group import dialog.
  * Membership is read live on each login; nothing here is cached except the connection pool.
  */
 @Slf4j
@@ -63,6 +63,41 @@ public class AdDirectoryService {
             log.info("Kerberos principal '{}' is not a user login", principal);
             return Optional.empty();
         }
+        return resolveLogin(settings, login);
+    }
+
+    /**
+     * Same lookup as {@link #resolveUser} for a name typed on the admin UI login form:
+     * {@code alice}, {@code alice@corp.example} or {@code CORP\alice}.
+     *
+     * @throws IllegalStateException when LDAP is not configured or a search fails
+     */
+    public Optional<AdUserRecord> resolveFormLogin(String username) {
+        AppSettings settings = settingsService.get();
+        String login = KerberosPrincipalNames.formLogin(username, settings.isLdapStripRealm());
+        if (login == null) {
+            return Optional.empty();
+        }
+        return resolveLogin(settings, login);
+    }
+
+    /**
+     * Binds as the user to check the password.
+     *
+     * @throws IllegalStateException when AD cannot be reached (as opposed to a wrong password)
+     */
+    public boolean checkPassword(AdUserRecord user, String password) {
+        try {
+            boolean ok = ldap.checkPassword(LdapConnectionSettings.from(settingsService.get()), user.dn(), password);
+            recordSuccess();
+            return ok;
+        } catch (LDAPException ex) {
+            recordFailure(ex);
+            throw new IllegalStateException("LDAP bind failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    private Optional<AdUserRecord> resolveLogin(AppSettings settings, String login) {
         String idAttribute = settings.getLdapExternalIdAttribute();
         String usernameAttribute = settings.getLdapUsernameAttribute();
         List<SearchResultEntry> users = search(settings, settings.getLdapUserFilter(), login,

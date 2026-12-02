@@ -118,6 +118,9 @@ public class ProxyUserService {
         }
         ProxyUser user = repository.findByIdIgnoreCase(id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (user.isDomainAccount()) {
+            throw new IllegalArgumentException("Domain accounts change their password in Active Directory");
+        }
         if (!passwordEncoder.matches(form.getCurrentPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Current password is incorrect");
         }

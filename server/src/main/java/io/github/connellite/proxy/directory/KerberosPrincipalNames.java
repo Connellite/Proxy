@@ -50,6 +50,25 @@ public final class KerberosPrincipalNames {
         return stripRealm ? name : principal;
     }
 
+    /**
+     * Value substituted for {@code {0}} in the LDAP user filter for a name typed on a login form.
+     * {@code DOMAIN\alice} becomes {@code alice}; {@code alice@realm} is handled like a principal.
+     */
+    public static String formLogin(String username, boolean stripRealm) {
+        String name = StringUtils.trimToNull(username);
+        if (name == null) {
+            return null;
+        }
+        int slash = name.lastIndexOf('\\');
+        if (slash >= 0) {
+            name = StringUtils.trimToNull(name.substring(slash + 1));
+            if (name == null || name.indexOf('@') >= 0) {
+                return null;
+            }
+        }
+        return ldapLogin(name, stripRealm);
+    }
+
     /** Appends {@code @REALM} to a service principal that has none, so no default realm is needed. */
     public static String servicePrincipal(String spn, String realm) {
         String name = StringUtils.trimToNull(spn);
