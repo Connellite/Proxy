@@ -16,12 +16,12 @@ import jakarta.annotation.PreDestroy;
 import javax.annotation.PreDestroy;
 #endif
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public class TrafficStatsService {
     private final ConfigRepository configRepository;
     private final SettingsService settingsService;
     private final MeterRegistry meterRegistry;
-    private final ObjectProvider<TrafficStatsService> self;
+    private final TransactionTemplate transactionTemplate;
 
     /** Serializes flush and admin reset so a reset cannot commit under an in-flight add. */
     private final ReentrantLock mutationLock = new ReentrantLock();
@@ -239,12 +239,13 @@ public class TrafficStatsService {
     }
 
     /**
-     * Spring calls {@code @PreDestroy} on the target, not the transactional proxy.
-     * Go through the proxy so {@link #flush()} actually commits.
+     * Spring calls {@code @PreDestroy} on the target, not the transactional proxy, so
+     * {@code @Transactional} on {@link #flush()} would be skipped. Open a transaction here
+     * instead of resolving this bean again — that is forbidden while the context is shutting down.
      */
     @PreDestroy
     public void flushOnShutdown() {
-        self.getObject().flush();
+        transactionTemplate.executeWithoutResult(status -> flush());
     }
 
     private void drainInto(FlushBatch batch) {
