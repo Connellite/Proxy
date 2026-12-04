@@ -18,7 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Lists server directories for the admin folder picker (SFTP roots). Only reachable through the
+ * Lists server directories and files for the admin folder and file pickers. Only reachable through the
  * admin RPC, which requires {@code ROLE_ADMIN}. Folders the server process cannot open are left out
  * (see {@link #isBrowsable(Path)}), so the picker never offers a folder that fails on expand or over SFTP.
  */
@@ -38,10 +38,17 @@ public final class ServerDirectoryUtils {
         Path dir = existingAbsoluteDirectory(trimmed);
 
         List<String> children = new ArrayList<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, ServerDirectoryUtils::isBrowsable)) {
+        List<String> files = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
             for (Path child : stream) {
-                children.add(child.toString());
-                if (children.size() >= MAX_ENTRIES) {
+                if (isBrowsable(child)) {
+                    if (children.size() < MAX_ENTRIES) {
+                        children.add(child.toString());
+                    }
+                } else if (isPickableFile(child) && files.size() < MAX_ENTRIES) {
+                    files.add(child.toString());
+                }
+                if (children.size() >= MAX_ENTRIES && files.size() >= MAX_ENTRIES) {
                     break;
                 }
             }
@@ -51,8 +58,9 @@ public final class ServerDirectoryUtils {
             throw new IllegalArgumentException("Cannot read folder " + dir + ": " + ex.getMessage());
         }
         children.sort(PATH_ORDER);
+        files.sort(PATH_ORDER);
         Path parent = dir.getParent();
-        return new DirectoryListing(dir.toString(), parent == null ? null : parent.toString(), children);
+        return new DirectoryListing(dir.toString(), parent == null ? null : parent.toString(), children, files);
     }
 
     /**
@@ -61,6 +69,11 @@ public final class ServerDirectoryUtils {
      */
     public static boolean isBrowsable(Path path) {
         return Files.isDirectory(path) && Files.isReadable(path) && Files.isExecutable(path);
+    }
+
+    /** A regular file the server process can read. Follows symbolic links. */
+    public static boolean isPickableFile(Path path) {
+        return Files.isRegularFile(path) && Files.isReadable(path);
     }
 
     /**
@@ -124,6 +137,6 @@ public final class ServerDirectoryUtils {
             }
         }
         roots.sort(PATH_ORDER);
-        return new DirectoryListing(null, null, roots);
+        return new DirectoryListing(null, null, roots, List.of());
     }
 }

@@ -32,6 +32,10 @@ public class AdminUserDetailsService implements UserDetailsService {
             log.info("Admin UI sign-in rejected for '{}': user not found", name);
             throw new UsernameNotFoundException("User not found");
         }
+        if (user.isDomainAccount()) {
+            log.info("Admin UI sign-in rejected for '{}': domain accounts sign in with the AD password", user.getId());
+            throw new UsernameNotFoundException("User not found");
+        }
         if (!user.isEnabled()) {
             log.info("Admin UI sign-in rejected for '{}': disabled", user.getId());
             throw new UsernameNotFoundException("User not found");

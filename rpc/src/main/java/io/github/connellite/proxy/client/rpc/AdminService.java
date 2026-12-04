@@ -5,10 +5,13 @@ import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayQueryRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayRouteRowGWTDTO;
@@ -54,6 +57,26 @@ public interface AdminService extends RemoteService {
     SshIssuedKeyGWTDTO issueSshKey(String userId, String comment, String passphrase) throws AdminRpcException;
 
     void revokeSshKey(String userId, long keyId) throws AdminRpcException;
+
+    DirectorySettingsGWTDTO getDirectorySettings();
+
+    /** Saves SSH auth mode, Kerberos and LDAP settings and restarts the SSH listener. */
+    void saveDirectorySettings(DirectorySettingsGWTDTO form) throws AdminRpcException;
+
+    /** Checks the keytab and binds to LDAP with the given (unsaved) values. */
+    DirectoryStatusGWTDTO testDirectoryConnection(DirectorySettingsGWTDTO form) throws AdminRpcException;
+
+    List<ProxyGroupRowGWTDTO> getProxyGroups();
+
+    void setProxyGroupAccess(long id, boolean sshAccess, boolean uiAccess) throws AdminRpcException;
+
+    void removeProxyGroup(long id) throws AdminRpcException;
+
+    /** Groups found in AD with the group filter, flagged when already imported. */
+    List<ProxyGroupRowGWTDTO> listAdGroups() throws AdminRpcException;
+
+    /** Imports the chosen AD groups; returns how many were added. */
+    int importAdGroups(List<ProxyGroupRowGWTDTO> groups) throws AdminRpcException;
 
     SftpPageGWTDTO getSftpAccess();
 

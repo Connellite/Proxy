@@ -4,6 +4,7 @@ import com.google.gwt.core.client.GWT;
 import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.RelayRouteModeGWT;
+import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxyTypeGWT;
 
 public final class AppMessages {
@@ -70,6 +71,21 @@ public final class AppMessages {
             case RELAY:
             default:
                 return RELAY.modeRelay();
+        }
+    }
+
+    public static String sshAuthMode(SshAuthModeGWT mode) {
+        if (mode == null) {
+            return USERS.modeLocal();
+        }
+        switch (mode) {
+            case AD:
+                return USERS.modeAd();
+            case MIX:
+                return USERS.modeMix();
+            case LOCAL:
+            default:
+                return USERS.modeLocal();
         }
     }
 

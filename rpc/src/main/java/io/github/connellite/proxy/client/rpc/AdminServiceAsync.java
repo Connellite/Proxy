@@ -4,10 +4,13 @@ import com.google.gwt.user.client.rpc.AsyncCallback;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayQueryRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayRouteRowGWTDTO;
@@ -52,6 +55,22 @@ public interface AdminServiceAsync {
     void issueSshKey(String userId, String comment, String passphrase, AsyncCallback<SshIssuedKeyGWTDTO> callback);
 
     void revokeSshKey(String userId, long keyId, AsyncCallback<Void> callback);
+
+    void getDirectorySettings(AsyncCallback<DirectorySettingsGWTDTO> callback);
+
+    void saveDirectorySettings(DirectorySettingsGWTDTO form, AsyncCallback<Void> callback);
+
+    void testDirectoryConnection(DirectorySettingsGWTDTO form, AsyncCallback<DirectoryStatusGWTDTO> callback);
+
+    void getProxyGroups(AsyncCallback<List<ProxyGroupRowGWTDTO>> callback);
+
+    void setProxyGroupAccess(long id, boolean sshAccess, boolean uiAccess, AsyncCallback<Void> callback);
+
+    void removeProxyGroup(long id, AsyncCallback<Void> callback);
+
+    void listAdGroups(AsyncCallback<List<ProxyGroupRowGWTDTO>> callback);
+
+    void importAdGroups(List<ProxyGroupRowGWTDTO> groups, AsyncCallback<Integer> callback);
 
     void getSftpAccess(AsyncCallback<SftpPageGWTDTO> callback);
 

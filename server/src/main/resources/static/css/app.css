@@ -266,6 +266,15 @@ td.cell-ellipsis {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+td.mono, .mono {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.85rem;
+}
+.tab-toolbar { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.directory-status { display: grid; gap: 0.35rem; margin: 0.75rem 0 0; }
+.directory-status .ok { color: var(--ok); }
+.directory-status .bad { color: var(--danger); }
+.directory-status .muted { color: var(--muted); }
 .num, .traffic, .speed {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -442,6 +451,8 @@ input[type="date"].date-input::-webkit-calendar-picker-indicator {
   line-height: 1.25;
 }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.input-browse { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
+.input-browse .gwt-TextBox { flex: 1; min-width: 0; margin-top: 0; }
 .form-actions { display: flex; gap: 0.75rem; margin-top: 1rem; }
 .form-actions.settings-save {
   margin-top: 0;
@@ -529,6 +540,17 @@ input[type="date"].date-input::-webkit-calendar-picker-indicator {
 }
 .dir-picker-close:hover { background: rgba(232, 113, 10, 0.1); }
 .dir-picker-body { padding: 1.25rem 2.5rem 0.5rem; }
+.dir-picker-search {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.6rem;
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #d5dbe1;
+  border-radius: 3px;
+}
 .dir-picker-new {
   display: inline-flex;
   align-items: center;
@@ -602,6 +624,23 @@ input[type="date"].date-input::-webkit-calendar-picker-indicator {
   gap: 0.35rem;
 }
 .dir-tree-name { overflow: hidden; text-overflow: ellipsis; }
+.dir-tree-row .gwt-CheckBox { display: inline-flex; align-items: center; gap: 0.35rem; }
+.dir-tree-row .gwt-CheckBox input { margin: 0; }
+.dir-tree-icon.group {
+  -webkit-mask-image: url("../icons/group.svg");
+  mask-image: url("../icons/group.svg");
+}
+.dir-tree-icon.domain {
+  -webkit-mask-image: url("../icons/domain.svg");
+  mask-image: url("../icons/domain.svg");
+}
+.dir-tree-icon.file {
+  background-color: #6f7a85;
+  -webkit-mask-image: url("../icons/file.svg");
+  mask-image: url("../icons/file.svg");
+}
+.dir-tree-note { color: #8a939c; font-size: 0.85rem; }
+.dir-picker-empty { color: #8a939c; padding: 0.5rem 0.2rem; }
 .dir-picker-path-row {
   display: flex;
   align-items: center;

@@ -32,6 +32,7 @@ class ServerDirectoryUtilsTest {
                 tempDir.resolve("a10").toString(),
                 tempDir.resolve("Alpha").toString(),
                 tempDir.resolve("beta").toString());
+        assertThat(listing.files()).containsExactly(tempDir.resolve("file.txt").toString());
     }
 
     @Test
@@ -39,6 +40,7 @@ class ServerDirectoryUtilsTest {
         DirectoryListing listing = ServerDirectoryUtils.list(" ");
         assertThat(listing.path()).isNull();
         assertThat(listing.directories()).isNotEmpty();
+        assertThat(listing.files()).isEmpty();
     }
 
     @Test

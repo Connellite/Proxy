@@ -22,6 +22,9 @@ public interface ProxyUserRepository extends JpaRepository<ProxyUser, String> {
 
     boolean existsByIdIgnoreCase(String id);
 
+    @QueryHints(@QueryHint(name = "org.hibernate.cacheable", value = "true"))
+    Optional<ProxyUser> findByExternalNameIgnoreCase(String externalName);
+
     @Modifying
     @Query("""
             update ProxyUser u

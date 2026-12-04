@@ -34,7 +34,11 @@ public class UserFormPage extends Composite {
     private final CommonMessages common = AppMessages.COMMON;
     private final HTML title = new HTML(UiTemplates.HEADINGS.h1(text.titleUser()));
     private final TextBox username = new TextBox();
+    private final TextBox externalName = new TextBox();
+    private final FlowPanel externalNameField = Forms.field(text.externalName(), externalName, text.externalNameHint());
     private final PasswordTextBox password = new PasswordTextBox();
+    private FlowPanel passwordField;
+    private final Label rolesHint = new Label();
     private final CheckBox enabled = Forms.checkbox(common.enabled());
     private final CheckBox locked = Forms.checkbox(text.locked());
     private final CheckBox roleAdmin = Forms.checkbox(text.adminUi());
@@ -63,7 +67,12 @@ public class UserFormPage extends Composite {
         FlowPanel panel = new FlowPanel();
         panel.setStyleName("panel form");
         panel.add(Forms.field(text.username(), username));
-        panel.add(Forms.field(id == null ? text.password() : text.passwordKeep(), password));
+        externalName.setReadOnly(true);
+        externalName.addStyleName("mono");
+        externalNameField.setVisible(false);
+        panel.add(externalNameField);
+        passwordField = Forms.field(id == null ? text.password() : text.passwordKeep(), password);
+        panel.add(passwordField);
         panel.add(enabled);
         locked.getElement().getStyle().setProperty("marginBottom", "0.35rem");
         panel.add(locked);
@@ -72,7 +81,11 @@ public class UserFormPage extends Composite {
         lockedHint.getElement().getStyle().setProperty("display", "block");
         lockedHint.getElement().getStyle().setProperty("marginBottom", "0.9rem");
         panel.add(lockedHint);
-        panel.add(Forms.field(text.roles(), rolesPanel(), text.rolesFormHint()));
+        FlowPanel rolesField = Forms.field(text.roles(), rolesPanel());
+        rolesHint.setStyleName("field-hint");
+        rolesHint.setText(text.rolesFormHint());
+        rolesField.add(rolesHint);
+        panel.add(rolesField);
         panel.add(Forms.field(text.maxConnections(), maxConnections));
         panel.add(Forms.field(text.trafficLimit(), trafficLimitBytes, text.trafficLimitHint()));
         panel.add(Forms.twoCol(
@@ -123,6 +136,8 @@ public class UserFormPage extends Composite {
                 bootstrapAdmin = form.isBootstrapAdmin();
                 title.setHTML(creating ? UiTemplates.HEADINGS.h1(text.titleNew()) : UiTemplates.HEADINGS.h1(text.titleEdit()));
                 username.setText(nullToEmpty(form.getId()));
+                externalName.setText(nullToEmpty(form.getExternalName()));
+                externalNameField.setVisible(!nullToEmpty(form.getExternalName()).isEmpty());
                 password.setText(nullToEmpty(form.getPassword()));
                 expiresAt.setDateValue(nullToEmpty(form.getExpiresAt()));
                 enabled.setValue(form.isEnabled());
@@ -130,6 +145,13 @@ public class UserFormPage extends Composite {
                 roleAdmin.setValue(bootstrapAdmin || form.isRoleAdmin());
                 roleAdmin.setEnabled(!bootstrapAdmin);
                 roleUser.setValue(form.isRoleUser());
+                boolean domain = !nullToEmpty(form.getExternalName()).isEmpty();
+                if (domain) {
+                    roleAdmin.setEnabled(false);
+                    roleUser.setEnabled(false);
+                    rolesHint.setText(text.rolesFromAdHint());
+                }
+                passwordField.setVisible(!domain);
                 maxConnections.setIntValue(form.getMaxConnections());
                 trafficLimitBytes.setLongValue(form.getTrafficLimitBytes());
                 speedLimitUpBps.setLongValue(form.getSpeedLimitUpBps());

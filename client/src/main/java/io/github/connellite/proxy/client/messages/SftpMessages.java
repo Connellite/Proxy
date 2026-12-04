@@ -69,19 +69,4 @@ public interface SftpMessages extends Messages {
 
     @Key("savedReadWrite")
     String savedReadWrite(String userId);
-
-    @Key("chooseFolder")
-    String chooseFolder();
-
-    @Key("newFolder")
-    String newFolder();
-
-    @Key("path")
-    String path();
-
-    @Key("selectFolderFirst")
-    String selectFolderFirst();
-
-    @Key("newFolderPrompt")
-    String newFolderPrompt(String parent);
 }

@@ -12,6 +12,8 @@ import com.google.gwt.user.client.rpc.IsSerializable;
 public class UserFormGWTDTO implements IsSerializable {
 
     private String id;
+    /** AD objectSid of a domain account. Read-only in the form. */
+    private String externalName;
     private String password;
     private String expiresAt;
     private boolean enabled;

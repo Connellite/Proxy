@@ -74,7 +74,8 @@ class ProxyAuthServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("secret", "hash")).thenReturn(true);
         TrafficStatsService trafficStats = mock(TrafficStatsService.class);
-        ProxyAuthService authService = new ProxyAuthService(repository, null, encoder, null, trafficStats);
+        ProxyAuthService authService = new ProxyAuthService(repository, null, encoder, null, trafficStats,
+                null, null, null);
 
         assertThat(authService.authenticate("ada", "secret")).isPresent();
     }
@@ -85,7 +86,7 @@ class ProxyAuthServiceTest {
         TrafficStatsService trafficStats = mock(TrafficStatsService.class);
         when(trafficStats.isOverTrafficLimit(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyLong())).thenReturn(false);
-        return new ProxyAuthService(repository, null, null, null, trafficStats);
+        return new ProxyAuthService(repository, null, null, null, trafficStats, null, null, null);
     }
 
     private static ProxyUser userWithMaxConnections(String id, int maxConnections) {

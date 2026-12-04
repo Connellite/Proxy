@@ -31,6 +31,9 @@ public interface CommonMessages extends Messages {
     @Key("select")
     String select();
 
+    @Key("search")
+    String search();
+
     @Key("enabled")
     String enabled();
 
@@ -108,4 +111,22 @@ public interface CommonMessages extends Messages {
 
     @Key("ratio")
     String ratio(String left, String right);
+
+    @Key("chooseFolder")
+    String chooseFolder();
+
+    @Key("chooseFile")
+    String chooseFile();
+
+    @Key("newFolder")
+    String newFolder();
+
+    @Key("path")
+    String path();
+
+    @Key("selectFolderFirst")
+    String selectFolderFirst();
+
+    @Key("newFolderPrompt")
+    String newFolderPrompt(String parent);
 }

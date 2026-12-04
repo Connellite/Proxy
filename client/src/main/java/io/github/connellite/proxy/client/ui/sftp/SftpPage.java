@@ -27,6 +27,7 @@ import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
 import io.github.connellite.proxy.client.util.CellCopy;
 import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
+import io.github.connellite.proxy.client.util.picker.DirectoryPickerDialog;
 
 /**
  * Per-user SFTP folders. The folder becomes the user's {@code /} over SFTP, either read-only or

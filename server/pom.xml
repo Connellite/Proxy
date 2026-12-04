@@ -100,6 +100,16 @@
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-sftp</artifactId>
         </dependency>
+        <!-- AD lookups for SSH Kerberos logins: connection pool, binds and searches. -->
+        <dependency>
+            <groupId>com.unboundid</groupId>
+            <artifactId>unboundid-ldapsdk</artifactId>
+        </dependency>
+        <!-- Only LdapUtils: binary objectSid <-> S-1-5-… string. Version from the Spring Boot BOM. -->
+        <dependency>
+            <groupId>org.springframework.ldap</groupId>
+            <artifactId>spring-ldap-core</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
@@ -507,9 +517,11 @@
                                 <buildArg>--add-opens=java.base/java.lang=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/java.util=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/sun.nio.ch=ALL-UNNAMED</buildArg>
-                                <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS</buildArg>
+                                <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS,sun.security.util.Password$ConsoleHolder</buildArg>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
+<!--                                 SunJGSS is not added automatically; without it GSSManager reports "Unsupported mechanism" for Kerberos https://github.com/oracle/graal/issues/5950 -->
+                                <buildArg>-H:AdditionalSecurityProviders=sun.security.jgss.SunProvider</buildArg>
                                 <buildArg>--features=io.github.connellite.proxy.config.feature.BouncyCastleFeature</buildArg>
                                 <buildArg>--initialize-at-build-time=org.bouncycastle</buildArg>
                                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>
