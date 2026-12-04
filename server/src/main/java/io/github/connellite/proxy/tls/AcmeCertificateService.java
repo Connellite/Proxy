@@ -431,7 +431,7 @@ public class AcmeCertificateService implements ApplicationRunner {
         moveReplacing(certificateTemporary, directory.resolve("cert.pem"));
     }
 
-    private static void moveReplacing(Path source, Path target) throws Exception {
+    static void moveReplacing(Path source, Path target) throws Exception {
         try {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException ex) {

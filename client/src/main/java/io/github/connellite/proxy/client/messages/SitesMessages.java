@@ -61,6 +61,9 @@ public interface SitesMessages extends Messages {
     @Key("acmeHint")
     String acmeHint();
 
+    @Key("selfSignedHint")
+    String selfSignedHint();
+
     @Key("acmeTermsMissing")
     String acmeTermsMissing();
 

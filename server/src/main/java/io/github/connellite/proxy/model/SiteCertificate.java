@@ -91,4 +91,23 @@ public class SiteCertificate {
 
     @Column(name = "PRIVATE_KEY_PATH", length = 1024)
     private String privateKeyPath;
+
+    /** Optional subject fields of a self-signed certificate; the common name is the site name. */
+    @Column(name = "SUBJECT_COUNTRY", length = 2)
+    private String subjectCountry;
+
+    @Column(name = "SUBJECT_STATE", length = 64)
+    private String subjectState;
+
+    @Column(name = "SUBJECT_LOCALITY", length = 64)
+    private String subjectLocality;
+
+    @Column(name = "SUBJECT_ORGANIZATION", length = 64)
+    private String subjectOrganization;
+
+    @Column(name = "SUBJECT_UNIT", length = 64)
+    private String subjectUnit;
+
+    @Column(name = "SUBJECT_EMAIL", length = 128)
+    private String subjectEmail;
 }

@@ -12,7 +12,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-public class SiteRowGWTDTO implements IsSerializable, PemMaterialGWT {
+public class SiteRowGWTDTO implements IsSerializable, PemMaterialGWT, SelfSignedSubjectGWT {
 
     private Long id;
     private String name;
@@ -26,6 +26,12 @@ public class SiteRowGWTDTO implements IsSerializable, PemMaterialGWT {
     private String privateKey;
     private String privateKeyPath;
     private boolean privateKeySaved;
+    private String subjectCountry;
+    private String subjectState;
+    private String subjectLocality;
+    private String subjectOrganization;
+    private String subjectUnit;
+    private String subjectEmail;
     /** Read only: the current certificate as the listener sees it. */
     private TlsStatusGWTDTO tlsStatus;
     /** Read only: an ACME order for this site is queued or running. */

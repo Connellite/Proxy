@@ -58,6 +58,22 @@ public class AppSettings {
     /** Account location at the current directory. Not shown in the admin UI. */
     private String acmeAccountUrl;
 
+    /** When true, the server generates a self-signed certificate for the server name. Excludes ACME. */
+    private boolean selfSignedEnabled = false;
+
+    /** Optional subject fields of the self-signed certificate; the common name is the server name. */
+    private String selfSignedCountry;
+
+    private String selfSignedState;
+
+    private String selfSignedLocality;
+
+    private String selfSignedOrganization;
+
+    private String selfSignedUnit;
+
+    private String selfSignedEmail;
+
     private boolean socksEnabled = false;
 
     private String socksBindHost = "0.0.0.0";

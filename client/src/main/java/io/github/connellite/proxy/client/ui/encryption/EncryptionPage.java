@@ -39,11 +39,14 @@ public class EncryptionPage extends Composite {
     private final TextBox serverName = new TextBox();
     private final Anchor manualTab = new Anchor(text.tabManual());
     private final Anchor acmeTab = new Anchor(text.tabAcme());
+    private final Anchor selfSignedTab = new Anchor(text.tabSelfSigned());
     private final EncryptionManualPage manualPage = new EncryptionManualPage();
     private final EncryptionAcmePage acmePage = new EncryptionAcmePage();
+    private final EncryptionSelfSignedPage selfSignedPage = new EncryptionSelfSignedPage(text.selfSignedHint());
     private final HTML runtime = new HTML();
     private final FlowPanel tlsPanel = new FlowPanel();
     private boolean acmeMode;
+    private boolean selfSignedMode;
 
     private static final int ORDERING_POLL_MS = 3_000;
     private final Timer orderingPoll = new OrderingPollTimer();
@@ -108,11 +111,21 @@ public class EncryptionPage extends Composite {
                 showAcme();
             }
         });
+        selfSignedTab.setHref("#");
+        selfSignedTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showSelfSigned();
+            }
+        });
         tabs.add(manualTab);
         tabs.add(acmeTab);
+        tabs.add(selfSignedTab);
         certificate.add(tabs);
         certificate.add(manualPage);
         certificate.add(acmePage);
+        certificate.add(selfSignedPage);
         acmePage.addResetAccountHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
@@ -148,19 +161,27 @@ public class EncryptionPage extends Composite {
     }
 
     private void showManual() {
-        acmeMode = false;
-        manualPage.setVisible(true);
-        acmePage.setVisible(false);
-        manualTab.setStyleName("dash-tab active");
-        acmeTab.setStyleName("dash-tab");
+        showMode(false, false);
     }
 
     private void showAcme() {
-        acmeMode = true;
-        manualPage.setVisible(false);
-        acmePage.setVisible(true);
-        manualTab.setStyleName("dash-tab");
-        acmeTab.setStyleName("dash-tab active");
+        showMode(true, false);
+    }
+
+    private void showSelfSigned() {
+        showMode(false, true);
+    }
+
+    private void showMode(boolean acme, boolean selfSigned) {
+        acmeMode = acme;
+        selfSignedMode = selfSigned;
+        boolean manual = !acme && !selfSigned;
+        manualPage.setVisible(manual);
+        acmePage.setVisible(acme);
+        selfSignedPage.setVisible(selfSigned);
+        manualTab.setStyleName(manual ? "dash-tab active" : "dash-tab");
+        acmeTab.setStyleName(acme ? "dash-tab active" : "dash-tab");
+        selfSignedTab.setStyleName(selfSigned ? "dash-tab active" : "dash-tab");
     }
 
     private void load() {
@@ -185,8 +206,11 @@ public class EncryptionPage extends Composite {
         serverName.setText(nullToEmpty(dto.getServerName()));
         manualPage.apply(dto);
         acmePage.apply(dto);
+        selfSignedPage.apply(dto);
         if (dto.isAcmeEnabled()) {
             showAcme();
+        } else if (dto.isSelfSignedEnabled()) {
+            showSelfSigned();
         } else {
             showManual();
         }
@@ -279,8 +303,10 @@ public class EncryptionPage extends Composite {
         dto.setHttpsPort(port == null ? 0 : port);
         dto.setServerName(serverName.getText().trim());
         dto.setAcmeEnabled(acmeMode);
+        dto.setSelfSignedEnabled(selfSignedMode);
         manualPage.write(dto);
         acmePage.write(dto);
+        selfSignedPage.write(dto);
         return dto;
     }
 

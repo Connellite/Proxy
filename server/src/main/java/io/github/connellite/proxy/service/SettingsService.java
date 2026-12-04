@@ -190,6 +190,13 @@ public class SettingsService {
         settings.setAcmeHttpBindHost(ParseUtils.parseString(map.get(ConfigEntry.ACME_HTTP_BIND_HOST), settings.getAcmeHttpBindHost()));
         settings.setAcmeRenewWithinDays(ParseUtils.parseInt(map.get(ConfigEntry.ACME_RENEW_WITHIN_DAYS), settings.getAcmeRenewWithinDays()));
         settings.setAcmeAccountUrl(StringUtils.trimToNull(map.get(ConfigEntry.ACME_ACCOUNT_URL)));
+        settings.setSelfSignedEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SELF_SIGNED_ENABLED), settings.isSelfSignedEnabled()));
+        settings.setSelfSignedCountry(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_COUNTRY)));
+        settings.setSelfSignedState(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_STATE)));
+        settings.setSelfSignedLocality(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_LOCALITY)));
+        settings.setSelfSignedOrganization(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_ORGANIZATION)));
+        settings.setSelfSignedUnit(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_UNIT)));
+        settings.setSelfSignedEmail(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_EMAIL)));
         settings.setSocksEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SOCKS_ENABLED), settings.isSocksEnabled()));
         settings.setSocksBindHost(ParseUtils.parseString(map.get(ConfigEntry.SOCKS_BIND_HOST), settings.getSocksBindHost()));
         settings.setSocksPort(ParseUtils.parseInt(map.get(ConfigEntry.SOCKS_PORT), settings.getSocksPort()));
@@ -278,6 +285,13 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.ACME_HTTP_BIND_HOST, settings.getAcmeHttpBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.ACME_RENEW_WITHIN_DAYS, Integer.toString(settings.getAcmeRenewWithinDays())));
         entries.add(new ConfigEntry(ConfigEntry.ACME_ACCOUNT_URL, settings.getAcmeAccountUrl()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_ENABLED, Boolean.toString(settings.isSelfSignedEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_COUNTRY, settings.getSelfSignedCountry()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_STATE, settings.getSelfSignedState()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_LOCALITY, settings.getSelfSignedLocality()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_ORGANIZATION, settings.getSelfSignedOrganization()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_UNIT, settings.getSelfSignedUnit()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_EMAIL, settings.getSelfSignedEmail()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_ENABLED, Boolean.toString(settings.isSocksEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_BIND_HOST, settings.getSocksBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_PORT, Integer.toString(settings.getSocksPort())));

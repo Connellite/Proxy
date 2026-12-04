@@ -5,5 +5,6 @@ import com.google.gwt.user.client.rpc.IsSerializable;
 /** Where a published site's certificate comes from. */
 public enum SiteCertificateSourceGWT implements IsSerializable {
     MANUAL,
-    ACME
+    ACME,
+    SELF_SIGNED
 }

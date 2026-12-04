@@ -86,6 +86,8 @@ import io.github.connellite.proxy.model.UpstreamProxy;
 import io.github.connellite.proxy.model.UpstreamProxyType;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.tls.AcmeCertificateService;
+import io.github.connellite.proxy.tls.SelfSignedCertificateService;
+import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.service.HttpStripHeaderService;
 import io.github.connellite.proxy.dns.DnsRelayRouteService;
@@ -160,6 +162,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final TrafficStatsService trafficStatsService;
     private final TlsService tlsService;
     private final AcmeCertificateService acmeCertificateService;
+    private final SelfSignedCertificateService selfSignedCertificateService;
     private final ProxyUserFormMapper proxyUserFormMapper;
     private final PasswordChangeFormMapper passwordChangeFormMapper;
     private final UpstreamProxyFormMapper upstreamProxyFormMapper;
@@ -809,12 +812,15 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             AppSettings settings = settingsService.get();
             adminRpcManualMapper.applyEncryption(settings, form);
             tlsService.validateSettingsOrThrow(settings);
+            if (settings.isSelfSignedEnabled()) {
+                selfSignedCertificateService.ensureServer(settings);
+            }
             settingsService.save(settings);
             proxyServerManager.restart();
             if (settings.isAcmeEnabled()) {
                 acmeCertificateService.orderInBackground();
             }
-        } catch (RuntimeException ex) {
+        } catch (Exception ex) {
             throw toRpcException("Failed to save encryption settings", ex);
         }
     }
@@ -924,13 +930,18 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             site.setUpstreamHost(form.getUpstreamHost());
             site.setUpstreamPort(portOrNull(form.getUpstreamPort()));
             site.setEnabled(form.isEnabled());
-            site.setCertificateSource(form.getCertificateSource() == SiteCertificateSourceGWT.ACME
-                    ? SiteCertificateSource.ACME : SiteCertificateSource.MANUAL);
+            site.setCertificateSource(form.getCertificateSource() == null
+                    ? SiteCertificateSource.MANUAL : SiteCertificateSource.valueOf(form.getCertificateSource().name()));
             site.setCertificateChain(form.getCertificateChain());
             site.setCertificatePath(form.getCertificatePath());
             site.setPrivateKey(form.getPrivateKey());
             site.setPrivateKeyPath(form.getPrivateKeyPath());
             site.setPrivateKeySaved(form.isPrivateKeySaved());
+            if (site.getCertificateSource() == SiteCertificateSource.SELF_SIGNED) {
+                site.setSubject(SelfSignedSubject.of(form.getSubjectCountry(), form.getSubjectState(),
+                        form.getSubjectLocality(), form.getSubjectOrganization(), form.getSubjectUnit(),
+                        form.getSubjectEmail()));
+            }
             site.setAllows(new ArrayList<>(form.getAllows()));
             for (SiteHeaderRowGWTDTO header : form.getHeaders()) {
                 site.getHeaders().add(new SiteHeaders.Rule(header.getName(), header.getValue()));
@@ -975,13 +986,19 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
         row.setUpstreamPort(route.getUpstreamPort() == null ? "" : Integer.toString(route.getUpstreamPort()));
         row.setEnabled(route.isEnabled());
         SiteCertificate certificate = siteService.certificate(route.getId()).orElse(null);
-        boolean acme = certificate != null && certificate.getSource() == SiteCertificateSource.ACME;
-        row.setCertificateSource(acme ? SiteCertificateSourceGWT.ACME : SiteCertificateSourceGWT.MANUAL);
+        row.setCertificateSource(certificate == null
+                ? SiteCertificateSourceGWT.MANUAL : SiteCertificateSourceGWT.valueOf(certificate.getSource().name()));
         if (certificate != null) {
             row.setCertificateChain(certificate.getCertificateChain());
             row.setCertificatePath(certificate.getCertificatePath());
             row.setPrivateKeyPath(certificate.getPrivateKeyPath());
             row.setPrivateKeySaved(StringUtils.isNotBlank(certificate.getPrivateKey()));
+            row.setSubjectCountry(certificate.getSubjectCountry());
+            row.setSubjectState(certificate.getSubjectState());
+            row.setSubjectLocality(certificate.getSubjectLocality());
+            row.setSubjectOrganization(certificate.getSubjectOrganization());
+            row.setSubjectUnit(certificate.getSubjectUnit());
+            row.setSubjectEmail(certificate.getSubjectEmail());
         }
         TlsStatus status = siteCatalog.status(route.getId());
         if (status != null) {

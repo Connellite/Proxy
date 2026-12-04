@@ -127,6 +127,48 @@ public interface EncryptionMessages extends Messages {
     @Key("tabAcme")
     String tabAcme();
 
+    @Key("tabSelfSigned")
+    String tabSelfSigned();
+
+    @Key("selfSignedHint")
+    String selfSignedHint();
+
+    @Key("selfSignedSubjectHint")
+    String selfSignedSubjectHint();
+
+    @Key("selfSignedOrganization")
+    String selfSignedOrganization();
+
+    @Key("selfSignedOrganizationPlaceholder")
+    String selfSignedOrganizationPlaceholder();
+
+    @Key("selfSignedUnit")
+    String selfSignedUnit();
+
+    @Key("selfSignedUnitPlaceholder")
+    String selfSignedUnitPlaceholder();
+
+    @Key("selfSignedLocality")
+    String selfSignedLocality();
+
+    @Key("selfSignedLocalityPlaceholder")
+    String selfSignedLocalityPlaceholder();
+
+    @Key("selfSignedState")
+    String selfSignedState();
+
+    @Key("selfSignedStatePlaceholder")
+    String selfSignedStatePlaceholder();
+
+    @Key("selfSignedCountry")
+    String selfSignedCountry();
+
+    @Key("selfSignedCountryHint")
+    String selfSignedCountryHint();
+
+    @Key("selfSignedEmail")
+    String selfSignedEmail();
+
     @Key("acmeDirectoryUrl")
     String acmeDirectoryUrl();
 

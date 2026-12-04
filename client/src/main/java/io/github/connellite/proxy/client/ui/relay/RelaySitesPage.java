@@ -29,6 +29,7 @@ import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
 import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.ui.encryption.EncryptionManualPage;
+import io.github.connellite.proxy.client.ui.encryption.EncryptionSelfSignedPage;
 import io.github.connellite.proxy.client.util.BindHostList;
 import io.github.connellite.proxy.client.util.CellCopy;
 import io.github.connellite.proxy.client.util.Forms;
@@ -63,14 +64,16 @@ public class RelaySitesPage extends Composite {
 
     private final Anchor manualTab = new Anchor(encryption.tabManual());
     private final Anchor acmeTab = new Anchor(encryption.tabAcme());
+    private final Anchor selfSignedTab = new Anchor(encryption.tabSelfSigned());
     private final EncryptionManualPage manualPage = new EncryptionManualPage();
+    private final EncryptionSelfSignedPage selfSignedPage = new EncryptionSelfSignedPage(text.selfSignedHint());
     private final FlowPanel acmePanel = new FlowPanel();
     private final Label acmeTerms = new Label(text.acmeTermsMissing());
     private final Label acmeOrdering = new Label(text.acmeOrdering());
     private final Label acmeError = new Label();
     private final Button acmeOrder = new Button(text.acmeOrder());
     private final FlowPanel statusPanel = new FlowPanel();
-    private boolean acmeMode;
+    private SiteCertificateSourceGWT source = SiteCertificateSourceGWT.MANUAL;
 
     private final TextBox networkInput = new TextBox();
     private final FlowPanel networksHost = new FlowPanel();
@@ -178,11 +181,21 @@ public class RelaySitesPage extends Composite {
                 showAcme();
             }
         });
+        selfSignedTab.setHref("#");
+        selfSignedTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showSource(SiteCertificateSourceGWT.SELF_SIGNED);
+            }
+        });
         tabs.add(manualTab);
         tabs.add(acmeTab);
+        tabs.add(selfSignedTab);
         panel.add(tabs);
         panel.add(manualPage);
         panel.add(acmePanel());
+        panel.add(selfSignedPage);
         statusPanel.setStyleName("tls-status");
         panel.add(statusPanel);
 
@@ -402,13 +415,22 @@ public class RelaySitesPage extends Composite {
     }
 
     private String certificateSummary(SiteRowGWTDTO site) {
-        String source = site.getCertificateSource() == SiteCertificateSourceGWT.ACME
-                ? encryption.tabAcme() : encryption.tabManual();
+        String label = sourceLabel(site.getCertificateSource());
         TlsStatusGWTDTO tls = site.getTlsStatus();
         if (tls == null || !tls.isValidPair() || tls.getNotAfter() == null) {
-            return text.certificateMissing(source);
+            return text.certificateMissing(label);
         }
-        return text.certificateUntil(source, tls.getNotAfter());
+        return text.certificateUntil(label, tls.getNotAfter());
+    }
+
+    private String sourceLabel(SiteCertificateSourceGWT value) {
+        if (value == SiteCertificateSourceGWT.ACME) {
+            return encryption.tabAcme();
+        }
+        if (value == SiteCertificateSourceGWT.SELF_SIGNED) {
+            return encryption.tabSelfSigned();
+        }
+        return encryption.tabManual();
     }
 
     private void renderNetworks() {
@@ -523,19 +545,21 @@ public class RelaySitesPage extends Composite {
     }
 
     private void showManual() {
-        acmeMode = false;
-        manualPage.setVisible(true);
-        acmePanel.setVisible(false);
-        manualTab.setStyleName("dash-tab active");
-        acmeTab.setStyleName("dash-tab");
+        showSource(SiteCertificateSourceGWT.MANUAL);
     }
 
     private void showAcme() {
-        acmeMode = true;
-        manualPage.setVisible(false);
-        acmePanel.setVisible(true);
-        manualTab.setStyleName("dash-tab");
-        acmeTab.setStyleName("dash-tab active");
+        showSource(SiteCertificateSourceGWT.ACME);
+    }
+
+    private void showSource(SiteCertificateSourceGWT selected) {
+        source = selected == null ? SiteCertificateSourceGWT.MANUAL : selected;
+        manualPage.setVisible(source == SiteCertificateSourceGWT.MANUAL);
+        acmePanel.setVisible(source == SiteCertificateSourceGWT.ACME);
+        selfSignedPage.setVisible(source == SiteCertificateSourceGWT.SELF_SIGNED);
+        manualTab.setStyleName(source == SiteCertificateSourceGWT.MANUAL ? "dash-tab active" : "dash-tab");
+        acmeTab.setStyleName(source == SiteCertificateSourceGWT.ACME ? "dash-tab active" : "dash-tab");
+        selfSignedTab.setStyleName(source == SiteCertificateSourceGWT.SELF_SIGNED ? "dash-tab active" : "dash-tab");
     }
 
     private void fillForm(SiteRowGWTDTO site) {
@@ -545,11 +569,8 @@ public class RelaySitesPage extends Composite {
         upstreamPort.setText(value(site.getUpstreamPort()));
         enabled.setValue(site.isEnabled());
         manualPage.apply(site);
-        if (site.getCertificateSource() == SiteCertificateSourceGWT.ACME) {
-            showAcme();
-        } else {
-            showManual();
-        }
+        selfSignedPage.apply(site);
+        showSource(site.getCertificateSource());
         networks.clear();
         networks.addAll(site.getAllows());
         headers.clear();
@@ -569,6 +590,7 @@ public class RelaySitesPage extends Composite {
         upstreamPort.setText("80");
         enabled.setValue(true);
         manualPage.apply(new SiteRowGWTDTO());
+        selfSignedPage.apply(new SiteRowGWTDTO());
         showManual();
         networks.clear();
         headers.clear();
@@ -643,8 +665,9 @@ public class RelaySitesPage extends Composite {
         form.setUpstreamHost(upstreamHost.getText());
         form.setUpstreamPort(upstreamPort.getText());
         form.setEnabled(enabled.getValue());
-        form.setCertificateSource(acmeMode ? SiteCertificateSourceGWT.ACME : SiteCertificateSourceGWT.MANUAL);
+        form.setCertificateSource(source);
         manualPage.write(form);
+        selfSignedPage.write(form);
         form.setAllows(new ArrayList<String>(networks));
         form.setHeaders(new ArrayList<SiteHeaderRowGWTDTO>(headers));
         shell.getRpc().saveSite(form, new AsyncCallback<Void>() {

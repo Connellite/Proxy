@@ -45,6 +45,13 @@ public class ConfigEntry {
     public static final String ACME_HTTP_BIND_HOST = "acme_http_bind_host";
     public static final String ACME_RENEW_WITHIN_DAYS = "acme_renew_within_days";
     public static final String ACME_ACCOUNT_URL = "acme_account_url";
+    public static final String SELF_SIGNED_ENABLED = "self_signed_enabled";
+    public static final String SELF_SIGNED_COUNTRY = "self_signed_country";
+    public static final String SELF_SIGNED_STATE = "self_signed_state";
+    public static final String SELF_SIGNED_LOCALITY = "self_signed_locality";
+    public static final String SELF_SIGNED_ORGANIZATION = "self_signed_organization";
+    public static final String SELF_SIGNED_UNIT = "self_signed_unit";
+    public static final String SELF_SIGNED_EMAIL = "self_signed_email";
     public static final String SOCKS_ENABLED = "socks_enabled";
     public static final String SOCKS_BIND_HOST = "socks_bind_host";
     public static final String SOCKS_PORT = "socks_port";

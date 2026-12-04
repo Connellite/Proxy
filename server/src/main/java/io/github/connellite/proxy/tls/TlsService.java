@@ -127,6 +127,10 @@ public class TlsService {
             validateAcme(settings);
             return;
         }
+        if (settings.isSelfSignedEnabled()) {
+            SelfSignedCertificateService.requireName(settings.getHttpsServerName());
+            return;
+        }
         if (settings.isHttpsEnabled() || hasCustomMaterial(settings)) {
             requireValidPair(settings);
         }

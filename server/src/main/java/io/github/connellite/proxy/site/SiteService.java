@@ -14,6 +14,8 @@ import io.github.connellite.proxy.repository.SiteAllowRepository;
 import io.github.connellite.proxy.repository.SiteCertificateRepository;
 import io.github.connellite.proxy.repository.SiteHeaderRepository;
 import io.github.connellite.proxy.service.SettingsService;
+import io.github.connellite.proxy.tls.SelfSignedCertificateService;
+import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.tls.TlsCertificateValidator;
 import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.util.AllowNetworks;
@@ -45,6 +47,7 @@ public class SiteService {
     private final SiteHeaderRepository headers;
     private final SettingsService settingsService;
     private final SiteRuntime runtime;
+    private final SelfSignedCertificateService selfSigned;
 
     @Transactional(readOnly = true)
     public List<RelayRoute> sites() {
@@ -91,6 +94,13 @@ public class SiteService {
         applyCertificate(certificate, form);
         if (certificate.getSource() == SiteCertificateSource.MANUAL && saved.isEnabled()) {
             requireValidPair(saved.getName(), certificate);
+        }
+        if (certificate.getSource() == SiteCertificateSource.SELF_SIGNED) {
+            try {
+                selfSigned.ensureSite(saved.getName(), certificate);
+            } catch (Exception ex) {
+                throw new IllegalStateException("Self-signed certificate: " + ex.getMessage(), ex);
+            }
         }
         certificates.save(certificate);
 
@@ -163,17 +173,31 @@ public class SiteService {
         }
     }
 
-    /** The same rules as the server certificate: text or path, a blank key with a saved one keeps it. */
+    /**
+     * The same rules as the server certificate: text or path, a blank key with a saved one keeps it.
+     * ACME and self-signed keep the files they issued only while the source stays the same.
+     */
     private static void applyCertificate(SiteCertificate certificate, SiteForm form) {
-        boolean wasAcme = certificate.getSource() == SiteCertificateSource.ACME;
-        if (form.getCertificateSource() == SiteCertificateSource.ACME) {
-            if (!wasAcme) {
+        boolean wasGenerated = certificate.getSource() != SiteCertificateSource.MANUAL;
+        SiteCertificateSource source = form.getCertificateSource() == null
+                ? SiteCertificateSource.MANUAL : form.getCertificateSource();
+        if (source != SiteCertificateSource.MANUAL) {
+            if (certificate.getSource() != source) {
                 certificate.setCertificatePath(null);
                 certificate.setPrivateKeyPath(null);
             }
             certificate.setCertificateChain(null);
             certificate.setPrivateKey(null);
-            certificate.setSource(SiteCertificateSource.ACME);
+            certificate.setSource(source);
+            if (source == SiteCertificateSource.SELF_SIGNED) {
+                SelfSignedSubject subject = form.getSubject();
+                certificate.setSubjectCountry(subject.country());
+                certificate.setSubjectState(subject.state());
+                certificate.setSubjectLocality(subject.locality());
+                certificate.setSubjectOrganization(subject.organization());
+                certificate.setSubjectUnit(subject.unit());
+                certificate.setSubjectEmail(subject.email());
+            }
             return;
         }
         certificate.setSource(SiteCertificateSource.MANUAL);
@@ -196,7 +220,7 @@ public class SiteService {
         } else if (key != null) {
             certificate.setPrivateKey(key);
             certificate.setPrivateKeyPath(null);
-        } else if (form.isPrivateKeySaved() && !wasAcme) {
+        } else if (form.isPrivateKeySaved() && !wasGenerated) {
             certificate.setPrivateKeyPath(null);
         } else {
             certificate.setPrivateKey(null);
