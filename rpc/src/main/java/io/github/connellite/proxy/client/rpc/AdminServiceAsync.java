@@ -18,6 +18,8 @@ import io.github.connellite.proxy.client.rpc.dto.RelayTcpSessionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserConnectionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SitesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
@@ -153,6 +155,16 @@ public interface AdminServiceAsync {
     void saveRelayTcpAllow(String cidr, AsyncCallback<Void> callback);
 
     void deleteRelayTcpAllow(long id, AsyncCallback<Void> callback);
+
+    void getSitesPage(AsyncCallback<SitesPageGWTDTO> callback);
+
+    void saveSiteSettings(SitesPageGWTDTO form, AsyncCallback<Void> callback);
+
+    void saveSite(SiteRowGWTDTO form, AsyncCallback<Void> callback);
+
+    void deleteSite(long id, AsyncCallback<Void> callback);
+
+    void orderSiteCertificate(long id, AsyncCallback<Void> callback);
 
     void saveProxyAllow(String cidr, AsyncCallback<Void> callback);
 

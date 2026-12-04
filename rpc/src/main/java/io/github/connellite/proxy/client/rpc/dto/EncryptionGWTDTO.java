@@ -12,7 +12,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-public class EncryptionGWTDTO implements IsSerializable {
+public class EncryptionGWTDTO implements IsSerializable, PemMaterialGWT {
 
     private boolean httpsEnabled;
     private boolean httpsAuthRequired;

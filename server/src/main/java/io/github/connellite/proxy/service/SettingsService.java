@@ -239,6 +239,9 @@ public class SettingsService {
         settings.setRelayDoh3Port(ParseUtils.parseInt(map.get(ConfigEntry.RELAY_DOH3_PORT), settings.getRelayDoh3Port()));
         settings.setRelayAdvertisedAddress(StringUtils.trimToNull(map.get(ConfigEntry.RELAY_ADVERTISED_ADDRESS)));
         settings.setRelayUpstreamResolver(ParseUtils.parseString(map.get(ConfigEntry.RELAY_UPSTREAM_RESOLVER), settings.getRelayUpstreamResolver()));
+        settings.setSiteEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SITE_ENABLED), settings.isSiteEnabled()));
+        settings.setSiteBindHost(ParseUtils.parseString(map.get(ConfigEntry.SITE_BIND_HOST), settings.getSiteBindHost()));
+        settings.setSitePort(ParseUtils.parseInt(map.get(ConfigEntry.SITE_PORT), settings.getSitePort()));
         settings.setOutboundTtl(ParseUtils.parseInt(map.get(ConfigEntry.OUTBOUND_TTL), settings.getOutboundTtl()));
         settings.setClientHelloSplitTunnelEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED), settings.isClientHelloSplitTunnelEnabled()));
         settings.setClientHelloSplitTunnelMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE), settings.getClientHelloSplitTunnelMode()));
@@ -324,6 +327,9 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.RELAY_DOH3_PORT, Integer.toString(settings.getRelayDoh3Port())));
         entries.add(new ConfigEntry(ConfigEntry.RELAY_ADVERTISED_ADDRESS, settings.getRelayAdvertisedAddress()));
         entries.add(new ConfigEntry(ConfigEntry.RELAY_UPSTREAM_RESOLVER, settings.getRelayUpstreamResolver()));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_ENABLED, Boolean.toString(settings.isSiteEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_BIND_HOST, settings.getSiteBindHost()));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_PORT, Integer.toString(settings.getSitePort())));
         entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_TTL, Integer.toString(settings.getOutboundTtl())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED, Boolean.toString(settings.isClientHelloSplitTunnelEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE, settings.getClientHelloSplitTunnelMode()));

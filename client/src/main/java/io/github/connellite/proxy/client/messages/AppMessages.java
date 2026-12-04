@@ -20,6 +20,7 @@ public final class AppMessages {
     public static final UpstreamMessages UPSTREAM = GWT.create(UpstreamMessages.class);
     public static final StripHeadersMessages STRIP = GWT.create(StripHeadersMessages.class);
     public static final RelayMessages RELAY = GWT.create(RelayMessages.class);
+    public static final SitesMessages SITES = GWT.create(SitesMessages.class);
 
     private AppMessages() {
     }

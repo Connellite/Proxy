@@ -232,35 +232,36 @@ public class TlsService {
     }
 
     private static byte[] loadCertificateChain(AppSettings settings) throws Exception {
-        if (StringUtils.isNotBlank(settings.getHttpsCertificatePath())) {
-            if (StringUtils.isNotBlank(settings.getHttpsCertificateChain())) {
-                throw new IllegalArgumentException("certificate data and file can't be set together");
-            }
-            Path path = Path.of(settings.getHttpsCertificatePath()).toAbsolutePath().normalize();
-            if (!Files.isRegularFile(path)) {
-                throw new IllegalStateException("reading cert file: not found: " + path);
-            }
-            return Files.readAllBytes(path);
-        }
-        if (StringUtils.isNotBlank(settings.getHttpsCertificateChain())) {
-            return settings.getHttpsCertificateChain().getBytes(StandardCharsets.UTF_8);
-        }
-        return new byte[0];
+        return readCertificateChain(settings.getHttpsCertificateChain(), settings.getHttpsCertificatePath());
     }
 
     private static byte[] loadPrivateKey(AppSettings settings) throws Exception {
-        if (StringUtils.isNotBlank(settings.getHttpsPrivateKeyPath())) {
-            if (StringUtils.isNotBlank(settings.getHttpsPrivateKey())) {
-                throw new IllegalArgumentException("private key data and file can't be set together");
+        return readPrivateKey(settings.getHttpsPrivateKey(), settings.getHttpsPrivateKeyPath());
+    }
+
+    /** PEM text or the file at {@code path}; both set is an error, neither is an empty array. */
+    public static byte[] readCertificateChain(String inline, String path) throws Exception {
+        return readPem(inline, path, "certificate data and file can't be set together", "reading cert file");
+    }
+
+    /** PEM text or the file at {@code path}; both set is an error, neither is an empty array. */
+    public static byte[] readPrivateKey(String inline, String path) throws Exception {
+        return readPem(inline, path, "private key data and file can't be set together", "reading key file");
+    }
+
+    private static byte[] readPem(String inline, String rawPath, String bothSet, String fileLabel) throws Exception {
+        if (StringUtils.isNotBlank(rawPath)) {
+            if (StringUtils.isNotBlank(inline)) {
+                throw new IllegalArgumentException(bothSet);
             }
-            Path path = Path.of(settings.getHttpsPrivateKeyPath()).toAbsolutePath().normalize();
+            Path path = Path.of(rawPath).toAbsolutePath().normalize();
             if (!Files.isRegularFile(path)) {
-                throw new IllegalStateException("reading key file: not found: " + path);
+                throw new IllegalStateException(fileLabel + ": not found: " + path);
             }
             return Files.readAllBytes(path);
         }
-        if (StringUtils.isNotBlank(settings.getHttpsPrivateKey())) {
-            return settings.getHttpsPrivateKey().getBytes(StandardCharsets.UTF_8);
+        if (StringUtils.isNotBlank(inline)) {
+            return inline.getBytes(StandardCharsets.UTF_8);
         }
         return new byte[0];
     }

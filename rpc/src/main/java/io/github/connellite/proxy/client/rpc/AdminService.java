@@ -18,6 +18,8 @@ import io.github.connellite.proxy.client.rpc.dto.RelayRouteRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.RelayTcpSessionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SitesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
@@ -165,6 +167,19 @@ public interface AdminService extends RemoteService {
     void saveRelayTcpAllow(String cidr) throws AdminRpcException;
 
     void deleteRelayTcpAllow(long id) throws AdminRpcException;
+
+    SitesPageGWTDTO getSitesPage();
+
+    /** Saves the site listener and restarts it. Reads enabled, bind host and port. */
+    void saveSiteSettings(SitesPageGWTDTO form) throws AdminRpcException;
+
+    /** Route, certificate, networks and headers in one save. An ACME site is ordered afterwards. */
+    void saveSite(SiteRowGWTDTO form) throws AdminRpcException;
+
+    void deleteSite(long id) throws AdminRpcException;
+
+    /** Orders the site's ACME certificate now, even when the current one is still good. */
+    void orderSiteCertificate(long id) throws AdminRpcException;
 
     void saveProxyAllow(String cidr) throws AdminRpcException;
 

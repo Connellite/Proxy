@@ -32,6 +32,10 @@ import io.github.connellite.proxy.client.rpc.dto.RelayTcpSessionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteCertificateSourceGWT;
+import io.github.connellite.proxy.client.rpc.dto.SiteHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SitesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshUserKeyRowGWTDTO;
@@ -50,6 +54,8 @@ import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.DirectoryListing;
 import io.github.connellite.proxy.dto.DirectoryStatus;
 import io.github.connellite.proxy.dto.IssuedSshKey;
+import io.github.connellite.proxy.dto.SiteForm;
+import io.github.connellite.proxy.dto.TlsStatus;
 import io.github.connellite.proxy.dto.UserThroughput;
 import io.github.connellite.proxy.mapper.AdminRpcManualMapper;
 import io.github.connellite.proxy.mapper.AppSettingsMapper;
@@ -71,6 +77,10 @@ import io.github.connellite.proxy.model.DotAllow;
 import io.github.connellite.proxy.model.RelayRoute;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import io.github.connellite.proxy.model.RelayTcpAllow;
+import io.github.connellite.proxy.model.SiteAllow;
+import io.github.connellite.proxy.model.SiteCertificate;
+import io.github.connellite.proxy.model.SiteCertificateSource;
+import io.github.connellite.proxy.model.SiteHeader;
 import io.github.connellite.proxy.model.SshUserKey;
 import io.github.connellite.proxy.model.UpstreamProxy;
 import io.github.connellite.proxy.model.UpstreamProxyType;
@@ -102,6 +112,10 @@ import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.TrafficStatsService;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import io.github.connellite.proxy.service.UserConnectionLog;
+import io.github.connellite.proxy.site.SiteCatalog;
+import io.github.connellite.proxy.site.SiteHeaders;
+import io.github.connellite.proxy.site.SiteRuntime;
+import io.github.connellite.proxy.site.SiteService;
 import io.github.connellite.proxy.util.LocalBindAddresses;
 import io.github.connellite.proxy.util.ServerDirectoryUtils;
 import lombok.RequiredArgsConstructor;
@@ -170,6 +184,9 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final ProxyGroupService proxyGroupService;
     private final DirectorySettingsMapper directorySettingsMapper;
     private final ProxyGroupMapper proxyGroupMapper;
+    private final SiteService siteService;
+    private final SiteCatalog siteCatalog;
+    private final SiteRuntime siteRuntime;
 
     /**
      * Spring Boot serves {@code *.gwt.rpc} from the classpath ({@code static/proxyAdmin/}),
@@ -862,9 +879,123 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
             page.getTcpAllows().add(allowRow(allow.getId(), allow.getCidr()));
         }
         for (RelayRoute route : dnsRelayRouteService.findAll()) {
+            if (route.getMode() == RelayRouteMode.HTTPS) {
+                continue;
+            }
             page.getRoutes().add(toRow(route));
         }
         return page;
+    }
+
+    @Override
+    public SitesPageGWTDTO getSitesPage() {
+        AppSettings settings = settingsService.get();
+        SitesPageGWTDTO page = new SitesPageGWTDTO();
+        page.setEnabled(settings.isSiteEnabled());
+        page.setBindHost(settings.getSiteBindHost());
+        page.setPort(settings.getSitePort());
+        page.setRunning(siteRuntime.isRunning());
+        page.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(settings.getSiteBindHost())));
+        page.setAcmeTermsAccepted(settings.isAcmeTermsAccepted());
+        for (SiteHeaders.Rule rule : SiteHeaders.defaults()) {
+            page.getDefaultHeaders().add(new SiteHeaderRowGWTDTO(rule.name(), rule.value()));
+        }
+        for (RelayRoute route : siteService.sites()) {
+            page.getSites().add(toSiteRow(route));
+        }
+        return page;
+    }
+
+    @Override
+    public void saveSiteSettings(SitesPageGWTDTO form) throws AdminRpcException {
+        try {
+            siteService.saveSettings(form.isEnabled(), form.getBindHost(), form.getPort());
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save site settings", ex);
+        }
+    }
+
+    @Override
+    public void saveSite(SiteRowGWTDTO form) throws AdminRpcException {
+        try {
+            SiteForm site = new SiteForm();
+            site.setId(form.getId());
+            site.setName(form.getName());
+            site.setUpstreamHost(form.getUpstreamHost());
+            site.setUpstreamPort(portOrNull(form.getUpstreamPort()));
+            site.setEnabled(form.isEnabled());
+            site.setCertificateSource(form.getCertificateSource() == SiteCertificateSourceGWT.ACME
+                    ? SiteCertificateSource.ACME : SiteCertificateSource.MANUAL);
+            site.setCertificateChain(form.getCertificateChain());
+            site.setCertificatePath(form.getCertificatePath());
+            site.setPrivateKey(form.getPrivateKey());
+            site.setPrivateKeyPath(form.getPrivateKeyPath());
+            site.setPrivateKeySaved(form.isPrivateKeySaved());
+            site.setAllows(new ArrayList<>(form.getAllows()));
+            for (SiteHeaderRowGWTDTO header : form.getHeaders()) {
+                site.getHeaders().add(new SiteHeaders.Rule(header.getName(), header.getValue()));
+            }
+            RelayRoute saved = siteService.save(site);
+            if (site.getCertificateSource() == SiteCertificateSource.ACME) {
+                acmeCertificateService.orderSiteInBackground(saved.getId(), false);
+            }
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to save site", ex);
+        }
+    }
+
+    @Override
+    public void deleteSite(long id) throws AdminRpcException {
+        try {
+            siteService.delete(id);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to delete site", ex);
+        }
+    }
+
+    @Override
+    public void orderSiteCertificate(long id) throws AdminRpcException {
+        try {
+            SiteCertificate certificate = siteService.certificate(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Site not found"));
+            if (certificate.getSource() != SiteCertificateSource.ACME) {
+                throw new IllegalArgumentException("Save the site with an ACME certificate first");
+            }
+            acmeCertificateService.orderSiteInBackground(id, true);
+        } catch (RuntimeException ex) {
+            throw toRpcException("Failed to order the site certificate", ex);
+        }
+    }
+
+    private SiteRowGWTDTO toSiteRow(RelayRoute route) {
+        SiteRowGWTDTO row = new SiteRowGWTDTO();
+        row.setId(route.getId());
+        row.setName(route.getName());
+        row.setUpstreamHost(route.getUpstreamHost() == null ? "" : route.getUpstreamHost());
+        row.setUpstreamPort(route.getUpstreamPort() == null ? "" : Integer.toString(route.getUpstreamPort()));
+        row.setEnabled(route.isEnabled());
+        SiteCertificate certificate = siteService.certificate(route.getId()).orElse(null);
+        boolean acme = certificate != null && certificate.getSource() == SiteCertificateSource.ACME;
+        row.setCertificateSource(acme ? SiteCertificateSourceGWT.ACME : SiteCertificateSourceGWT.MANUAL);
+        if (certificate != null) {
+            row.setCertificateChain(certificate.getCertificateChain());
+            row.setCertificatePath(certificate.getCertificatePath());
+            row.setPrivateKeyPath(certificate.getPrivateKeyPath());
+            row.setPrivateKeySaved(StringUtils.isNotBlank(certificate.getPrivateKey()));
+        }
+        TlsStatus status = siteCatalog.status(route.getId());
+        if (status != null) {
+            row.setTlsStatus(tlsStatusMapper.toDto(status, appZoneId));
+        }
+        row.setAcmeOrdering(acmeCertificateService.isOrdering(route.getId()));
+        row.setAcmeError(acmeCertificateService.siteError(route.getId()));
+        for (SiteAllow allow : siteService.allows(route.getId())) {
+            row.getAllows().add(allow.getCidr());
+        }
+        for (SiteHeader header : siteService.headers(route.getId())) {
+            row.getHeaders().add(new SiteHeaderRowGWTDTO(header.getName(), header.getValue()));
+        }
+        return row;
     }
 
     @Override

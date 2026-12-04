@@ -1,7 +1,6 @@
 package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.dns.DnsRelaySnapshot;
-import io.github.connellite.proxy.model.RelayRouteMode;
 import org.xbill.DNS.Type;
 
 import java.net.Inet4Address;
@@ -20,7 +19,7 @@ public enum DnsAnswers {
         if (route == null) {
             return FORWARD;
         }
-        InetAddress address = route.getMode() == RelayRouteMode.RELAY ? null : route.getAnswerAddress();
+        InetAddress address = route.getMode().answersWithThisServer() ? null : route.getAnswerAddress();
         return decide(route, type, address);
     }
 
@@ -28,7 +27,7 @@ public enum DnsAnswers {
         if (route == null) {
             return FORWARD;
         }
-        InetAddress address = route.getMode() == RelayRouteMode.RELAY ? relayAddress : route.getAnswerAddress();
+        InetAddress address = route.getMode().answersWithThisServer() ? relayAddress : route.getAnswerAddress();
         if (address == null) {
             return SERVFAIL;
         }

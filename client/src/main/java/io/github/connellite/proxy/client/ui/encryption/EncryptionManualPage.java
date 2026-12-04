@@ -7,10 +7,10 @@ import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.EncryptionMessages;
-import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.PemMaterialGWT;
 import io.github.connellite.proxy.client.util.Forms;
 
-/** Certificate chain and private key fields for the encryption Manual tab. */
+/** Certificate chain and private key fields for the Manual tab of the server certificate and of a site. */
 public class EncryptionManualPage extends Composite {
 
     private final EncryptionMessages text = AppMessages.ENCRYPTION;
@@ -41,7 +41,7 @@ public class EncryptionManualPage extends Composite {
         initWidget(root);
     }
 
-    public void apply(EncryptionGWTDTO dto) {
+    public void apply(PemMaterialGWT dto) {
         privateKeySaved = dto.isPrivateKeySaved();
         certificateChain.setText(nullToEmpty(dto.getCertificateChain()));
         certificatePath.setText(nullToEmpty(dto.getCertificatePath()));
@@ -55,7 +55,7 @@ public class EncryptionManualPage extends Composite {
         keyHint.setVisible(privateKeySaved);
     }
 
-    public void write(EncryptionGWTDTO dto) {
+    public void write(PemMaterialGWT dto) {
         dto.setCertificateChain(certificateChain.getText());
         dto.setCertificatePath(certificatePath.getText().trim());
         dto.setPrivateKey(privateKey.getText());

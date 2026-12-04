@@ -94,6 +94,9 @@ public class ConfigEntry {
     public static final String RELAY_DOH3_PORT = "relay_doh3_port";
     public static final String RELAY_ADVERTISED_ADDRESS = "relay_advertised_address";
     public static final String RELAY_UPSTREAM_RESOLVER = "relay_upstream_resolver";
+    public static final String SITE_ENABLED = "site_enabled";
+    public static final String SITE_BIND_HOST = "site_bind_host";
+    public static final String SITE_PORT = "site_port";
     /** Outbound IP TTL (0 = OS default, 1–255 = override on proxy→direct/upstream sockets). */
     public static final String OUTBOUND_TTL = "outbound_ttl";
     public static final String CLIENT_HELLO_SPLIT_TUNNEL_ENABLED = "client_hello_split_tunnel_enabled";

@@ -170,6 +170,13 @@ public class AppSettings {
 
     private String relayUpstreamResolver = "1.1.1.1:53";
 
+    /** Listener for published sites: TLS with each name's certificate, then HTTP to the upstream. */
+    private boolean siteEnabled = false;
+
+    private String siteBindHost = "0.0.0.0";
+
+    private int sitePort = 443;
+
     /**
      * IP TTL / IPv6 hop limit on sockets this proxy opens toward the internet or an upstream.
      * {@code 0} = OS default (no override).

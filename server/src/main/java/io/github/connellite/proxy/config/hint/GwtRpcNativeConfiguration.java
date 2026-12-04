@@ -43,6 +43,10 @@ import io.github.connellite.proxy.client.rpc.dto.RelayTcpSessionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteCertificateSourceGWT;
+import io.github.connellite.proxy.client.rpc.dto.SiteHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SitesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
@@ -124,6 +128,10 @@ public class GwtRpcNativeConfiguration {
                 RelayAllowRowGWTDTO.class,
                 RelayQueryRowGWTDTO.class,
                 RelayTcpSessionRowGWTDTO.class,
+                SitesPageGWTDTO.class,
+                SiteRowGWTDTO.class,
+                SiteHeaderRowGWTDTO.class,
+                SiteCertificateSourceGWT.class,
                 UserConnectionRowGWTDTO.class,
                 UpstreamProxyTypeGWT.class,
                 OutboundSettingsGWTDTO.class,
