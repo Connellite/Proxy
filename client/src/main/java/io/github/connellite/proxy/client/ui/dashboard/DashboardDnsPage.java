@@ -80,6 +80,8 @@ public class DashboardDnsPage extends Composite {
                 dto.isDnsRunning() ? up : down);
         DashboardStats.addStat(stats, text.statTcpRelay(), dto.isTcpRunning() ? dto.getTcpBind() : stopped,
                 dto.isTcpRunning() ? up : down);
+        DashboardStats.addStat(stats, text.statSites(), dto.isSiteRunning() ? dto.getSiteBind() : stopped,
+                dto.isSiteRunning() ? up : down);
         DashboardStats.addStat(stats, text.statDoh(), dto.isDohRunning() ? dto.getDohBind() : stopped,
                 dto.isDohRunning() ? up : down);
         DashboardStats.addStat(stats, text.statDoh3(), dto.isDoh3Running() ? dto.getDoh3Bind() : stopped,

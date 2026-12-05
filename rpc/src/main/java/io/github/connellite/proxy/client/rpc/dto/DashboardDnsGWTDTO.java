@@ -12,18 +12,21 @@ public class DashboardDnsGWTDTO implements IsSerializable {
 
     private boolean dnsRunning;
     private boolean tcpRunning;
+    private boolean siteRunning;
     private boolean dohRunning;
     private boolean doh3Running;
     private boolean dotRunning;
     private boolean doqRunning;
     private String dnsBind;
     private String tcpBind;
+    private String siteBind;
     private String dohBind;
     private String doh3Bind;
     private String dotBind;
     private String doqBind;
     private int dnsPort;
     private int tcpPort;
+    private int sitePort;
     private int dohPort;
     private int doh3Port;
     private int dotPort;

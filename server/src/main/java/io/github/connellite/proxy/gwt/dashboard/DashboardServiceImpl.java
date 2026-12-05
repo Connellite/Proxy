@@ -20,6 +20,7 @@ import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.ProxyUserService;
 import io.github.connellite.proxy.service.SettingsService;
+import io.github.connellite.proxy.site.SiteRuntime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -40,6 +41,7 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
     private final Doh3Server relayDoh3Server;
     private final DotServer relayDotServer;
     private final DoqServer relayDoqServer;
+    private final SiteRuntime siteRuntime;
 
     @Override
     public DashboardProxyGWTDTO getDashboardProxy() {
@@ -76,18 +78,21 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         DashboardDnsGWTDTO dto = new DashboardDnsGWTDTO();
         dto.setDnsRunning(relayDnsServer.isRunning());
         dto.setTcpRunning(relayTcpServer.isRunning());
+        dto.setSiteRunning(siteRuntime.isRunning());
         dto.setDohRunning(relayDohServer.isRunning());
         dto.setDoh3Running(relayDoh3Server.isRunning());
         dto.setDotRunning(relayDotServer.isRunning());
         dto.setDoqRunning(relayDoqServer.isRunning());
         dto.setDnsBind(AdminRpcSupport.bindLabel(dto.isDnsRunning(), settings.getRelayDnsBindHost(), settings.getRelayDnsPort()));
         dto.setTcpBind(AdminRpcSupport.bindLabel(dto.isTcpRunning(), settings.getRelayTcpBindHost(), settings.getRelayTcpPort()));
+        dto.setSiteBind(AdminRpcSupport.bindLabel(dto.isSiteRunning(), settings.getSiteBindHost(), settings.getSitePort()));
         dto.setDohBind(AdminRpcSupport.bindLabel(dto.isDohRunning(), settings.getRelayDohBindHost(), settings.getRelayDohPort()));
         dto.setDoh3Bind(AdminRpcSupport.bindLabel(dto.isDoh3Running(), settings.getRelayDoh3BindHost(), settings.getRelayDoh3Port()));
         dto.setDotBind(AdminRpcSupport.bindLabel(dto.isDotRunning(), settings.getRelayDotBindHost(), settings.getRelayDotPort()));
         dto.setDoqBind(AdminRpcSupport.bindLabel(dto.isDoqRunning(), settings.getRelayDoqBindHost(), settings.getRelayDoqPort()));
         dto.setDnsPort(settings.getRelayDnsPort());
         dto.setTcpPort(settings.getRelayTcpPort());
+        dto.setSitePort(settings.getSitePort());
         dto.setDohPort(settings.getRelayDohPort());
         dto.setDoh3Port(settings.getRelayDoh3Port());
         dto.setDotPort(settings.getRelayDotPort());
