@@ -81,9 +81,13 @@ public class AcmeCertificateService implements ApplicationRunner {
     private final SiteCatalog siteCatalog;
     private final Path dataDir;
 
+    /**
+     * Not a daemon thread. A daemon created while the native image is built does not survive into
+     * the running process, and a failed daemon task can die without reaching the application log.
+     */
     private final ExecutorService orders = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "acme-order");
-        thread.setDaemon(true);
+        thread.setDaemon(false);
         return thread;
     });
 
@@ -158,16 +162,20 @@ public class AcmeCertificateService implements ApplicationRunner {
 
     /** {@code force} orders even when the current certificate is still good. */
     public void orderSiteInBackground(long routeId, boolean force) {
+        log.info("ACME order queued for site id {} (force={})", routeId, force);
         siteOrders.add(routeId);
         try {
             submit(() -> {
                 try {
                     orderSite(routeId, force);
+                } catch (Throwable ex) {
+                    siteErrors.put(routeId, StringUtils.defaultIfBlank(ex.getMessage(), ex.getClass().getSimpleName()));
+                    log.error("ACME order for site id {} failed", routeId, ex);
                 } finally {
                     siteOrders.remove(routeId);
                 }
             });
-        } catch (RejectedExecutionException ex) {
+        } catch (RuntimeException ex) {
             siteOrders.remove(routeId);
             throw ex;
         }
@@ -197,7 +205,7 @@ public class AcmeCertificateService implements ApplicationRunner {
             orders.execute(() -> {
                 try {
                     work.run();
-                } catch (RuntimeException ex) {
+                } catch (Throwable ex) {
                     log.error("ACME task failed", ex);
                 } finally {
                     if (pendingOrders.decrementAndGet() == 0) {
@@ -287,10 +295,13 @@ public class AcmeCertificateService implements ApplicationRunner {
         SiteCertificate certificate = siteCertificates.findByRoute_Id(routeId).orElse(null);
         if (route == null || route.getMode() != RelayRouteMode.HTTPS
                 || certificate == null || certificate.getSource() != SiteCertificateSource.ACME) {
-            siteErrors.remove(routeId);
+            String reason = "Site " + routeId + " is not an ACME site";
+            siteErrors.put(routeId, reason);
+            log.warn(reason);
             return;
         }
         String domain = route.getName();
+        log.info("ACME order starting for site {}", domain);
         AppSettings settings = settingsService.get();
         if (!force && (!route.isEnabled() || !needsSiteOrder(domain, certificate, settings))) {
             return;

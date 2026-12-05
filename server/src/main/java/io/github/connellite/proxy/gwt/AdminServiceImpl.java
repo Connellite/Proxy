@@ -968,10 +968,14 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     @Override
     public void orderSiteCertificate(long id) throws AdminRpcException {
         try {
+            log.info("Order ACME certificate requested for site id {}", id);
             SiteCertificate certificate = siteService.certificate(id)
                     .orElseThrow(() -> new IllegalArgumentException("Site not found"));
             if (certificate.getSource() != SiteCertificateSource.ACME) {
                 throw new IllegalArgumentException("Save the site with an ACME certificate first");
+            }
+            if (!settingsService.get().isAcmeTermsAccepted()) {
+                throw new IllegalArgumentException("Accept the ACME terms on the Encryption page first");
             }
             acmeCertificateService.orderSiteInBackground(id, true);
         } catch (RuntimeException ex) {

@@ -708,8 +708,12 @@ public class RelaySitesPage extends Composite {
 
     private void orderCertificate() {
         SiteRowGWTDTO site = editingId == null ? null : find(editingId);
-        if (site == null || site.getCertificateSource() != SiteCertificateSourceGWT.ACME) {
-            shell.showFlash(text.acmeSaveFirst(), false);
+        if (site == null || site.getId() == null) {
+            Window.alert(text.acmeSaveFirst());
+            return;
+        }
+        if (site.getCertificateSource() != SiteCertificateSourceGWT.ACME || source != SiteCertificateSourceGWT.ACME) {
+            Window.alert(text.acmeSaveFirst());
             return;
         }
         shell.getRpc().orderSiteCertificate(site.getId(), new AsyncCallback<Void>() {
