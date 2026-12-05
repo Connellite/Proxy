@@ -1,11 +1,10 @@
 package io.github.connellite.proxy.client.messages;
 
 import com.google.gwt.i18n.client.LocalizableResource.DefaultLocale;
-import com.google.gwt.i18n.client.LocalizableResource.Key;
 import com.google.gwt.i18n.client.Messages;
 
 @DefaultLocale("en")
-public interface StripHeadersMessages extends Messages {
+public interface RequestHeadersMessages extends Messages {
 
     @Key("title")
     String title();
@@ -18,6 +17,12 @@ public interface StripHeadersMessages extends Messages {
 
     @Key("colName")
     String colName();
+
+    @Key("colValue")
+    String colValue();
+
+    @Key("valuePlaceholder")
+    String valuePlaceholder();
 
     @Key("colAction")
     String colAction();

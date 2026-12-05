@@ -8,7 +8,7 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
@@ -110,11 +110,11 @@ public interface AdminService extends RemoteService {
     /** Saves TTL and DPI tweaks for outbound sockets. Listeners keep running. */
     void saveOutboundSettings(OutboundSettingsGWTDTO form) throws AdminRpcException;
 
-    HttpStripHeadersPageGWTDTO getHttpStripHeaders();
+    HttpRequestHeadersPageGWTDTO getHttpRequestHeaders();
 
-    void addHttpStripHeader(String name) throws AdminRpcException;
+    void addHttpRequestHeader(String name, String value) throws AdminRpcException;
 
-    void deleteHttpStripHeader(long id) throws AdminRpcException;
+    void deleteHttpRequestHeader(long id) throws AdminRpcException;
 
     SettingsGWTDTO getSettings();
 

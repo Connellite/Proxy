@@ -29,6 +29,7 @@ import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.CharsetUtil;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -173,7 +174,12 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
     private void rewrite(HttpHeaders headers) {
         headers.set(HttpHeaderNames.HOST, site.hostHeader());
         for (SiteHeaders.Rule rule : site.headers()) {
-            headers.set(rule.name(), SiteHeaders.expand(rule.value(), remoteAddr, site.name()));
+            String value = SiteHeaders.expand(rule.value(), remoteAddr, site.name());
+            if (StringUtils.isEmpty(value)) {
+                headers.remove(rule.name());
+            } else {
+                headers.set(rule.name(), value);
+            }
         }
     }
 

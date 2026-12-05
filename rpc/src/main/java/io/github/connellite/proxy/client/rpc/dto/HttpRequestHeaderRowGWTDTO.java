@@ -8,8 +8,10 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class HttpStripHeaderRowGWTDTO implements IsSerializable {
+public class HttpRequestHeaderRowGWTDTO implements IsSerializable {
 
     private long id;
     private String name;
+    /** Empty removes the header. A value adds it or replaces the one the client sent. */
+    private String value;
 }

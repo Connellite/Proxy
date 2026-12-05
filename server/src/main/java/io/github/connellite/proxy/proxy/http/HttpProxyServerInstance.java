@@ -6,7 +6,7 @@ import io.github.connellite.proxy.proxy.AllowListHandler;
 import io.github.connellite.proxy.proxy.IdleCloseHandler;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.service.HttpStripHeaderService;
+import io.github.connellite.proxy.service.HttpRequestHeaderService;
 import io.github.connellite.proxy.service.ProxyAllowCatalog;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
@@ -37,7 +37,7 @@ public class HttpProxyServerInstance implements ServerListener, AutoCloseable {
     protected final ProxyMetrics metrics;
     private final ProxyProperties properties;
     protected final OutboundConnector outboundConnector;
-    protected final HttpStripHeaderService stripHeaderService;
+    protected final HttpRequestHeaderService requestHeaderService;
     protected final UserConnectionLog connectionLog;
     private final ProxyAllowCatalog allowCatalog;
 
@@ -50,7 +50,7 @@ public class HttpProxyServerInstance implements ServerListener, AutoCloseable {
     }
 
     protected HttpProxyClientHandler newClientHandler() {
-        return new HttpProxyClientHandler(authService, metrics, outboundConnector, stripHeaderService, connectionLog);
+        return new HttpProxyClientHandler(authService, metrics, outboundConnector, requestHeaderService, connectionLog);
     }
 
     public synchronized void start(String bindHost, int port) throws InterruptedException {

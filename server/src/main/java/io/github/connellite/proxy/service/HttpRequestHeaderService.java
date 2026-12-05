@@ -1,7 +1,7 @@
 package io.github.connellite.proxy.service;
 
-import io.github.connellite.proxy.model.HttpStripHeader;
-import io.github.connellite.proxy.repository.HttpStripHeaderRepository;
+import io.github.connellite.proxy.model.HttpRequestHeader;
+import io.github.connellite.proxy.repository.HttpRequestHeaderRepository;
 #if SPRING_BOOT_3
 import jakarta.annotation.PostConstruct;
 #else
@@ -12,25 +12,22 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
-public class HttpStripHeaderService {
+public class HttpRequestHeaderService {
 
     private static final List<String> DEFAULT_HEADERS = List.of(
             "Via",
             "X-Forwarded-For",
             "Forwarded");
 
-    private final HttpStripHeaderRepository repository;
+    private final HttpRequestHeaderRepository repository;
 
-    /** Lower-case header names for Netty paths — no DB access. */
-    private volatile Set<String> cachedNames = Set.of();
+    /** Rules for Netty paths — no DB access. An empty value removes the header. */
+    private volatile List<AppliedHeader> cached = List.of();
 
     @PostConstruct
     void loadOnStartup() {
@@ -39,24 +36,22 @@ public class HttpStripHeaderService {
     }
 
     @Transactional(readOnly = true)
-    public List<HttpStripHeader> findAll() {
+    public List<HttpRequestHeader> findAll() {
         return repository.findAllByOrderByNameAsc();
     }
 
-    /**
-     * Lower-case header names for case-insensitive removal. Non-blocking for Netty.
-     */
-    public Set<String> currentNamesLowerCase() {
-        return cachedNames;
+    /** Non-blocking for Netty. An empty value removes the header; a value replaces it. */
+    public List<AppliedHeader> current() {
+        return cached;
     }
 
     @Transactional
-    public HttpStripHeader add(String rawName) {
+    public HttpRequestHeader add(String rawName, String rawValue) {
         String name = normalize(rawName);
         if (repository.existsByNameIgnoreCase(name)) {
             throw new IllegalArgumentException("Header already listed: " + name);
         }
-        HttpStripHeader saved = repository.save(new HttpStripHeader(name));
+        HttpRequestHeader saved = repository.save(new HttpRequestHeader(name, normalizeValue(rawValue)));
         refreshCache();
         return saved;
     }
@@ -77,21 +72,21 @@ public class HttpStripHeaderService {
         }
         for (String name : DEFAULT_HEADERS) {
             if (!repository.existsByNameIgnoreCase(name)) {
-                repository.save(new HttpStripHeader(name));
+                repository.save(new HttpRequestHeader(name));
             }
         }
     }
 
     @Transactional(readOnly = true)
     public void refreshCache() {
-        Set<String> next = ConcurrentHashMap.newKeySet();
-        for (HttpStripHeader header : repository.findAll()) {
+        List<AppliedHeader> next = new ArrayList<>();
+        for (HttpRequestHeader header : repository.findAll()) {
             String name = StringUtils.trimToNull(header.getName());
             if (name != null) {
-                next.add(name.toLowerCase(Locale.ROOT));
+                next.add(new AppliedHeader(name, StringUtils.trimToNull(header.getValue())));
             }
         }
-        cachedNames = Collections.unmodifiableSet(next);
+        cached = List.copyOf(next);
     }
 
     static String normalize(String rawName) {
@@ -106,5 +101,24 @@ public class HttpStripHeaderService {
             throw new IllegalArgumentException("Header name must be a single token without ':' or spaces");
         }
         return name;
+    }
+
+    /** Empty and blank become {@code null}: the header is removed, not set to an empty string. */
+    static String normalizeValue(String raw) {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null) {
+            return null;
+        }
+        if (value.length() > 512) {
+            throw new IllegalArgumentException("Header value is too long");
+        }
+        if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
+            throw new IllegalArgumentException("Header value cannot contain a line break");
+        }
+        return value;
+    }
+
+    /** One header rule. {@code value} is {@code null} when the header should be removed. */
+    public record AppliedHeader(String name, String value) {
     }
 }

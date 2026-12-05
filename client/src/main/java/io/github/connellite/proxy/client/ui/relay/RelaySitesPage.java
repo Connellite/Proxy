@@ -464,7 +464,7 @@ public class RelaySitesPage extends Composite {
     private void renderHeaders() {
         headersHost.clear();
         FlexTable table = new FlexTable();
-        table.setStyleName("users-table strip-headers-table");
+        table.setStyleName("users-table request-headers-table");
         Tables.header(table, text.headerName(), text.headerValue(), "");
         int row = 1;
         for (final SiteHeaderRowGWTDTO header : headers) {

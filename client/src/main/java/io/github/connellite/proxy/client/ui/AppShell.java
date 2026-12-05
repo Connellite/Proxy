@@ -21,7 +21,7 @@ import io.github.connellite.proxy.client.ui.encryption.EncryptionPage;
 import io.github.connellite.proxy.client.ui.relay.RelayPage;
 import io.github.connellite.proxy.client.ui.settings.SettingsPage;
 import io.github.connellite.proxy.client.ui.sftp.SftpPage;
-import io.github.connellite.proxy.client.ui.stripheaders.HttpStripHeadersPage;
+import io.github.connellite.proxy.client.ui.requestheaders.HttpRequestHeadersPage;
 import io.github.connellite.proxy.client.ui.upstream.UpstreamProxiesPage;
 import io.github.connellite.proxy.client.ui.upstream.UpstreamProxyFormPage;
 import io.github.connellite.proxy.client.ui.users.SshAccessPage;
@@ -106,12 +106,12 @@ public class AppShell extends Composite {
                 showUpstreamProxies();
             }
         }));
-        nav.add(navLink(text.navStripHeaders(), new ClickHandler() {
+        nav.add(navLink(text.navRequestHeaders(), new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
                 event.preventDefault();
                 clearFlash();
-                showHttpStripHeaders();
+                showHttpRequestHeaders();
             }
         }));
         nav.add(navLink(text.navEncryption(), new ClickHandler() {
@@ -251,9 +251,9 @@ public class AppShell extends Composite {
         content.setWidget(new UpstreamProxyFormPage(this, id));
     }
 
-    public void showHttpStripHeaders() {
+    public void showHttpRequestHeaders() {
         stopRefresh();
-        content.setWidget(new HttpStripHeadersPage(this));
+        content.setWidget(new HttpRequestHeadersPage(this));
     }
 
     public void showEncryption() {

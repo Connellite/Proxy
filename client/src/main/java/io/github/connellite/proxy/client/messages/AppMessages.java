@@ -18,7 +18,7 @@ public final class AppMessages {
     public static final SftpMessages SFTP = GWT.create(SftpMessages.class);
     public static final EncryptionMessages ENCRYPTION = GWT.create(EncryptionMessages.class);
     public static final UpstreamMessages UPSTREAM = GWT.create(UpstreamMessages.class);
-    public static final StripHeadersMessages STRIP = GWT.create(StripHeadersMessages.class);
+    public static final RequestHeadersMessages REQUEST_HEADERS_MESSAGES = GWT.create(RequestHeadersMessages.class);
     public static final RelayMessages RELAY = GWT.create(RelayMessages.class);
     public static final SitesMessages SITES = GWT.create(SitesMessages.class);
 

@@ -8,7 +8,7 @@ import io.github.connellite.proxy.proxy.outbound.TunnelCallback;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.github.connellite.proxy.proxy.UserTrafficShaping;
-import io.github.connellite.proxy.service.HttpStripHeaderService;
+import io.github.connellite.proxy.service.HttpRequestHeaderService;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.UserConnectionLog;
@@ -45,7 +45,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Optional;
-import java.util.Set;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -56,7 +55,7 @@ public class HttpProxyClientHandler extends SimpleChannelInboundHandler<FullHttp
     protected final ProxyAuthService authService;
     private final ProxyMetrics metrics;
     private final OutboundConnector outboundConnector;
-    private final HttpStripHeaderService stripHeaderService;
+    private final HttpRequestHeaderService requestHeaderService;
     private final UserConnectionLog connectionLog;
 
     @Override
@@ -225,10 +224,11 @@ public class HttpProxyClientHandler extends SimpleChannelInboundHandler<FullHttp
 
         outboundRequest.headers().remove(HttpHeaderNames.PROXY_AUTHORIZATION);
         outboundRequest.headers().remove("Proxy-Connection");
-        Set<String> strip = stripHeaderService.currentNamesLowerCase();
-        if (!strip.isEmpty()) {
-            for (String name : strip) {
-                outboundRequest.headers().remove(name);
+        for (HttpRequestHeaderService.AppliedHeader header : requestHeaderService.current()) {
+            if (StringUtils.isBlank(header.value())) {
+                outboundRequest.headers().remove(header.name());
+            } else {
+                outboundRequest.headers().set(header.name(), header.value());
             }
         }
 

@@ -7,7 +7,7 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
@@ -100,11 +100,11 @@ public interface AdminServiceAsync {
 
     void saveOutboundSettings(OutboundSettingsGWTDTO form, AsyncCallback<Void> callback);
 
-    void getHttpStripHeaders(AsyncCallback<HttpStripHeadersPageGWTDTO> callback);
+    void getHttpRequestHeaders(AsyncCallback<HttpRequestHeadersPageGWTDTO> callback);
 
-    void addHttpStripHeader(String name, AsyncCallback<Void> callback);
+    void addHttpRequestHeader(String name, String value, AsyncCallback<Void> callback);
 
-    void deleteHttpStripHeader(long id, AsyncCallback<Void> callback);
+    void deleteHttpRequestHeader(long id, AsyncCallback<Void> callback);
 
     void getSettings(AsyncCallback<SettingsGWTDTO> callback);
 

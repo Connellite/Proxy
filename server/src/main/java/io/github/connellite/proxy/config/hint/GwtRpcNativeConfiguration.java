@@ -29,8 +29,8 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeaderRowGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
@@ -114,8 +114,8 @@ public class GwtRpcNativeConfiguration {
                 UpstreamProxiesPageGWTDTO.class,
                 UpstreamProxyRowGWTDTO.class,
                 UpstreamProxyFormGWTDTO.class,
-                HttpStripHeadersPageGWTDTO.class,
-                HttpStripHeaderRowGWTDTO.class,
+                HttpRequestHeadersPageGWTDTO.class,
+                HttpRequestHeaderRowGWTDTO.class,
                 SshAccessGWTDTO.class,
                 SshUserKeyRowGWTDTO.class,
                 SshIssuedKeyGWTDTO.class,

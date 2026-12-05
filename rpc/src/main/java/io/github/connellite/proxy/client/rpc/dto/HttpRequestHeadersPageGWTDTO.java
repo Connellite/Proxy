@@ -11,7 +11,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-public class HttpStripHeadersPageGWTDTO implements IsSerializable {
+public class HttpRequestHeadersPageGWTDTO implements IsSerializable {
 
-    private List<HttpStripHeaderRowGWTDTO> headers = new ArrayList<>();
+    private List<HttpRequestHeaderRowGWTDTO> headers = new ArrayList<>();
 }

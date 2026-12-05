@@ -26,18 +26,30 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "HTTP_STRIP_HEADERS", uniqueConstraints = @UniqueConstraint(columnNames = "NAME"))
-public class HttpStripHeader {
+public class HttpRequestHeader {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID")
     private Long id;
 
-    /** HTTP header name to remove from plain HTTP proxy requests before forwarding. */
+    /** HTTP header name to remove or replace on plain HTTP proxy requests before forwarding. */
     @Column(name = "NAME", nullable = false, length = 256)
     private String name;
 
-    public HttpStripHeader(String name) {
+    /**
+     * Value to set. Empty removes the header when the client sent it.
+     * {@code VALUE} is reserved in some databases, so the column is {@code HEADER_VALUE}.
+     */
+    @Column(name = "HEADER_VALUE", length = 512)
+    private String value;
+
+    public HttpRequestHeader(String name) {
+        this(name, null);
+    }
+
+    public HttpRequestHeader(String name, String value) {
         this.name = name;
+        this.value = value;
     }
 }

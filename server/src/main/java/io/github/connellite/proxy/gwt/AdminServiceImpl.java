@@ -18,8 +18,8 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeaderRowGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
@@ -65,7 +65,7 @@ import io.github.connellite.proxy.mapper.ProxyGroupMapper;
 import io.github.connellite.proxy.mapper.ProxyUserFormMapper;
 import io.github.connellite.proxy.mapper.TlsStatusMapper;
 import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
-import io.github.connellite.proxy.model.HttpStripHeader;
+import io.github.connellite.proxy.model.HttpRequestHeader;
 import io.github.connellite.proxy.model.SftpAccess;
 import io.github.connellite.proxy.model.ProxyAllow;
 import io.github.connellite.proxy.model.ProxyUser;
@@ -89,7 +89,7 @@ import io.github.connellite.proxy.tls.AcmeCertificateService;
 import io.github.connellite.proxy.tls.SelfSignedCertificateService;
 import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.tls.TlsService;
-import io.github.connellite.proxy.service.HttpStripHeaderService;
+import io.github.connellite.proxy.service.HttpRequestHeaderService;
 import io.github.connellite.proxy.dns.DnsRelayRouteService;
 import io.github.connellite.proxy.dns.relay.RelayAllowService;
 import io.github.connellite.proxy.dns.server.DnsAllowService;
@@ -154,7 +154,7 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     private final SshUserKeyService sshUserKeyService;
     private final SftpAccessService sftpAccessService;
     private final UpstreamProxyService upstreamProxyService;
-    private final HttpStripHeaderService stripHeaderService;
+    private final HttpRequestHeaderService requestHeaderService;
     private final SettingsService settingsService;
     private final AdminUiLockoutService adminUiLockoutService;
     private final ProxyServerManager proxyServerManager;
@@ -708,31 +708,32 @@ public class AdminServiceImpl extends RemoteServiceServlet implements AdminServi
     }
 
     @Override
-    public HttpStripHeadersPageGWTDTO getHttpStripHeaders() {
-        HttpStripHeadersPageGWTDTO page = new HttpStripHeadersPageGWTDTO();
+    public HttpRequestHeadersPageGWTDTO getHttpRequestHeaders() {
+        HttpRequestHeadersPageGWTDTO page = new HttpRequestHeadersPageGWTDTO();
         page.setHeaders(new ArrayList<>());
-        for (HttpStripHeader header : stripHeaderService.findAll()) {
-            HttpStripHeaderRowGWTDTO row = new HttpStripHeaderRowGWTDTO();
+        for (HttpRequestHeader header : requestHeaderService.findAll()) {
+            HttpRequestHeaderRowGWTDTO row = new HttpRequestHeaderRowGWTDTO();
             row.setId(header.getId());
             row.setName(header.getName());
+            row.setValue(header.getValue() == null ? "" : header.getValue());
             page.getHeaders().add(row);
         }
         return page;
     }
 
     @Override
-    public void addHttpStripHeader(String name) throws AdminRpcException {
+    public void addHttpRequestHeader(String name, String value) throws AdminRpcException {
         try {
-            stripHeaderService.add(name);
+            requestHeaderService.add(name, value);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to add strip header", ex);
         }
     }
 
     @Override
-    public void deleteHttpStripHeader(long id) throws AdminRpcException {
+    public void deleteHttpRequestHeader(long id) throws AdminRpcException {
         try {
-            stripHeaderService.delete(id);
+            requestHeaderService.delete(id);
         } catch (RuntimeException ex) {
             throw toRpcException("Failed to delete strip header", ex);
         }

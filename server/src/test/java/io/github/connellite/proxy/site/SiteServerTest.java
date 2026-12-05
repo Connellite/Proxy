@@ -91,6 +91,25 @@ class SiteServerTest {
     }
 
     @Test
+    void emptyValueRemovesTheClientHeader() throws Exception {
+        site = site(AllowNetworks.everyone(), List.of(
+                new SiteHeaders.Rule("X-Forwarded-For", ""),
+                new SiteHeaders.Rule("X-Request-Id", "site")));
+        serveOnce((request, out) -> {
+            byte[] body = request.getBytes(StandardCharsets.US_ASCII);
+            write(out, "HTTP/1.1 200 OK\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n");
+            writeBytes(out, body);
+        });
+
+        String response = exchange(NAME, "GET / HTTP/1.1\r\nHost: " + NAME + "\r\n"
+                + "X-Forwarded-For: 203.0.113.9\r\nConnection: close\r\n\r\n");
+
+        assertThat(response).doesNotContain("203.0.113.9");
+        assertThat(response).doesNotContainIgnoringCase("x-forwarded-for:");
+        assertThat(response).containsIgnoringCase("x-request-id: site");
+    }
+
+    @Test
     void removedDefaultLeavesTheClientHeader() throws Exception {
         site = site(AllowNetworks.everyone(), List.of(new SiteHeaders.Rule("X-Forwarded-Proto", SiteHeaders.SCHEME)));
         serveOnce((request, out) -> {
