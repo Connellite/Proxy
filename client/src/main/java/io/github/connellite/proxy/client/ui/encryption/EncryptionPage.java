@@ -185,7 +185,7 @@ public class EncryptionPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
+        shell.getEncryption().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -234,7 +234,7 @@ public class EncryptionPage extends Composite {
         if (!isAttached()) {
             return;
         }
-        shell.getRpc().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
+        shell.getEncryption().getEncryption(new AsyncCallback<EncryptionGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 scheduleOrderingPoll(true);
@@ -262,7 +262,7 @@ public class EncryptionPage extends Composite {
 
     private void save() {
         EncryptionGWTDTO dto = collect();
-        shell.getRpc().saveEncryption(dto, new AsyncCallback<Void>() {
+        shell.getEncryption().saveEncryption(dto, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -280,7 +280,7 @@ public class EncryptionPage extends Composite {
         if (!Window.confirm(text.acmeResetAccountConfirm())) {
             return;
         }
-        shell.getRpc().resetAcmeAccount(new AsyncCallback<Void>() {
+        shell.getEncryption().resetAcmeAccount(new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

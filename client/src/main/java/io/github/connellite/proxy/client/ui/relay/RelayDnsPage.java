@@ -63,56 +63,56 @@ public class RelayDnsPage extends Composite {
     private final AllowCalls dnsAllows = new AllowCalls() {
         @Override
         public void save(String cidr, AsyncCallback<Void> callback) {
-            shell.getRpc().saveRelayDnsAllow(cidr, callback);
+            shell.getRelay().saveRelayDnsAllow(cidr, callback);
         }
 
         @Override
         public void delete(long id, AsyncCallback<Void> callback) {
-            shell.getRpc().deleteRelayDnsAllow(id, callback);
+            shell.getRelay().deleteRelayDnsAllow(id, callback);
         }
     };
     private final AllowCalls dohAllows = new AllowCalls() {
         @Override
         public void save(String cidr, AsyncCallback<Void> callback) {
-            shell.getRpc().saveRelayDohAllow(cidr, callback);
+            shell.getRelay().saveRelayDohAllow(cidr, callback);
         }
 
         @Override
         public void delete(long id, AsyncCallback<Void> callback) {
-            shell.getRpc().deleteRelayDohAllow(id, callback);
+            shell.getRelay().deleteRelayDohAllow(id, callback);
         }
     };
     private final AllowCalls doh3Allows = new AllowCalls() {
         @Override
         public void save(String cidr, AsyncCallback<Void> callback) {
-            shell.getRpc().saveRelayDoh3Allow(cidr, callback);
+            shell.getRelay().saveRelayDoh3Allow(cidr, callback);
         }
 
         @Override
         public void delete(long id, AsyncCallback<Void> callback) {
-            shell.getRpc().deleteRelayDoh3Allow(id, callback);
+            shell.getRelay().deleteRelayDoh3Allow(id, callback);
         }
     };
     private final AllowCalls dotAllows = new AllowCalls() {
         @Override
         public void save(String cidr, AsyncCallback<Void> callback) {
-            shell.getRpc().saveRelayDotAllow(cidr, callback);
+            shell.getRelay().saveRelayDotAllow(cidr, callback);
         }
 
         @Override
         public void delete(long id, AsyncCallback<Void> callback) {
-            shell.getRpc().deleteRelayDotAllow(id, callback);
+            shell.getRelay().deleteRelayDotAllow(id, callback);
         }
     };
     private final AllowCalls doqAllows = new AllowCalls() {
         @Override
         public void save(String cidr, AsyncCallback<Void> callback) {
-            shell.getRpc().saveRelayDoqAllow(cidr, callback);
+            shell.getRelay().saveRelayDoqAllow(cidr, callback);
         }
 
         @Override
         public void delete(long id, AsyncCallback<Void> callback) {
-            shell.getRpc().deleteRelayDoqAllow(id, callback);
+            shell.getRelay().deleteRelayDoqAllow(id, callback);
         }
     };
     private RelayPageGWTDTO loaded;
@@ -203,7 +203,7 @@ public class RelayDnsPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getRelayPage(new AsyncCallback<RelayPageGWTDTO>() {
+        shell.getRelay().getRelayPage(new AsyncCallback<RelayPageGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -345,7 +345,7 @@ public class RelayDnsPage extends Composite {
         loaded.setDoqBindHost(doqBind.selected());
         loaded.setDoqPort(portOrZero(doqPort));
         loaded.setUpstreamResolver(resolver.getText());
-        shell.getRpc().saveRelaySettings(loaded, new AsyncCallback<Void>() {
+        shell.getRelay().saveRelaySettings(loaded, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -360,7 +360,7 @@ public class RelayDnsPage extends Composite {
     }
 
     private void loadLog() {
-        shell.getRpc().getRelayQueryLog(new AsyncCallback<List<RelayQueryRowGWTDTO>>() {
+        shell.getRelay().getRelayQueryLog(new AsyncCallback<List<RelayQueryRowGWTDTO>>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

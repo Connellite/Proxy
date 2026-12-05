@@ -2,7 +2,7 @@ package io.github.connellite.proxy.client.util.picker;
 
 import com.google.gwt.user.client.ui.TreeItem;
 import io.github.connellite.proxy.client.messages.AppMessages;
-import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
+import io.github.connellite.proxy.client.rpc.files.FilesServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 
 /**
@@ -12,7 +12,7 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
  */
 public class FilePickerDialog extends ServerFsTree {
 
-    public FilePickerDialog(AdminServiceAsync rpc, String initialPath, Callback callback) {
+    public FilePickerDialog(FilesServiceAsync rpc, String initialPath, Callback callback) {
         super(AppMessages.COMMON.chooseFile(), rpc, initialPath, callback);
     }
 

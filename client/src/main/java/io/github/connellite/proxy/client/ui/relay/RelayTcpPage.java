@@ -173,7 +173,7 @@ public class RelayTcpPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getRelayPage(new AsyncCallback<RelayPageGWTDTO>() {
+        shell.getRelay().getRelayPage(new AsyncCallback<RelayPageGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -246,7 +246,7 @@ public class RelayTcpPage extends Composite {
     }
 
     private void saveAllow() {
-        shell.getRpc().saveRelayTcpAllow(tcpAllowInput.getText(), new AsyncCallback<Void>() {
+        shell.getRelay().saveRelayTcpAllow(tcpAllowInput.getText(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -265,7 +265,7 @@ public class RelayTcpPage extends Composite {
         if (id == null) {
             return;
         }
-        shell.getRpc().deleteRelayTcpAllow(id, new AsyncCallback<Void>() {
+        shell.getRelay().deleteRelayTcpAllow(id, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -288,7 +288,7 @@ public class RelayTcpPage extends Composite {
         loaded.setTcpBindHost(tcpBind.selected());
         loaded.setTcpPort(portOrZero(tcpPort));
         loaded.setAdvertisedAddress(advertised.getText());
-        shell.getRpc().saveRelaySettings(loaded, new AsyncCallback<Void>() {
+        shell.getRelay().saveRelaySettings(loaded, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -405,7 +405,7 @@ public class RelayTcpPage extends Composite {
         row.setUpstreamPort(upstreamPort.getText());
         row.setAnswerAddress(answerAddress.getText());
         row.setEnabled(routeEnabled.getValue());
-        shell.getRpc().saveRelayRoute(row, new AsyncCallback<Void>() {
+        shell.getRelay().saveRelayRoute(row, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -425,7 +425,7 @@ public class RelayTcpPage extends Composite {
             return;
         }
         final Long removed = id;
-        shell.getRpc().deleteRelayRoute(id, new AsyncCallback<Void>() {
+        shell.getRelay().deleteRelayRoute(id, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -443,7 +443,7 @@ public class RelayTcpPage extends Composite {
     }
 
     private void loadTcpLog() {
-        shell.getRpc().getRelayTcpSessionLog(new AsyncCallback<List<RelayTcpSessionRowGWTDTO>>() {
+        shell.getRelay().getRelayTcpSessionLog(new AsyncCallback<List<RelayTcpSessionRowGWTDTO>>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

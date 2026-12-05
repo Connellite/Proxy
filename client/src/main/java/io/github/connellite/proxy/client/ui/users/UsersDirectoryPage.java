@@ -104,7 +104,7 @@ public class UsersDirectoryPage extends Composite {
         browseKeytab.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                new FilePickerDialog(shell.getRpc(), keytabPath.getText(), new FilePickerDialog.Callback() {
+                new FilePickerDialog(shell.getFiles(), keytabPath.getText(), new FilePickerDialog.Callback() {
                     @Override
                     public void onSelected(String path) {
                         keytabPath.setText(path);
@@ -198,7 +198,7 @@ public class UsersDirectoryPage extends Composite {
 
     /** Reloads settings, status and groups; called each time the tab is shown. */
     public void load() {
-        shell.getRpc().getDirectorySettings(new AsyncCallback<DirectorySettingsGWTDTO>() {
+        shell.getUsers().getDirectorySettings(new AsyncCallback<DirectorySettingsGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -260,7 +260,7 @@ public class UsersDirectoryPage extends Composite {
     }
 
     private void save() {
-        shell.getRpc().saveDirectorySettings(collect(), new AsyncCallback<Void>() {
+        shell.getUsers().saveDirectorySettings(collect(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -275,7 +275,7 @@ public class UsersDirectoryPage extends Composite {
     }
 
     private void test() {
-        shell.getRpc().testDirectoryConnection(collect(), new AsyncCallback<DirectoryStatusGWTDTO>() {
+        shell.getUsers().testDirectoryConnection(collect(), new AsyncCallback<DirectoryStatusGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -324,7 +324,7 @@ public class UsersDirectoryPage extends Composite {
     }
 
     private void loadGroups() {
-        shell.getRpc().getProxyGroups(new AsyncCallback<List<ProxyGroupRowGWTDTO>>() {
+        shell.getUsers().getProxyGroups(new AsyncCallback<List<ProxyGroupRowGWTDTO>>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -386,7 +386,7 @@ public class UsersDirectoryPage extends Composite {
     }
 
     private void setAccess(ProxyGroupRowGWTDTO group, boolean sshAccess, boolean uiAccess) {
-        shell.getRpc().setProxyGroupAccess(group.getId(), sshAccess, uiAccess, new AsyncCallback<Void>() {
+        shell.getUsers().setProxyGroupAccess(group.getId(), sshAccess, uiAccess, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -404,7 +404,7 @@ public class UsersDirectoryPage extends Composite {
         if (!Window.confirm(text.removeGroupConfirm(nullToEmpty(group.getName())))) {
             return;
         }
-        shell.getRpc().removeProxyGroup(group.getId(), new AsyncCallback<Void>() {
+        shell.getUsers().removeProxyGroup(group.getId(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -419,7 +419,7 @@ public class UsersDirectoryPage extends Composite {
     }
 
     private void openImport() {
-        new AdGroupImportDialog(shell.getRpc(), domain, new AdGroupImportDialog.Callback() {
+        new AdGroupImportDialog(shell.getUsers(), domain, new AdGroupImportDialog.Callback() {
             @Override
             public void onImported(int count) {
                 shell.showFlash(text.groupsImported(count), true);

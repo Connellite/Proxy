@@ -124,7 +124,7 @@ public class UserFormPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getUserForm(editId, new AsyncCallback<UserFormGWTDTO>() {
+        shell.getUsers().getUserForm(editId, new AsyncCallback<UserFormGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -192,9 +192,9 @@ public class UserFormPage extends Composite {
         };
 
         if (creating) {
-            shell.getRpc().createUser(form, callback);
+            shell.getUsers().createUser(form, callback);
         } else {
-            shell.getRpc().updateUser(form, callback);
+            shell.getUsers().updateUser(form, callback);
         }
     }
 

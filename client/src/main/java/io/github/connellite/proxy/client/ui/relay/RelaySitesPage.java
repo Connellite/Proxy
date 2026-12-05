@@ -310,7 +310,7 @@ public class RelaySitesPage extends Composite {
     }
 
     private void load(final boolean fillListener) {
-        shell.getRpc().getSitesPage(new AsyncCallback<SitesPageGWTDTO>() {
+        shell.getRelay().getSitesPage(new AsyncCallback<SitesPageGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -643,7 +643,7 @@ public class RelaySitesPage extends Composite {
         form.setBindHost(bindHost.selected());
         Integer value = port.getIntValue();
         form.setPort(value == null ? 0 : value);
-        shell.getRpc().saveSiteSettings(form, new AsyncCallback<Void>() {
+        shell.getRelay().saveSiteSettings(form, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -670,7 +670,7 @@ public class RelaySitesPage extends Composite {
         selfSignedPage.write(form);
         form.setAllows(new ArrayList<String>(networks));
         form.setHeaders(new ArrayList<SiteHeaderRowGWTDTO>(headers));
-        shell.getRpc().saveSite(form, new AsyncCallback<Void>() {
+        shell.getRelay().saveSite(form, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -689,7 +689,7 @@ public class RelaySitesPage extends Composite {
         if (site.getId() == null || !Window.confirm(text.deleteConfirm(value(site.getName())))) {
             return;
         }
-        shell.getRpc().deleteSite(site.getId(), new AsyncCallback<Void>() {
+        shell.getRelay().deleteSite(site.getId(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -716,7 +716,7 @@ public class RelaySitesPage extends Composite {
             Window.alert(text.acmeSaveFirst());
             return;
         }
-        shell.getRpc().orderSiteCertificate(site.getId(), new AsyncCallback<Void>() {
+        shell.getRelay().orderSiteCertificate(site.getId(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

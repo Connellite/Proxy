@@ -21,7 +21,7 @@ import com.google.gwt.user.client.ui.InlineLabel;
 import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.TreeItem;
 import io.github.connellite.proxy.client.messages.AppMessages;
-import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
+import io.github.connellite.proxy.client.rpc.files.FilesServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.util.Rpc;
 
@@ -39,12 +39,12 @@ public abstract class ServerFsTree extends AbstractPickerDialog {
         void onSelected(String path);
     }
 
-    protected final AdminServiceAsync rpc;
+    protected final FilesServiceAsync rpc;
     private final Callback callback;
     private final TextBox pathBox = new TextBox();
     private final Button select = new Button(AppMessages.COMMON.select());
 
-    protected ServerFsTree(String titleText, AdminServiceAsync rpc, String initialPath, Callback callback) {
+    protected ServerFsTree(String titleText, FilesServiceAsync rpc, String initialPath, Callback callback) {
         super(titleText);
         this.rpc = rpc;
         this.callback = callback;

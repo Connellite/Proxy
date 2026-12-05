@@ -131,7 +131,7 @@ public class UsersAccountsPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getUsers(new AsyncCallback<UsersPageGWTDTO>() {
+        shell.getUsers().getUsers(new AsyncCallback<UsersPageGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -200,7 +200,7 @@ public class UsersAccountsPage extends Composite {
     }
 
     private void loadConnections() {
-        shell.getRpc().getUserConnectionLog(new AsyncCallback<List<UserConnectionRowGWTDTO>>() {
+        shell.getUsers().getUserConnectionLog(new AsyncCallback<List<UserConnectionRowGWTDTO>>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -309,7 +309,7 @@ public class UsersAccountsPage extends Composite {
             @Override
             public void onClick(ClickEvent event) {
                 if (Window.confirm(text.resetTrafficConfirm(user.getId()))) {
-                    shell.getRpc().resetUserTraffic(user.getId(), voidReload(text.trafficReset()));
+                    shell.getUsers().resetUserTraffic(user.getId(), voidReload(text.trafficReset()));
                 }
             }
         });
@@ -320,7 +320,7 @@ public class UsersAccountsPage extends Composite {
         toggle.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getRpc().setUserEnabled(user.getId(), !user.isEnabled(), voidReload(
+                shell.getUsers().setUserEnabled(user.getId(), !user.isEnabled(), voidReload(
                         user.isEnabled() ? text.userDisabled() : text.userEnabled()));
             }
         });
@@ -334,7 +334,7 @@ public class UsersAccountsPage extends Composite {
                 @Override
                 public void onClick(ClickEvent event) {
                     if (Window.confirm(text.deleteUserConfirm())) {
-                        shell.getRpc().deleteUser(user.getId(), voidReload(text.userDeleted()));
+                        shell.getUsers().deleteUser(user.getId(), voidReload(text.userDeleted()));
                     }
                 }
             });

@@ -15,7 +15,7 @@ import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.TreeItem;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.UsersMessages;
-import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
+import io.github.connellite.proxy.client.rpc.users.UsersServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
 import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.picker.AbstractPickerDialog;
@@ -33,7 +33,7 @@ public class AdGroupImportDialog extends AbstractPickerDialog {
         void onImported(int count);
     }
 
-    private final AdminServiceAsync rpc;
+    private final UsersServiceAsync rpc;
     private final Callback callback;
     private final UsersMessages text = AppMessages.USERS;
     private final Label status = new Label();
@@ -41,7 +41,7 @@ public class AdGroupImportDialog extends AbstractPickerDialog {
     private final DomainItem domain;
     private final List<GroupItem> groups = new ArrayList<>();
 
-    public AdGroupImportDialog(AdminServiceAsync rpc, String domainName, Callback callback) {
+    public AdGroupImportDialog(UsersServiceAsync rpc, String domainName, Callback callback) {
         super(AppMessages.USERS.importTitle());
         this.rpc = rpc;
         this.callback = callback;

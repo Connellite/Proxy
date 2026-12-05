@@ -56,7 +56,7 @@ public class DashboardDnsPage extends Composite {
     }
 
     public void refresh() {
-        shell.getRpc().getDashboardDns(new AsyncCallback<DashboardDnsGWTDTO>() {
+        shell.getDashboard().getDashboardDns(new AsyncCallback<DashboardDnsGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

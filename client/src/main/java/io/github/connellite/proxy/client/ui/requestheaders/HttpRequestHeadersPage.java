@@ -66,7 +66,7 @@ public class HttpRequestHeadersPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getHttpRequestHeaders(new AsyncCallback<>() {
+        shell.getRequestHeaders().getHttpRequestHeaders(new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -133,7 +133,7 @@ public class HttpRequestHeadersPage extends Composite {
         remove.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getRpc().deleteHttpRequestHeader(header.getId(), voidReload(AppMessages.REQUEST_HEADERS_MESSAGES.removed(header.getName())));
+                shell.getRequestHeaders().deleteHttpRequestHeader(header.getId(), voidReload(AppMessages.REQUEST_HEADERS_MESSAGES.removed(header.getName())));
             }
         });
         actions.add(remove);
@@ -147,7 +147,7 @@ public class HttpRequestHeadersPage extends Composite {
             return;
         }
         final String value = valueInput.getText() == null ? "" : valueInput.getText().trim();
-        shell.getRpc().addHttpRequestHeader(name, value, new AsyncCallback<>() {
+        shell.getRequestHeaders().addHttpRequestHeader(name, value, new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
