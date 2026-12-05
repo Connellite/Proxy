@@ -2,7 +2,7 @@ package io.github.connellite.proxy.proxy.http;
 
 import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.service.HttpStripHeaderService;
+import io.github.connellite.proxy.service.HttpRequestHeaderService;
 import io.github.connellite.proxy.service.ProxyAllowCatalog;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
@@ -18,10 +18,10 @@ public class HttpsProxyServerInstance extends HttpProxyServerInstance {
                                     ProxyMetrics metrics,
                                     ProxyProperties properties,
                                     OutboundConnector outboundConnector,
-                                    HttpStripHeaderService stripHeaderService,
+                                    HttpRequestHeaderService requestHeaderService,
                                     UserConnectionLog connectionLog,
                                     ProxyAllowCatalog allowCatalog) {
-        super(authService, metrics, properties, outboundConnector, stripHeaderService, connectionLog, allowCatalog);
+        super(authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog);
     }
 
     @Override
@@ -31,7 +31,7 @@ public class HttpsProxyServerInstance extends HttpProxyServerInstance {
 
     @Override
     protected HttpProxyClientHandler newClientHandler() {
-        return new HttpsProxyClientHandler(authService, metrics, outboundConnector, stripHeaderService, connectionLog);
+        return new HttpsProxyClientHandler(authService, metrics, outboundConnector, requestHeaderService, connectionLog);
     }
 
     public synchronized void start(String bindHost, int port, SslContext sslContext) throws InterruptedException {

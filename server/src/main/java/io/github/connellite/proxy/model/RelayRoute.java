@@ -36,6 +36,8 @@ import org.hibernate.annotations.ColumnDefault;
 /**
  * One DNS name. {@link RelayRouteMode#RELAY} sends clients to this server.
  * {@link RelayRouteMode#ADDRESS} answers with {@link #answerAddress} and is not accepted by the TCP relay.
+ * {@link RelayRouteMode#HTTPS} is a published site: its certificate, networks and headers live in
+ * {@link SiteCertificate}, {@link SiteAllow} and {@link SiteHeader}.
  */
 @Getter
 @Setter

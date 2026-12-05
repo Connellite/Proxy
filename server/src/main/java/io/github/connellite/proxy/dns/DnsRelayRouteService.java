@@ -9,7 +9,11 @@ import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.model.RelayRoute;
 import io.github.connellite.proxy.model.RelayRouteMode;
 import io.github.connellite.proxy.repository.RelayRouteRepository;
+import io.github.connellite.proxy.repository.SiteAllowRepository;
+import io.github.connellite.proxy.repository.SiteCertificateRepository;
+import io.github.connellite.proxy.repository.SiteHeaderRepository;
 import io.github.connellite.proxy.service.SettingsService;
+import io.github.connellite.proxy.site.SiteCatalog;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -29,6 +33,10 @@ public class DnsRelayRouteService {
     private final DnsRelayCatalog catalog;
     private final DnsRuntime dnsRuntime;
     private final TcpRuntime tcpRuntime;
+    private final SiteAllowRepository siteAllows;
+    private final SiteCertificateRepository siteCertificates;
+    private final SiteHeaderRepository siteHeaders;
+    private final SiteCatalog siteCatalog;
 
     @Transactional(readOnly = true)
     public List<RelayRoute> findAll() {
@@ -87,7 +95,22 @@ public class DnsRelayRouteService {
         String upstreamHost = null;
         Integer upstreamPort = null;
         String answer = null;
-        if (mode == RelayRouteMode.RELAY) {
+        if (mode == RelayRouteMode.HTTPS) {
+            if (DnsRelayCatalog.parseAddress(settings.getRelayAdvertisedAddress()) == null) {
+                throw new IllegalArgumentException("Set the address clients should receive before adding a site");
+            }
+            if (DomainHostNameUtils.wildcard(name)) {
+                throw new IllegalArgumentException("A site name must be a single DNS name, not a mask");
+            }
+            upstreamHost = normalizeHost(form.getUpstreamHost());
+            if (upstreamHost == null) {
+                throw new IllegalArgumentException("Upstream host is required");
+            }
+            if (form.getUpstreamPort() == null) {
+                throw new IllegalArgumentException("Upstream port is required");
+            }
+            upstreamPort = HostPort.parsePort(Integer.toString(form.getUpstreamPort()));
+        } else if (mode == RelayRouteMode.RELAY) {
             if (DnsRelayCatalog.parseAddress(settings.getRelayAdvertisedAddress()) == null) {
                 throw new IllegalArgumentException("Set the address clients should receive before adding a relay route");
             }
@@ -114,6 +137,11 @@ public class DnsRelayRouteService {
         RelayRoute row = form.getId() == null
                 ? new RelayRoute()
                 : repository.findById(form.getId()).orElseThrow(() -> new IllegalArgumentException("Route not found"));
+        if (row.getMode() != null && (row.getMode() == RelayRouteMode.HTTPS) != (mode == RelayRouteMode.HTTPS)) {
+            throw new IllegalArgumentException(row.getMode() == RelayRouteMode.HTTPS
+                    ? "This name is a site. Edit it on the Sites tab"
+                    : "This name is a relay route. Edit it on the Relay tab");
+        }
         for (RelayRoute other : repository.findAll()) {
             if (name.equals(other.getName()) && (row.getId() == null || !row.getId().equals(other.getId()))) {
                 throw new IllegalArgumentException("Name already listed: " + name);
@@ -130,11 +158,16 @@ public class DnsRelayRouteService {
         return saved;
     }
 
+    /** Site rows go first: they reference the route. */
     @Transactional
     public void delete(long id) {
         if (!repository.existsById(id)) {
             throw new IllegalArgumentException("Route not found");
         }
+        siteAllows.deleteByRoute_Id(id);
+        siteCertificates.deleteByRoute_Id(id);
+        siteHeaders.deleteByRoute_Id(id);
+        siteAllows.flush();
         repository.deleteById(id);
         afterCommit(false, false, false, false, false, false);
     }
@@ -145,6 +178,7 @@ public class DnsRelayRouteService {
             @Override
             public void afterCommit() {
                 catalog.reload();
+                siteCatalog.reload();
                 if (dnsRestart) {
                     dnsRuntime.restartDns();
                 }

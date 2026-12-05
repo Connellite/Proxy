@@ -127,7 +127,7 @@ public class SshAccessPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getSshAccess(userId, new AsyncCallback<SshAccessGWTDTO>() {
+        shell.getUsers().getSshAccess(userId, new AsyncCallback<SshAccessGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -178,7 +178,7 @@ public class SshAccessPage extends Composite {
             public void onClick(ClickEvent event) {
                 String label = key.getFingerprint() == null ? text.thisKey() : key.getFingerprint();
                 if (Window.confirm(text.revokeConfirm(label))) {
-                    shell.getRpc().revokeSshKey(userId, key.getId(), new AsyncCallback<Void>() {
+                    shell.getUsers().revokeSshKey(userId, key.getId(), new AsyncCallback<Void>() {
                         @Override
                         public void onFailure(Throwable caught) {
                             Rpc.showFailure(caught);
@@ -199,7 +199,7 @@ public class SshAccessPage extends Composite {
 
     private void savePassword() {
         final boolean enabled = passwordEnabled.getValue();
-        shell.getRpc().setSshPasswordEnabled(userId, enabled, new AsyncCallback<Void>() {
+        shell.getUsers().setSshPasswordEnabled(userId, enabled, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -215,7 +215,7 @@ public class SshAccessPage extends Composite {
     private void issueKey() {
         final String commentText = comment.getText();
         final String passphraseText = passphrase.getText();
-        shell.getRpc().issueSshKey(userId, commentText, passphraseText, new AsyncCallback<SshIssuedKeyGWTDTO>() {
+        shell.getUsers().issueSshKey(userId, commentText, passphraseText, new AsyncCallback<SshIssuedKeyGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

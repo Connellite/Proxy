@@ -12,7 +12,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-public class EncryptionGWTDTO implements IsSerializable {
+public class EncryptionGWTDTO implements IsSerializable, PemMaterialGWT, SelfSignedSubjectGWT {
 
     private boolean httpsEnabled;
     private boolean httpsAuthRequired;
@@ -35,6 +35,14 @@ public class EncryptionGWTDTO implements IsSerializable {
     private boolean acmeTermsAccepted;
     private String acmeHttpBindHost;
     private int acmeRenewWithinDays;
+    /** The server generates a self-signed certificate for the server name. Excludes ACME. */
+    private boolean selfSignedEnabled;
+    private String subjectCountry;
+    private String subjectState;
+    private String subjectLocality;
+    private String subjectOrganization;
+    private String subjectUnit;
+    private String subjectEmail;
     /** True while an order is running in this process. Not stored. */
     private boolean acmeOrdering;
 }

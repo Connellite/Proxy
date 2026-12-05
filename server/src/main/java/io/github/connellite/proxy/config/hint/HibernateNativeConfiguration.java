@@ -4,6 +4,8 @@ package io.github.connellite.proxy.config.hint;
 import com.github.benmanes.caffeine.jcache.spi.CaffeineCachingProvider;
 import io.github.connellite.proxy.config.ReferenceJCacheRegionFactory;
 import io.github.connellite.proxy.config.SqliteDialectResolver;
+import io.github.connellite.proxy.model.SiteCertificate;
+import io.github.connellite.proxy.model.SiteCertificateSource;
 import org.hibernate.community.dialect.SQLiteDialect;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
@@ -34,6 +36,9 @@ public class HibernateNativeConfiguration {
             hints.reflection().registerType(SqliteDialectResolver.class, categories);
             hints.reflection().registerType(ReferenceJCacheRegionFactory.class, categories);
             hints.reflection().registerType(CaffeineCachingProvider.class, categories);
+            // Enum.valueOf and the certificate entity are used when an ACME site order reads SOURCE.
+            hints.reflection().registerType(SiteCertificateSource.class, categories);
+            hints.reflection().registerType(SiteCertificate.class, categories);
             hints.resources().registerPattern("reference.conf");
             hints.resources().registerPattern("application.conf");
         }

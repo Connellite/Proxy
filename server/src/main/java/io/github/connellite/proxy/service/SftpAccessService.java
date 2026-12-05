@@ -46,7 +46,7 @@ public class SftpAccessService {
         }
         SftpAccess access = repository.findById(user.getId()).orElseGet(() -> {
             SftpAccess created = new SftpAccess();
-            created.setUserId(user.getId());
+            created.setUser(user);
             return created;
         });
         access.setRootPath(root);

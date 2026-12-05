@@ -29,12 +29,14 @@ import org.springframework.stereotype.Component;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 /**
- * Serves one HTTP-01 token on port 80 while an ACME order is in progress.
- * It is not started with the other listeners.
+ * Serves HTTP-01 tokens on port 80 while ACME orders are queued: the server certificate and
+ * the certificates of published sites. It is not started with the other listeners.
  */
 @Slf4j
 @Component
@@ -46,17 +48,22 @@ public class AcmeHttp01Server implements ServerListener {
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
-    private volatile String token;
-    private volatile String authorization;
+    /** Token to key authorization. Cleared when the listener stops. */
+    private final Map<String, String> authorizations = new ConcurrentHashMap<>();
 
     public void prepare(String token, String authorization) {
-        this.token = token;
-        this.authorization = authorization;
+        authorizations.put(token, authorization);
     }
 
-    /** Binds port {@value #PORT}. {@code start} stays on this class because {@link ServerListener} has none. */
+    /**
+     * Binds port {@value #PORT} unless it is already bound. {@code start} stays on this class
+     * because {@link ServerListener} has none.
+     */
     public synchronized void start(String bindHost) throws InterruptedException {
-        stop();
+        if (isRunning()) {
+            return;
+        }
+        stopListener();
         bossGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         workerGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         serverChannel = new ServerBootstrap().group(bossGroup, workerGroup)
@@ -66,7 +73,7 @@ public class AcmeHttp01Server implements ServerListener {
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(new HttpServerCodec());
                         ch.pipeline().addLast(new HttpObjectAggregator(1024));
-                        ch.pipeline().addLast(new Handler(() -> token, () -> authorization));
+                        ch.pipeline().addLast(new Handler(authorizations::get));
                     }
                 })
                 .bind(new InetSocketAddress(bindHost, PORT)).sync().channel();
@@ -80,6 +87,11 @@ public class AcmeHttp01Server implements ServerListener {
 
     @Override
     public synchronized void stop() {
+        stopListener();
+        authorizations.clear();
+    }
+
+    private void stopListener() {
         if (serverChannel != null) {
             serverChannel.close();
             serverChannel = null;
@@ -96,24 +108,19 @@ public class AcmeHttp01Server implements ServerListener {
 
     static final class Handler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
-        private final Supplier<String> token;
-        private final Supplier<String> authorization;
+        private final Function<String, String> authorization;
 
-        Handler(Supplier<String> token, Supplier<String> authorization) {
-            this.token = token;
+        Handler(Function<String, String> authorization) {
             this.authorization = authorization;
         }
 
         @Override
         protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest request) {
             String path = new QueryStringDecoder(request.uri()).path();
-            String expected = token.get();
-            String body = authorization.get();
-            if (request.method() == HttpMethod.GET
-                    && expected != null
-                    && body != null
-                    && path.startsWith(CHALLENGE_PREFIX)
-                    && expected.equals(path.substring(CHALLENGE_PREFIX.length()))) {
+            String body = request.method() == HttpMethod.GET && path.startsWith(CHALLENGE_PREFIX)
+                    ? authorization.apply(path.substring(CHALLENGE_PREFIX.length()))
+                    : null;
+            if (body != null) {
                 respond(ctx, HttpResponseStatus.OK, body);
                 return;
             }

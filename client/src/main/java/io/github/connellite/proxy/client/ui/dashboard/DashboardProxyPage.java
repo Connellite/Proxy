@@ -52,7 +52,7 @@ public class DashboardProxyPage extends Composite {
     }
 
     public void refresh() {
-        shell.getRpc().getDashboardProxy(new AsyncCallback<DashboardProxyGWTDTO>() {
+        shell.getDashboard().getDashboardProxy(new AsyncCallback<DashboardProxyGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

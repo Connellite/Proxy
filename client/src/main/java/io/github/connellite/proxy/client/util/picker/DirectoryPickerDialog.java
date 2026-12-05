@@ -8,7 +8,7 @@ import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.TreeItem;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.CommonMessages;
-import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
+import io.github.connellite.proxy.client.rpc.files.FilesServiceAsync;
 import io.github.connellite.proxy.client.util.Rpc;
 
 /**
@@ -18,7 +18,7 @@ import io.github.connellite.proxy.client.util.Rpc;
  */
 public class DirectoryPickerDialog extends ServerFsTree {
 
-    public DirectoryPickerDialog(AdminServiceAsync rpc, String initialPath, Callback callback) {
+    public DirectoryPickerDialog(FilesServiceAsync rpc, String initialPath, Callback callback) {
         super(AppMessages.COMMON.chooseFolder(), rpc, initialPath, callback);
     }
 

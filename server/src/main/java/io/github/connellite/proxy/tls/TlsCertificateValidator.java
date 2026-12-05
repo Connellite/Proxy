@@ -15,6 +15,7 @@ import javax.net.ssl.SSLException;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
+import javax.security.auth.x500.X500Principal;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -40,6 +41,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,6 +55,8 @@ public class TlsCertificateValidator {
     private static final int SAN_IP = 7;
     private static final String REVOCATION_DISABLED_PROPERTY = "proxy.tls.revocation.disabled";
     private static final DefaultHostnameVerifier HOSTNAME_VERIFIER = new DefaultHostnameVerifier();
+    /** RFC 2253 prints the email attribute as a hex OID without a keyword. */
+    private static final Map<String, String> NAME_KEYWORDS = Map.of("1.2.840.113549.1.9.1", "EMAILADDRESS");
 
     static {
         if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
@@ -68,8 +72,8 @@ public class TlsCertificateValidator {
             try {
                 List<X509Certificate> certs = parseCertificates(certificateChain);
                 X509Certificate leaf = certs.get(0);
-                status.setSubject(leaf.getSubjectX500Principal().getName());
-                status.setIssuer(leaf.getIssuerX500Principal().getName());
+                status.setSubject(leaf.getSubjectX500Principal().getName(X500Principal.RFC2253, NAME_KEYWORDS));
+                status.setIssuer(leaf.getIssuerX500Principal().getName(X500Principal.RFC2253, NAME_KEYWORDS));
                 status.setNotBefore(leaf.getNotBefore().toInstant());
                 status.setNotAfter(leaf.getNotAfter().toInstant());
                 status.setDnsNames(collectNames(leaf));

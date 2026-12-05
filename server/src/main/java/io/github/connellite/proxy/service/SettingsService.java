@@ -190,6 +190,13 @@ public class SettingsService {
         settings.setAcmeHttpBindHost(ParseUtils.parseString(map.get(ConfigEntry.ACME_HTTP_BIND_HOST), settings.getAcmeHttpBindHost()));
         settings.setAcmeRenewWithinDays(ParseUtils.parseInt(map.get(ConfigEntry.ACME_RENEW_WITHIN_DAYS), settings.getAcmeRenewWithinDays()));
         settings.setAcmeAccountUrl(StringUtils.trimToNull(map.get(ConfigEntry.ACME_ACCOUNT_URL)));
+        settings.setSelfSignedEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SELF_SIGNED_ENABLED), settings.isSelfSignedEnabled()));
+        settings.setSelfSignedCountry(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_COUNTRY)));
+        settings.setSelfSignedState(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_STATE)));
+        settings.setSelfSignedLocality(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_LOCALITY)));
+        settings.setSelfSignedOrganization(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_ORGANIZATION)));
+        settings.setSelfSignedUnit(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_UNIT)));
+        settings.setSelfSignedEmail(StringUtils.trimToNull(map.get(ConfigEntry.SELF_SIGNED_EMAIL)));
         settings.setSocksEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SOCKS_ENABLED), settings.isSocksEnabled()));
         settings.setSocksBindHost(ParseUtils.parseString(map.get(ConfigEntry.SOCKS_BIND_HOST), settings.getSocksBindHost()));
         settings.setSocksPort(ParseUtils.parseInt(map.get(ConfigEntry.SOCKS_PORT), settings.getSocksPort()));
@@ -239,6 +246,9 @@ public class SettingsService {
         settings.setRelayDoh3Port(ParseUtils.parseInt(map.get(ConfigEntry.RELAY_DOH3_PORT), settings.getRelayDoh3Port()));
         settings.setRelayAdvertisedAddress(StringUtils.trimToNull(map.get(ConfigEntry.RELAY_ADVERTISED_ADDRESS)));
         settings.setRelayUpstreamResolver(ParseUtils.parseString(map.get(ConfigEntry.RELAY_UPSTREAM_RESOLVER), settings.getRelayUpstreamResolver()));
+        settings.setSiteEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.SITE_ENABLED), settings.isSiteEnabled()));
+        settings.setSiteBindHost(ParseUtils.parseString(map.get(ConfigEntry.SITE_BIND_HOST), settings.getSiteBindHost()));
+        settings.setSitePort(ParseUtils.parseInt(map.get(ConfigEntry.SITE_PORT), settings.getSitePort()));
         settings.setOutboundTtl(ParseUtils.parseInt(map.get(ConfigEntry.OUTBOUND_TTL), settings.getOutboundTtl()));
         settings.setClientHelloSplitTunnelEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED), settings.isClientHelloSplitTunnelEnabled()));
         settings.setClientHelloSplitTunnelMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE), settings.getClientHelloSplitTunnelMode()));
@@ -275,6 +285,13 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.ACME_HTTP_BIND_HOST, settings.getAcmeHttpBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.ACME_RENEW_WITHIN_DAYS, Integer.toString(settings.getAcmeRenewWithinDays())));
         entries.add(new ConfigEntry(ConfigEntry.ACME_ACCOUNT_URL, settings.getAcmeAccountUrl()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_ENABLED, Boolean.toString(settings.isSelfSignedEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_COUNTRY, settings.getSelfSignedCountry()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_STATE, settings.getSelfSignedState()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_LOCALITY, settings.getSelfSignedLocality()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_ORGANIZATION, settings.getSelfSignedOrganization()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_UNIT, settings.getSelfSignedUnit()));
+        entries.add(new ConfigEntry(ConfigEntry.SELF_SIGNED_EMAIL, settings.getSelfSignedEmail()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_ENABLED, Boolean.toString(settings.isSocksEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_BIND_HOST, settings.getSocksBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.SOCKS_PORT, Integer.toString(settings.getSocksPort())));
@@ -324,6 +341,9 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.RELAY_DOH3_PORT, Integer.toString(settings.getRelayDoh3Port())));
         entries.add(new ConfigEntry(ConfigEntry.RELAY_ADVERTISED_ADDRESS, settings.getRelayAdvertisedAddress()));
         entries.add(new ConfigEntry(ConfigEntry.RELAY_UPSTREAM_RESOLVER, settings.getRelayUpstreamResolver()));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_ENABLED, Boolean.toString(settings.isSiteEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_BIND_HOST, settings.getSiteBindHost()));
+        entries.add(new ConfigEntry(ConfigEntry.SITE_PORT, Integer.toString(settings.getSitePort())));
         entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_TTL, Integer.toString(settings.getOutboundTtl())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED, Boolean.toString(settings.isClientHelloSplitTunnelEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE, settings.getClientHelloSplitTunnelMode()));

@@ -10,6 +10,7 @@ import io.netty.handler.codec.http.HttpVersion;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,9 +35,22 @@ class AcmeHttp01ServerTest {
         response.release();
     }
 
+    @Test
+    void answersEveryPreparedToken() {
+        Map<String, String> tokens = Map.of("site-a", "body-a", "site-b", "body-b");
+        EmbeddedChannel channel = new EmbeddedChannel(new AcmeHttp01Server.Handler(tokens::get));
+        channel.writeInbound(new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET,
+                "/.well-known/acme-challenge/site-b"));
+        FullHttpResponse response = channel.readOutbound();
+
+        assertThat(response.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(response.content().toString(StandardCharsets.US_ASCII)).isEqualTo("body-b");
+        response.release();
+    }
+
     private static FullHttpResponse handle(String path, String token, String authorization) {
         EmbeddedChannel channel = new EmbeddedChannel(
-                new AcmeHttp01Server.Handler(() -> token, () -> authorization));
+                new AcmeHttp01Server.Handler(Map.of(token, authorization)::get));
         channel.writeInbound(new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, path));
         return channel.readOutbound();
     }

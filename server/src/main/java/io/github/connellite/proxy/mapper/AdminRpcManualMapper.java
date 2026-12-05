@@ -9,6 +9,7 @@ import io.github.connellite.proxy.dto.EncryptionForm;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
 import io.github.connellite.proxy.proxy.outbound.ClientHelloSplitMode;
 import io.github.connellite.proxy.tls.AcmeCertificateService;
+import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.util.LocalBindAddresses;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -100,6 +101,13 @@ public class AdminRpcManualMapper {
         dto.setAcmeTermsAccepted(settings.isAcmeTermsAccepted());
         dto.setAcmeHttpBindHost(settings.getAcmeHttpBindHost());
         dto.setAcmeRenewWithinDays(settings.getAcmeRenewWithinDays());
+        dto.setSelfSignedEnabled(settings.isSelfSignedEnabled());
+        dto.setSubjectCountry(settings.getSelfSignedCountry());
+        dto.setSubjectState(settings.getSelfSignedState());
+        dto.setSubjectLocality(settings.getSelfSignedLocality());
+        dto.setSubjectOrganization(settings.getSelfSignedOrganization());
+        dto.setSubjectUnit(settings.getSelfSignedUnit());
+        dto.setSubjectEmail(settings.getSelfSignedEmail());
         return dto;
     }
 
@@ -122,7 +130,18 @@ public class AdminRpcManualMapper {
         settings.setHttpsPort(bridge.getHttpsPort());
         settings.setHttpsServerName(StringUtils.trimToNull(bridge.getServerName()));
         applyAcmeFields(settings, form);
-        if (!form.isAcmeEnabled()) {
+        settings.setSelfSignedEnabled(form.isSelfSignedEnabled());
+        if (form.isSelfSignedEnabled()) {
+            SelfSignedSubject subject = SelfSignedSubject.of(form.getSubjectCountry(), form.getSubjectState(),
+                    form.getSubjectLocality(), form.getSubjectOrganization(), form.getSubjectUnit(), form.getSubjectEmail());
+            settings.setSelfSignedCountry(subject.country());
+            settings.setSelfSignedState(subject.state());
+            settings.setSelfSignedLocality(subject.locality());
+            settings.setSelfSignedOrganization(subject.organization());
+            settings.setSelfSignedUnit(subject.unit());
+            settings.setSelfSignedEmail(subject.email());
+        }
+        if (!settings.isAcmeEnabled() && !settings.isSelfSignedEnabled()) {
             applyCertificateFields(settings, bridge);
             applyPrivateKeyFields(settings, bridge);
         }
@@ -131,7 +150,7 @@ public class AdminRpcManualMapper {
     private static void applyAcmeFields(AppSettings settings, EncryptionGWTDTO form) {
         String previousDirectory = AcmeCertificateService.directoryKey(settings.getAcmeDirectoryUrl());
         String nextDirectory = AcmeCertificateService.directoryKey(form.getAcmeDirectoryUrl());
-        settings.setAcmeEnabled(form.isAcmeEnabled());
+        settings.setAcmeEnabled(form.isAcmeEnabled() && !form.isSelfSignedEnabled());
         settings.setAcmeContactEmail(StringUtils.trimToNull(form.getAcmeContactEmail()));
         settings.setAcmeDirectoryUrl(StringUtils.trimToNull(form.getAcmeDirectoryUrl()));
         if (!previousDirectory.equals(nextDirectory)) {

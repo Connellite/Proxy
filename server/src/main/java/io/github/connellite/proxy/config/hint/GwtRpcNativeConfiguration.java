@@ -20,7 +20,15 @@ import com.google.gwt.user.server.rpc.core.java.util.LinkedHashMap_ServerCustomF
 import com.google.gwt.user.server.rpc.core.java.util.LinkedList_ServerCustomFieldSerializer;
 import com.google.gwt.user.server.rpc.core.java.util.Vector_ServerCustomFieldSerializer;
 import io.github.connellite.proxy.client.rpc.AdminRpcException;
-import io.github.connellite.proxy.client.rpc.AdminService;
+import io.github.connellite.proxy.client.rpc.dashboard.DashboardService;
+import io.github.connellite.proxy.client.rpc.encryption.EncryptionService;
+import io.github.connellite.proxy.client.rpc.files.FilesService;
+import io.github.connellite.proxy.client.rpc.relay.RelayService;
+import io.github.connellite.proxy.client.rpc.requestheaders.HttpRequestHeadersService;
+import io.github.connellite.proxy.client.rpc.settings.SettingsService;
+import io.github.connellite.proxy.client.rpc.sftp.SftpService;
+import io.github.connellite.proxy.client.rpc.upstream.UpstreamService;
+import io.github.connellite.proxy.client.rpc.users.UsersService;
 import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
@@ -29,8 +37,8 @@ import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.EncryptionGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeaderRowGWTDTO;
-import io.github.connellite.proxy.client.rpc.dto.HttpStripHeadersPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.HttpRequestHeadersPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.OutboundSettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.ProxyGroupRowGWTDTO;
@@ -43,6 +51,10 @@ import io.github.connellite.proxy.client.rpc.dto.RelayTcpSessionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteCertificateSourceGWT;
+import io.github.connellite.proxy.client.rpc.dto.SiteHeaderRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SiteRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.SitesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAccessGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
@@ -56,7 +68,16 @@ import io.github.connellite.proxy.client.rpc.dto.UserConnectionRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserFormGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UsersPageGWTDTO;
-import io.github.connellite.proxy.gwt.AdminServiceImpl;
+import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
+import io.github.connellite.proxy.gwt.dashboard.DashboardServiceImpl;
+import io.github.connellite.proxy.gwt.encryption.EncryptionServiceImpl;
+import io.github.connellite.proxy.gwt.files.FilesServiceImpl;
+import io.github.connellite.proxy.gwt.relay.RelayServiceImpl;
+import io.github.connellite.proxy.gwt.requestheaders.HttpRequestHeadersServiceImpl;
+import io.github.connellite.proxy.gwt.settings.SettingsServiceImpl;
+import io.github.connellite.proxy.gwt.sftp.SftpServiceImpl;
+import io.github.connellite.proxy.gwt.upstream.UpstreamServiceImpl;
+import io.github.connellite.proxy.gwt.users.UsersServiceImpl;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
@@ -95,8 +116,25 @@ public class GwtRpcNativeConfiguration {
         };
 
         private static final Class<?>[] REFLECTION_TYPES = {
-                AdminService.class,
-                AdminServiceImpl.class,
+                DashboardService.class,
+                DashboardServiceImpl.class,
+                UsersService.class,
+                UsersServiceImpl.class,
+                SettingsService.class,
+                SettingsServiceImpl.class,
+                UpstreamService.class,
+                UpstreamServiceImpl.class,
+                HttpRequestHeadersService.class,
+                HttpRequestHeadersServiceImpl.class,
+                EncryptionService.class,
+                EncryptionServiceImpl.class,
+                SftpService.class,
+                SftpServiceImpl.class,
+                RelayService.class,
+                RelayServiceImpl.class,
+                FilesService.class,
+                FilesServiceImpl.class,
+                GwtRemoteServiceServlet.class,
                 AdminRpcException.class,
                 DashboardProxyGWTDTO.class,
                 DashboardDnsGWTDTO.class,
@@ -110,8 +148,8 @@ public class GwtRpcNativeConfiguration {
                 UpstreamProxiesPageGWTDTO.class,
                 UpstreamProxyRowGWTDTO.class,
                 UpstreamProxyFormGWTDTO.class,
-                HttpStripHeadersPageGWTDTO.class,
-                HttpStripHeaderRowGWTDTO.class,
+                HttpRequestHeadersPageGWTDTO.class,
+                HttpRequestHeaderRowGWTDTO.class,
                 SshAccessGWTDTO.class,
                 SshUserKeyRowGWTDTO.class,
                 SshIssuedKeyGWTDTO.class,
@@ -124,6 +162,10 @@ public class GwtRpcNativeConfiguration {
                 RelayAllowRowGWTDTO.class,
                 RelayQueryRowGWTDTO.class,
                 RelayTcpSessionRowGWTDTO.class,
+                SitesPageGWTDTO.class,
+                SiteRowGWTDTO.class,
+                SiteHeaderRowGWTDTO.class,
+                SiteCertificateSourceGWT.class,
                 UserConnectionRowGWTDTO.class,
                 UpstreamProxyTypeGWT.class,
                 OutboundSettingsGWTDTO.class,
@@ -169,6 +211,28 @@ public class GwtRpcNativeConfiguration {
                 HashSet_ServerCustomFieldSerializer.class
         };
 
+        private static final Class<?>[] RPC_ENDPOINTS = {
+                DashboardService.class,
+                DashboardServiceImpl.class,
+                UsersService.class,
+                UsersServiceImpl.class,
+                SettingsService.class,
+                SettingsServiceImpl.class,
+                UpstreamService.class,
+                UpstreamServiceImpl.class,
+                HttpRequestHeadersService.class,
+                HttpRequestHeadersServiceImpl.class,
+                EncryptionService.class,
+                EncryptionServiceImpl.class,
+                SftpService.class,
+                SftpServiceImpl.class,
+                RelayService.class,
+                RelayServiceImpl.class,
+                FilesService.class,
+                FilesServiceImpl.class,
+                GwtRemoteServiceServlet.class
+        };
+
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             for (Class<?> type : REFLECTION_TYPES) {
@@ -186,23 +250,29 @@ public class GwtRpcNativeConfiguration {
             registerTypeName(hints,
                     "com.google.gwt.user.server.rpc.core.java.util.Collections$SingletonList_ServerCustomFieldSerializer");
 
-            for (Method method : AdminService.class.getMethods()) {
-                if (method.getDeclaringClass() == Object.class) {
-                    continue;
-                }
-                hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
-            }
-            for (Method method : AdminServiceImpl.class.getDeclaredMethods()) {
-                if (method.getName().startsWith("$") || method.getName().contains("jacoco")) {
-                    continue;
-                }
-                hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
+            for (Class<?> type : RPC_ENDPOINTS) {
+                registerRpcMethods(hints, type);
             }
 
             hints.resources().registerPattern("static/proxyAdmin/*");
             hints.resources().registerPattern("static/proxyAdmin/**");
             hints.resources().registerPattern("static/icons/*");
             hints.resources().registerPattern("static/icons/**");
+        }
+
+        private static void registerRpcMethods(RuntimeHints hints, Class<?> type) {
+            for (Method method : type.getMethods()) {
+                if (method.getDeclaringClass() == Object.class) {
+                    continue;
+                }
+                hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
+            }
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getName().startsWith("$") || method.getName().contains("jacoco")) {
+                    continue;
+                }
+                hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
+            }
         }
 
         private static void registerTypeName(RuntimeHints hints, String className) {

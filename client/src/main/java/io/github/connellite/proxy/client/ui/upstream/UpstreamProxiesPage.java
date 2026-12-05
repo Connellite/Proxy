@@ -71,7 +71,7 @@ public class UpstreamProxiesPage extends Composite {
         clear.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getRpc().clearUpstreamProxySelection(voidReload(text.usingDirect()));
+                shell.getUpstream().clearUpstreamProxySelection(voidReload(text.usingDirect()));
             }
         });
         Button create = new Button(text.addUpstream());
@@ -111,7 +111,7 @@ public class UpstreamProxiesPage extends Composite {
         save.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getRpc().saveOutboundSettings(collectOutbound(), voidReload(AppMessages.UPSTREAM.outboundSaved()));
+                shell.getUpstream().saveOutboundSettings(collectOutbound(), voidReload(AppMessages.UPSTREAM.outboundSaved()));
             }
         });
         FlowPanel saveRow = Forms.formActions(save);
@@ -231,7 +231,7 @@ public class UpstreamProxiesPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getUpstreamProxies(new AsyncCallback<>() {
+        shell.getUpstream().getUpstreamProxies(new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -307,7 +307,7 @@ public class UpstreamProxiesPage extends Composite {
             select.addClickHandler(new ClickHandler() {
                 @Override
                 public void onClick(ClickEvent event) {
-                    shell.getRpc().selectUpstreamProxy(proxy.getId(),
+                    shell.getUpstream().selectUpstreamProxy(proxy.getId(),
                             voidReload(AppMessages.UPSTREAM.upstreamSelected(proxy.getName())));
                 }
             });
@@ -328,7 +328,7 @@ public class UpstreamProxiesPage extends Composite {
             @Override
             public void onClick(ClickEvent event) {
                 if (Window.confirm(AppMessages.UPSTREAM.deleteConfirm(proxy.getName()))) {
-                    shell.getRpc().deleteUpstreamProxy(proxy.getId(), voidReload(AppMessages.UPSTREAM.deleted()));
+                    shell.getUpstream().deleteUpstreamProxy(proxy.getId(), voidReload(AppMessages.UPSTREAM.deleted()));
                 }
             }
         });

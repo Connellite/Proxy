@@ -21,13 +21,21 @@ import io.github.connellite.proxy.client.ui.encryption.EncryptionPage;
 import io.github.connellite.proxy.client.ui.relay.RelayPage;
 import io.github.connellite.proxy.client.ui.settings.SettingsPage;
 import io.github.connellite.proxy.client.ui.sftp.SftpPage;
-import io.github.connellite.proxy.client.ui.stripheaders.HttpStripHeadersPage;
+import io.github.connellite.proxy.client.ui.requestheaders.HttpRequestHeadersPage;
 import io.github.connellite.proxy.client.ui.upstream.UpstreamProxiesPage;
 import io.github.connellite.proxy.client.ui.upstream.UpstreamProxyFormPage;
 import io.github.connellite.proxy.client.ui.users.SshAccessPage;
 import io.github.connellite.proxy.client.ui.users.UserFormPage;
-import io.github.connellite.proxy.client.rpc.AdminServiceAsync;
+import io.github.connellite.proxy.client.rpc.dashboard.DashboardServiceAsync;
 import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
+import io.github.connellite.proxy.client.rpc.encryption.EncryptionServiceAsync;
+import io.github.connellite.proxy.client.rpc.files.FilesServiceAsync;
+import io.github.connellite.proxy.client.rpc.relay.RelayServiceAsync;
+import io.github.connellite.proxy.client.rpc.requestheaders.HttpRequestHeadersServiceAsync;
+import io.github.connellite.proxy.client.rpc.settings.SettingsServiceAsync;
+import io.github.connellite.proxy.client.rpc.sftp.SftpServiceAsync;
+import io.github.connellite.proxy.client.rpc.upstream.UpstreamServiceAsync;
+import io.github.connellite.proxy.client.rpc.users.UsersServiceAsync;
 import io.github.connellite.proxy.client.ui.users.UsersPage;
 import io.github.connellite.proxy.client.util.AutoRefresh;
 import lombok.Getter;
@@ -38,7 +46,23 @@ import java.util.List;
 public class AppShell extends Composite {
 
     @Getter
-    private final AdminServiceAsync rpc;
+    private final DashboardServiceAsync dashboard;
+    @Getter
+    private final UsersServiceAsync users;
+    @Getter
+    private final SettingsServiceAsync settings;
+    @Getter
+    private final UpstreamServiceAsync upstream;
+    @Getter
+    private final HttpRequestHeadersServiceAsync requestHeaders;
+    @Getter
+    private final EncryptionServiceAsync encryption;
+    @Getter
+    private final SftpServiceAsync sftp;
+    @Getter
+    private final RelayServiceAsync relay;
+    @Getter
+    private final FilesServiceAsync files;
     private final SimplePanel content = new SimplePanel();
     private final Label flash = new Label();
     private Anchor sftpLink;
@@ -52,8 +76,24 @@ public class AppShell extends Composite {
         SafeHtml link(String text);
     }
 
-    public AppShell(AdminServiceAsync rpc) {
-        this.rpc = rpc;
+    public AppShell(DashboardServiceAsync dashboard,
+                    UsersServiceAsync users,
+                    SettingsServiceAsync settings,
+                    UpstreamServiceAsync upstream,
+                    HttpRequestHeadersServiceAsync requestHeaders,
+                    EncryptionServiceAsync encryption,
+                    SftpServiceAsync sftp,
+                    RelayServiceAsync relay,
+                    FilesServiceAsync files) {
+        this.dashboard = dashboard;
+        this.users = users;
+        this.settings = settings;
+        this.upstream = upstream;
+        this.requestHeaders = requestHeaders;
+        this.encryption = encryption;
+        this.sftp = sftp;
+        this.relay = relay;
+        this.files = files;
 
         FlowPanel root = new FlowPanel();
         root.setStyleName("app-shell");
@@ -106,12 +146,12 @@ public class AppShell extends Composite {
                 showUpstreamProxies();
             }
         }));
-        nav.add(navLink(text.navStripHeaders(), new ClickHandler() {
+        nav.add(navLink(text.navRequestHeaders(), new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
                 event.preventDefault();
                 clearFlash();
-                showHttpStripHeaders();
+                showHttpRequestHeaders();
             }
         }));
         nav.add(navLink(text.navEncryption(), new ClickHandler() {
@@ -177,7 +217,7 @@ public class AppShell extends Composite {
 
     /** Re-reads settings and greys out the SFTP section while the SSH proxy is disabled. */
     public void refreshNavState() {
-        rpc.getSettings(new AsyncCallback<SettingsGWTDTO>() {
+        settings.getSettings(new AsyncCallback<SettingsGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 // keep the current state; pages report their own RPC errors
@@ -251,9 +291,9 @@ public class AppShell extends Composite {
         content.setWidget(new UpstreamProxyFormPage(this, id));
     }
 
-    public void showHttpStripHeaders() {
+    public void showHttpRequestHeaders() {
         stopRefresh();
-        content.setWidget(new HttpStripHeadersPage(this));
+        content.setWidget(new HttpRequestHeadersPage(this));
     }
 
     public void showEncryption() {

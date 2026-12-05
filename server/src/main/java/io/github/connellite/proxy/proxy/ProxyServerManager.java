@@ -10,12 +10,13 @@ import io.github.connellite.proxy.proxy.socks.SocksProxyServer;
 import io.github.connellite.proxy.proxy.ssh.SshProxyServer;
 import io.github.connellite.proxy.dns.server.DnsRuntime;
 import io.github.connellite.proxy.dns.relay.tcp.TcpRuntime;
-import io.github.connellite.proxy.service.HttpStripHeaderService;
+import io.github.connellite.proxy.service.HttpRequestHeaderService;
 import io.github.connellite.proxy.service.ProxyAllowCatalog;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.UserConnectionLog;
+import io.github.connellite.proxy.site.SiteRuntime;
 import io.netty.handler.ssl.SslContext;
 #if SPRING_BOOT_3
 import jakarta.annotation.PreDestroy;
@@ -44,6 +45,7 @@ public class ProxyServerManager implements ApplicationRunner {
     private final DnsRuntime dnsRuntime;
     private final ProxyAllowCatalog allowCatalog;
     private final TcpRuntime tcpRuntime;
+    private final SiteRuntime siteRuntime;
     private final HttpProxyServerInstance httpServer;
     private final HttpsProxyServerInstance httpsServer;
 
@@ -59,8 +61,9 @@ public class ProxyServerManager implements ApplicationRunner {
                               SshProxyServer sshProxyServer,
                               DnsRuntime dnsRuntime,
                               TcpRuntime tcpRuntime,
+                              SiteRuntime siteRuntime,
                               OutboundConnector outboundConnector,
-                              HttpStripHeaderService stripHeaderService,
+                              HttpRequestHeaderService requestHeaderService,
                               UserConnectionLog connectionLog,
                               ProxyAllowCatalog allowCatalog) {
         this.settingsService = settingsService;
@@ -70,11 +73,12 @@ public class ProxyServerManager implements ApplicationRunner {
         this.sshProxyServer = sshProxyServer;
         this.dnsRuntime = dnsRuntime;
         this.tcpRuntime = tcpRuntime;
+        this.siteRuntime = siteRuntime;
         this.allowCatalog = allowCatalog;
         this.httpServer = new HttpProxyServerInstance(
-                authService, metrics, properties, outboundConnector, stripHeaderService, connectionLog, allowCatalog);
+                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog);
         this.httpsServer = new HttpsProxyServerInstance(
-                authService, metrics, properties, outboundConnector, stripHeaderService, connectionLog, allowCatalog);
+                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog);
     }
 
     @Override
@@ -108,6 +112,7 @@ public class ProxyServerManager implements ApplicationRunner {
         startListener("DoH3", true, errors, dnsRuntime::restartDoh3);
         startListener("DoT", true, errors, dnsRuntime::restartDot);
         startListener("DoQ", true, errors, dnsRuntime::restartDoq);
+        startListener("HTTPS sites", true, errors, siteRuntime::restart);
         if (errors.length() > 0) {
             lastError = errors.toString();
         }
@@ -161,6 +166,7 @@ public class ProxyServerManager implements ApplicationRunner {
         sshProxyServer.stop();
         dnsRuntime.stop();
         tcpRuntime.stop();
+        siteRuntime.stop();
         metrics.resetActiveConnections();
     }
 }

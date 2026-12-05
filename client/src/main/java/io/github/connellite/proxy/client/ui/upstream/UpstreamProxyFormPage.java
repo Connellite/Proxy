@@ -106,7 +106,7 @@ public class UpstreamProxyFormPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getUpstreamProxyForm(editId, new AsyncCallback<UpstreamProxyFormGWTDTO>() {
+        shell.getUpstream().getUpstreamProxyForm(editId, new AsyncCallback<UpstreamProxyFormGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -158,9 +158,9 @@ public class UpstreamProxyFormPage extends Composite {
         };
 
         if (creating) {
-            shell.getRpc().createUpstreamProxy(form, callback);
+            shell.getUpstream().createUpstreamProxy(form, callback);
         } else {
-            shell.getRpc().updateUpstreamProxy(form, callback);
+            shell.getUpstream().updateUpstreamProxy(form, callback);
         }
     }
 

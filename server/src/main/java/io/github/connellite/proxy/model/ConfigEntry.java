@@ -45,6 +45,13 @@ public class ConfigEntry {
     public static final String ACME_HTTP_BIND_HOST = "acme_http_bind_host";
     public static final String ACME_RENEW_WITHIN_DAYS = "acme_renew_within_days";
     public static final String ACME_ACCOUNT_URL = "acme_account_url";
+    public static final String SELF_SIGNED_ENABLED = "self_signed_enabled";
+    public static final String SELF_SIGNED_COUNTRY = "self_signed_country";
+    public static final String SELF_SIGNED_STATE = "self_signed_state";
+    public static final String SELF_SIGNED_LOCALITY = "self_signed_locality";
+    public static final String SELF_SIGNED_ORGANIZATION = "self_signed_organization";
+    public static final String SELF_SIGNED_UNIT = "self_signed_unit";
+    public static final String SELF_SIGNED_EMAIL = "self_signed_email";
     public static final String SOCKS_ENABLED = "socks_enabled";
     public static final String SOCKS_BIND_HOST = "socks_bind_host";
     public static final String SOCKS_PORT = "socks_port";
@@ -94,6 +101,9 @@ public class ConfigEntry {
     public static final String RELAY_DOH3_PORT = "relay_doh3_port";
     public static final String RELAY_ADVERTISED_ADDRESS = "relay_advertised_address";
     public static final String RELAY_UPSTREAM_RESOLVER = "relay_upstream_resolver";
+    public static final String SITE_ENABLED = "site_enabled";
+    public static final String SITE_BIND_HOST = "site_bind_host";
+    public static final String SITE_PORT = "site_port";
     /** Outbound IP TTL (0 = OS default, 1–255 = override on proxy→direct/upstream sockets). */
     public static final String OUTBOUND_TTL = "outbound_ttl";
     public static final String CLIENT_HELLO_SPLIT_TUNNEL_ENABLED = "client_hello_split_tunnel_enabled";

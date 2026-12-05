@@ -252,7 +252,7 @@ public class SettingsPage extends Composite {
     }
 
     private void saveAllow() {
-        shell.getRpc().saveProxyAllow(allowInput.getText(), new AsyncCallback<Void>() {
+        shell.getSettings().saveProxyAllow(allowInput.getText(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -271,7 +271,7 @@ public class SettingsPage extends Composite {
         if (id == null) {
             return;
         }
-        shell.getRpc().deleteProxyAllow(id, new AsyncCallback<Void>() {
+        shell.getSettings().deleteProxyAllow(id, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -286,7 +286,7 @@ public class SettingsPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getSettings(new AsyncCallback<SettingsGWTDTO>() {
+        shell.getSettings().getSettings(new AsyncCallback<SettingsGWTDTO>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -325,7 +325,7 @@ public class SettingsPage extends Composite {
     }
 
     private void saveSettings() {
-        shell.getRpc().saveSettings(collectSettings(), new AsyncCallback<Void>() {
+        shell.getSettings().saveSettings(collectSettings(), new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -341,7 +341,7 @@ public class SettingsPage extends Composite {
     }
 
     private void restartProxy() {
-        shell.getRpc().restartProxy(new AsyncCallback<Void>() {
+        shell.getSettings().restartProxy(new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -360,7 +360,7 @@ public class SettingsPage extends Composite {
         dto.setCurrentPassword(currentPassword.getText());
         dto.setNewPassword(newPassword.getText());
         dto.setConfirmPassword(confirmPassword.getText());
-        shell.getRpc().changePassword(dto, new AsyncCallback<Void>() {
+        shell.getSettings().changePassword(dto, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -385,7 +385,7 @@ public class SettingsPage extends Composite {
     private void saveAdminUiLockout() {
         Integer attempts = adminUiLockoutAttempts.getIntValue();
         Integer minutes = adminUiLockoutMinutes.getIntValue();
-        shell.getRpc().saveAdminUiLockout(
+        shell.getSettings().saveAdminUiLockout(
                 Boolean.TRUE.equals(adminUiLockoutEnabled.getValue()),
                 attempts == null ? 0 : attempts,
                 minutes == null ? 0 : minutes,

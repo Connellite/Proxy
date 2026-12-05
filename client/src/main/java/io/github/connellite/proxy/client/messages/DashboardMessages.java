@@ -59,6 +59,9 @@ public interface DashboardMessages extends Messages {
     @Key("statTcpRelay")
     String statTcpRelay();
 
+    @Key("statSites")
+    String statSites();
+
     @Key("statDoh")
     String statDoh();
 

@@ -76,7 +76,7 @@ public class SftpPage extends Composite {
     }
 
     private void load() {
-        shell.getRpc().getSftpAccess(new AsyncCallback<>() {
+        shell.getSftp().getSftpAccess(new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -166,7 +166,7 @@ public class SftpPage extends Composite {
         browse.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                new DirectoryPickerDialog(shell.getRpc(), folder.getText(), new DirectoryPickerDialog.Callback() {
+                new DirectoryPickerDialog(shell.getFiles(), folder.getText(), new DirectoryPickerDialog.Callback() {
                     @Override
                     public void onSelected(String path) {
                         folder.setText(path);
@@ -202,7 +202,7 @@ public class SftpPage extends Composite {
     }
 
     private void remove(final String userId) {
-        shell.getRpc().removeSftpAccess(userId, new AsyncCallback<Void>() {
+        shell.getSftp().removeSftpAccess(userId, new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -218,7 +218,7 @@ public class SftpPage extends Composite {
 
     private void save(final String userId, String path, final boolean readOnly) {
         final boolean clearing = path == null || path.trim().isEmpty();
-        shell.getRpc().saveSftpAccess(userId, path, readOnly, new AsyncCallback<>() {
+        shell.getSftp().saveSftpAccess(userId, path, readOnly, new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);

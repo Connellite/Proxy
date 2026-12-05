@@ -58,6 +58,22 @@ public class AppSettings {
     /** Account location at the current directory. Not shown in the admin UI. */
     private String acmeAccountUrl;
 
+    /** When true, the server generates a self-signed certificate for the server name. Excludes ACME. */
+    private boolean selfSignedEnabled = false;
+
+    /** Optional subject fields of the self-signed certificate; the common name is the server name. */
+    private String selfSignedCountry;
+
+    private String selfSignedState;
+
+    private String selfSignedLocality;
+
+    private String selfSignedOrganization;
+
+    private String selfSignedUnit;
+
+    private String selfSignedEmail;
+
     private boolean socksEnabled = false;
 
     private String socksBindHost = "0.0.0.0";
@@ -169,6 +185,13 @@ public class AppSettings {
     private String relayAdvertisedAddress;
 
     private String relayUpstreamResolver = "1.1.1.1:53";
+
+    /** Listener for published sites: TLS with each name's certificate, then HTTP to the upstream. */
+    private boolean siteEnabled = false;
+
+    private String siteBindHost = "0.0.0.0";
+
+    private int sitePort = 443;
 
     /**
      * IP TTL / IPv6 hop limit on sockets this proxy opens toward the internet or an upstream.

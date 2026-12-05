@@ -140,13 +140,15 @@ public class DnsServer implements ServerListener {
             queryLog.record(client, protocol, name, type, "SERVFAIL", "SERVFAIL", started);
             return true;
         }
-        InetAddress address = route.getMode() == RelayRouteMode.RELAY ? relayAddress : route.getAnswerAddress();
+        InetAddress address = route.getMode().answersWithThisServer() ? relayAddress : route.getAnswerAddress();
         boolean answered = decision == DnsAnswers.ANSWER && address != null;
         send.accept(synthetic(message, question, answered ? address : null));
         if (!answered) {
             queryLog.record(client, protocol, name, type, "No data", "NOERROR", started);
         } else if (route.getMode() == RelayRouteMode.RELAY) {
             queryLog.record(client, protocol, name, type, "Relay", address.getHostAddress(), started);
+        } else if (route.getMode() == RelayRouteMode.HTTPS) {
+            queryLog.record(client, protocol, name, type, "Site", address.getHostAddress(), started);
         } else {
             queryLog.record(client, protocol, name, type, "Address", address.getHostAddress(), started);
         }
