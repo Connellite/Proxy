@@ -3,6 +3,7 @@ package io.github.connellite.proxy.client.rpc.dashboard;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 
 public interface DashboardServiceAsync {
@@ -12,4 +13,6 @@ public interface DashboardServiceAsync {
     void getDashboardDns(AsyncCallback<DashboardDnsGWTDTO> callback);
 
     void getDashboardHost(AsyncCallback<DashboardHostGWTDTO> callback);
+
+    void getDashboardJvm(AsyncCallback<DashboardJvmGWTDTO> callback);
 }

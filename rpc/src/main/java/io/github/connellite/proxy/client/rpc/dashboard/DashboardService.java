@@ -4,6 +4,7 @@ import com.google.gwt.user.client.rpc.RemoteService;
 import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 
 @RemoteServiceRelativePath("rpc/dashboard")
@@ -14,4 +15,6 @@ public interface DashboardService extends RemoteService {
     DashboardDnsGWTDTO getDashboardDns();
 
     DashboardHostGWTDTO getDashboardHost();
+
+    DashboardJvmGWTDTO getDashboardJvm();
 }

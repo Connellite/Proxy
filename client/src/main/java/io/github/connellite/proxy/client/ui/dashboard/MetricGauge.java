@@ -1,43 +1,76 @@
 package io.github.connellite.proxy.client.ui.dashboard;
 
 import com.google.gwt.canvas.client.Canvas;
+import com.google.gwt.core.client.Callback;
 import com.google.gwt.core.client.JavaScriptObject;
+import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Label;
 
+import java.util.ArrayList;
+
 /** One doughnut ring: percent in the centre, caption under the canvas. */
-public class HostMetricGauge extends Composite {
+public class MetricGauge extends Composite {
 
     private static final int SIZE = 132;
+    private static final ArrayList<Runnable> CHART_WAITERS = new ArrayList<Runnable>();
+    private static boolean chartLoading;
 
     private final Canvas canvas = Canvas.createIfSupported();
     private final Label value = new Label();
     private final Label caption = new Label();
     private JavaScriptObject chart;
 
-    public HostMetricGauge() {
+    public MetricGauge() {
         FlowPanel root = new FlowPanel();
-        root.setStyleName("host-gauge");
+        root.setStyleName("gauge");
         FlowPanel ring = new FlowPanel();
-        ring.setStyleName("host-gauge-ring");
+        ring.setStyleName("gauge-ring");
         if (canvas != null) {
             canvas.setCoordinateSpaceWidth(SIZE);
             canvas.setCoordinateSpaceHeight(SIZE);
             canvas.setPixelSize(SIZE, SIZE);
             ring.add(canvas);
         }
-        value.setStyleName("host-gauge-value");
+        value.setStyleName("gauge-value");
         ring.add(value);
-        caption.setStyleName("host-gauge-caption muted");
+        caption.setStyleName("gauge-caption muted");
         root.add(ring);
         root.add(caption);
         initWidget(root);
     }
 
-    static boolean libraryPresent() {
-        return chartPresent();
+    /** Runs {@code ready} once Chart.js is in the window. A second caller waits on the same load. */
+    static void whenReady(final Runnable ready) {
+        if (chartPresent()) {
+            ready.run();
+            return;
+        }
+        CHART_WAITERS.add(ready);
+        if (chartLoading) {
+            return;
+        }
+        chartLoading = true;
+        ScriptInjector.fromUrl("/js/chart.umd.min.js")
+                .setWindow(ScriptInjector.TOP_WINDOW)
+                .setCallback(new Callback<Void, Exception>() {
+                    @Override
+                    public void onFailure(Exception reason) {
+                        chartLoading = false;
+                    }
+
+                    @Override
+                    public void onSuccess(Void result) {
+                        chartLoading = false;
+                        for (int i = 0; i < CHART_WAITERS.size(); i++) {
+                            CHART_WAITERS.get(i).run();
+                        }
+                        CHART_WAITERS.clear();
+                    }
+                })
+                .inject();
     }
 
     public void update(double percent, String text) {

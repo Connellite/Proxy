@@ -1,15 +1,15 @@
 package io.github.connellite.proxy.client.ui.dashboard;
 
-import com.google.gwt.core.client.Callback;
-import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
+import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.DashboardMessages;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
 import io.github.connellite.proxy.client.ui.AppShell;
+import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.Formatters;
 import io.github.connellite.proxy.client.util.Rpc;
 
@@ -17,10 +17,10 @@ import io.github.connellite.proxy.client.util.Rpc;
 public class DashboardHostPage extends Composite {
 
     private final AppShell shell;
-    private final HostMetricGauge cpu = new HostMetricGauge();
-    private final HostMetricGauge ram = new HostMetricGauge();
-    private final HostMetricGauge swap = new HostMetricGauge();
-    private final HostMetricGauge storage = new HostMetricGauge();
+    private final MetricGauge cpu = new MetricGauge();
+    private final MetricGauge ram = new MetricGauge();
+    private final MetricGauge swap = new MetricGauge();
+    private final MetricGauge storage = new MetricGauge();
     private final Label proxyUptime = new Label();
     private final Label osUptime = new Label();
     private final Label load = new Label();
@@ -31,23 +31,31 @@ public class DashboardHostPage extends Composite {
     public DashboardHostPage(AppShell shell) {
         this.shell = shell;
         FlowPanel root = new FlowPanel();
-        root.setStyleName("host-metrics");
+        root.setStyleName("metrics");
+        DashboardMessages text = AppMessages.DASHBOARD;
+        root.add(new HTML(UiTemplates.HEADINGS.h2(text.sectionSystem())));
         FlowPanel gauges = new FlowPanel();
-        gauges.setStyleName("host-gauges");
+        gauges.setStyleName("gauges");
         gauges.add(cpu);
         gauges.add(ram);
         gauges.add(swap);
         gauges.add(storage);
         FlowPanel pills = new FlowPanel();
-        pills.setStyleName("host-pills");
-        DashboardMessages text = AppMessages.DASHBOARD;
+        pills.setStyleName("pills");
         pills.add(pill(text.hostUptime(), proxyUptime, osUptime));
         pills.add(pill(text.hostLoad(), load));
         pills.add(pill(text.hostUsage(), rss, threads));
         root.add(gauges);
         root.add(pills);
         initWidget(root);
-        loadChart();
+        MetricGauge.whenReady(new Runnable() {
+            @Override
+            public void run() {
+                if (pending != null) {
+                    apply(pending);
+                }
+            }
+        });
     }
 
     public void refresh() {
@@ -63,27 +71,6 @@ public class DashboardHostPage extends Composite {
                 apply(dto);
             }
         });
-    }
-
-    private void loadChart() {
-        if (HostMetricGauge.libraryPresent()) {
-            return;
-        }
-        ScriptInjector.fromUrl("/js/chart.umd.min.js")
-                .setWindow(ScriptInjector.TOP_WINDOW)
-                .setCallback(new Callback<Void, Exception>() {
-                    @Override
-                    public void onFailure(Exception reason) {
-                    }
-
-                    @Override
-                    public void onSuccess(Void result) {
-                        if (pending != null) {
-                            apply(pending);
-                        }
-                    }
-                })
-                .inject();
     }
 
     private void apply(DashboardHostGWTDTO dto) {
@@ -117,12 +104,12 @@ public class DashboardHostPage extends Composite {
 
     private static FlowPanel pill(String title, Label... lines) {
         FlowPanel panel = new FlowPanel();
-        panel.setStyleName("host-pill");
+        panel.setStyleName("pill");
         Label heading = new Label(title);
-        heading.setStyleName("host-pill-title");
+        heading.setStyleName("pill-title");
         panel.add(heading);
         for (Label line : lines) {
-            line.setStyleName("host-pill-value");
+            line.setStyleName("pill-value");
             panel.add(line);
         }
         return panel;

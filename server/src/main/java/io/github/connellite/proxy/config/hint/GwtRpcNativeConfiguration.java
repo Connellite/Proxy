@@ -33,6 +33,7 @@ import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
@@ -140,6 +141,7 @@ public class GwtRpcNativeConfiguration {
                 DashboardProxyGWTDTO.class,
                 DashboardDnsGWTDTO.class,
                 DashboardHostGWTDTO.class,
+                DashboardJvmGWTDTO.class,
                 UsersPageGWTDTO.class,
                 UserRowGWTDTO.class,
                 UserFormGWTDTO.class,

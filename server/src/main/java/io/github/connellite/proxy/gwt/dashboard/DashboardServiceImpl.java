@@ -3,6 +3,7 @@ package io.github.connellite.proxy.gwt.dashboard;
 import io.github.connellite.proxy.client.rpc.dashboard.DashboardService;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.dns.DnsRelayRouteService;
 import io.github.connellite.proxy.dns.server.DnsServer;
@@ -15,6 +16,7 @@ import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.gwt.AdminRpcSupport;
 import io.github.connellite.proxy.host.HostSnapshot;
+import io.github.connellite.proxy.host.JvmMetricsService;
 import io.github.connellite.proxy.host.SystemMetricsService;
 import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
 import io.github.connellite.proxy.model.ProxyUser;
@@ -46,6 +48,7 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
     private final DoqServer relayDoqServer;
     private final SiteRuntime siteRuntime;
     private final SystemMetricsService systemMetricsService;
+    private final JvmMetricsService jvmMetricsService;
 
     @Override
     public DashboardProxyGWTDTO getDashboardProxy() {
@@ -141,5 +144,10 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         dto.setProcessRss(snapshot.getProcessRss());
         dto.setProcessThreads(snapshot.getProcessThreads());
         return dto;
+    }
+
+    @Override
+    public DashboardJvmGWTDTO getDashboardJvm() {
+        return jvmMetricsService.snapshot();
     }
 }

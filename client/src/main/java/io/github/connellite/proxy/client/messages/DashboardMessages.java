@@ -139,4 +139,49 @@ public interface DashboardMessages extends Messages {
 
     @Key("hostThreads")
     String hostThreads(int threads);
+
+    @Key("sectionSystem")
+    String sectionSystem();
+
+    @Key("sectionJvm")
+    String sectionJvm();
+
+    @Key("jvmHeap")
+    String jvmHeap(String used, String total);
+
+    @Key("jvmNonHeap")
+    String jvmNonHeap(String used, String total);
+
+    @Key("jvmMetaspace")
+    String jvmMetaspace(String used, String total);
+
+    @Key("jvmDirect")
+    String jvmDirect(String used, String total);
+
+    @Key("jvmUptime")
+    String jvmUptime();
+
+    @Key("jvmUptimeValue")
+    String jvmUptimeValue(String uptime);
+
+    @Key("jvmThreads")
+    String jvmThreads();
+
+    @Key("jvmThreadsLive")
+    String jvmThreadsLive(int count);
+
+    @Key("jvmThreadsDaemon")
+    String jvmThreadsDaemon(int count);
+
+    @Key("jvmThreadsPeak")
+    String jvmThreadsPeak(int count);
+
+    @Key("jvmGc")
+    String jvmGc();
+
+    @Key("jvmGcLine")
+    String jvmGcLine(String count, String time);
+
+    @Key("jvmClasses")
+    String jvmClasses(String loaded, String unloaded);
 }
