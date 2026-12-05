@@ -32,6 +32,7 @@ import io.github.connellite.proxy.client.rpc.users.UsersService;
 import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectoryListingGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DirectorySettingsGWTDTO;
@@ -138,6 +139,7 @@ public class GwtRpcNativeConfiguration {
                 AdminRpcException.class,
                 DashboardProxyGWTDTO.class,
                 DashboardDnsGWTDTO.class,
+                DashboardHostGWTDTO.class,
                 UsersPageGWTDTO.class,
                 UserRowGWTDTO.class,
                 UserFormGWTDTO.class,
@@ -258,6 +260,8 @@ public class GwtRpcNativeConfiguration {
             hints.resources().registerPattern("static/proxyAdmin/**");
             hints.resources().registerPattern("static/icons/*");
             hints.resources().registerPattern("static/icons/**");
+            hints.resources().registerPattern("static/js/*");
+            hints.resources().registerPattern("static/js/**");
         }
 
         private static void registerRpcMethods(RuntimeHints hints, Class<?> type) {

@@ -48,6 +48,23 @@ public final class Formatters {
         return bps < 0 ? AppMessages.COMMON.infinity() : formatRate(bps);
     }
 
+    /** Short duration such as {@code 17m} or {@code 2h 3m}. */
+    public static String formatUptime(long millis) {
+        long seconds = Math.max(0, millis) / 1000;
+        long minutes = seconds / 60;
+        long hours = minutes / 60;
+        long days = hours / 24;
+        minutes %= 60;
+        hours %= 24;
+        if (days > 0) {
+            return hours > 0 ? days + "d " + hours + "h" : days + "d";
+        }
+        if (hours > 0) {
+            return minutes > 0 ? hours + "h " + minutes + "m" : hours + "h";
+        }
+        return minutes + "m";
+    }
+
     public static String dash(String value) {
         return value == null || value.isEmpty() ? AppMessages.COMMON.dash() : value;
     }

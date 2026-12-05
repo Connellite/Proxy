@@ -106,4 +106,37 @@ public interface DashboardMessages extends Messages {
 
     @Key("emptyDnsListeners")
     String emptyDnsListeners();
+
+    @Key("hostCpu")
+    String hostCpu(int cores);
+
+    @Key("hostRam")
+    String hostRam(String used, String total);
+
+    @Key("hostSwap")
+    String hostSwap(String used, String total);
+
+    @Key("hostStorage")
+    String hostStorage(String used, String total);
+
+    @Key("hostUptime")
+    String hostUptime();
+
+    @Key("hostProxy")
+    String hostProxy(String uptime);
+
+    @Key("hostOs")
+    String hostOs(String uptime);
+
+    @Key("hostLoad")
+    String hostLoad();
+
+    @Key("hostUsage")
+    String hostUsage();
+
+    @Key("hostRss")
+    String hostRss(String bytes);
+
+    @Key("hostThreads")
+    String hostThreads(int threads);
 }

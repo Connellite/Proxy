@@ -2,6 +2,7 @@ package io.github.connellite.proxy.gwt.dashboard;
 
 import io.github.connellite.proxy.client.rpc.dashboard.DashboardService;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
 import io.github.connellite.proxy.dns.DnsRelayRouteService;
 import io.github.connellite.proxy.dns.server.DnsServer;
@@ -13,6 +14,8 @@ import io.github.connellite.proxy.dns.relay.tcp.TcpServer;
 import io.github.connellite.proxy.dns.upstream.UpstreamDnsEndpoint;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.gwt.AdminRpcSupport;
+import io.github.connellite.proxy.host.HostSnapshot;
+import io.github.connellite.proxy.host.SystemMetricsService;
 import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
 import io.github.connellite.proxy.model.ProxyUser;
 import io.github.connellite.proxy.model.RelayRoute;
@@ -42,6 +45,7 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
     private final DotServer relayDotServer;
     private final DoqServer relayDoqServer;
     private final SiteRuntime siteRuntime;
+    private final SystemMetricsService systemMetricsService;
 
     @Override
     public DashboardProxyGWTDTO getDashboardProxy() {
@@ -113,6 +117,29 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
                 UpstreamDnsEndpoint.Kind.DOT, publicHost, settings.getRelayDotPort()));
         dto.setDoqEndpoint(UpstreamDnsEndpoint.formatListener(
                 UpstreamDnsEndpoint.Kind.DOQ, publicHost, settings.getRelayDoqPort()));
+        return dto;
+    }
+
+    @Override
+    public DashboardHostGWTDTO getDashboardHost() {
+        HostSnapshot snapshot = systemMetricsService.snapshot();
+        DashboardHostGWTDTO dto = new DashboardHostGWTDTO();
+        dto.setAvailable(snapshot.isAvailable());
+        dto.setCpuPercent(snapshot.getCpuPercent());
+        dto.setLogicalProcessors(snapshot.getLogicalProcessors());
+        dto.setMemoryUsed(snapshot.getMemoryUsed());
+        dto.setMemoryTotal(snapshot.getMemoryTotal());
+        dto.setSwapUsed(snapshot.getSwapUsed());
+        dto.setSwapTotal(snapshot.getSwapTotal());
+        dto.setDiskUsed(snapshot.getDiskUsed());
+        dto.setDiskTotal(snapshot.getDiskTotal());
+        dto.setProcessUptimeMillis(snapshot.getProcessUptimeMillis());
+        dto.setOsUptimeSeconds(snapshot.getOsUptimeSeconds());
+        dto.setLoad1(snapshot.getLoad1());
+        dto.setLoad5(snapshot.getLoad5());
+        dto.setLoad15(snapshot.getLoad15());
+        dto.setProcessRss(snapshot.getProcessRss());
+        dto.setProcessThreads(snapshot.getProcessThreads());
         return dto;
     }
 }

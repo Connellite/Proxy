@@ -90,6 +90,54 @@ button:hover, .button:hover { filter: brightness(0.98); }
   color: var(--ink);
   border-bottom-color: var(--accent);
 }
+
+.host-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 1.1rem 1.25rem 1.2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.host-gauges, .host-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.host-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.host-gauge { text-align: center; }
+.host-gauge-ring {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+}
+.host-gauge-ring canvas { display: block; }
+.host-gauge-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  pointer-events: none;
+}
+.host-gauge-caption { margin: 0.35rem 0 0; font-size: 0.92rem; }
+.host-pill {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  background: #fff;
+}
+.host-pill-title { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+.host-pill-value { color: var(--accent); font-weight: 600; }
+@media (max-width: 800px) {
+  .host-gauges, .host-pills { grid-template-columns: 1fr 1fr; }
+}
 h1 { margin: 0 0 1rem; font-size: 1.7rem; }
 h2 { margin: 0 0 1rem; font-size: 1.15rem; }
 .muted, .hint { color: var(--muted); }

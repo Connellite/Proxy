@@ -44,7 +44,7 @@ public class SecurityConfig {
 #if SPRING_BOOT_3
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/icons/**", "/login").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(form -> form
                         .loginPage("/login")
@@ -65,7 +65,7 @@ public class SecurityConfig {
 #else
         http
                 .authorizeRequests()
-                .antMatchers("/css/**", "/icons/**", "/login").permitAll()
+                .antMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
                 .anyRequest().hasRole("ADMIN")
                 .and()
                 .formLogin()

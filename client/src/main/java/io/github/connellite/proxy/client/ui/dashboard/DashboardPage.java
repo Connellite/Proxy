@@ -12,9 +12,10 @@ import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.AutoRefresh;
 
-/** Dashboard shell with Proxy and DNS tabs. */
+/** Dashboard shell: host metrics, then Proxy and DNS tabs. */
 public class DashboardPage extends Composite {
 
+    private final DashboardHostPage hostPage;
     private final DashboardProxyPage proxyPage;
     private final DashboardDnsPage dnsPage;
     private final DashboardMessages text = AppMessages.DASHBOARD;
@@ -22,6 +23,7 @@ public class DashboardPage extends Composite {
     private final Anchor dnsTab = new Anchor(text.tabDns());
 
     public DashboardPage(AppShell shell) {
+        hostPage = new DashboardHostPage(shell);
         proxyPage = new DashboardProxyPage(shell);
         dnsPage = new DashboardDnsPage(shell);
 
@@ -60,6 +62,7 @@ public class DashboardPage extends Composite {
         tabs.add(dnsTab);
 
         root.add(header);
+        root.add(hostPage);
         root.add(tabs);
         root.add(proxyPage);
         root.add(dnsPage);
@@ -70,6 +73,7 @@ public class DashboardPage extends Composite {
     }
 
     private void load() {
+        hostPage.refresh();
         proxyPage.refresh();
         dnsPage.refresh();
     }
