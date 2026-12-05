@@ -465,6 +465,29 @@
                             <skip>true</skip>
                         </configuration>
                     </plugin>
+                    <!--
+                      A native image runs Hibernate with BytecodeProvider none, so a lazy association
+                      cannot build a proxy during a request. This rewrites entity class files after javac;
+                      the lazy load then goes through the interceptor already written into the class.
+                    -->
+                    <plugin>
+                        <groupId>org.hibernate.orm.tooling</groupId>
+                        <artifactId>hibernate-enhance-maven-plugin</artifactId>
+                        <version>6.6.45.Final</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>enhance</goal>
+                                </goals>
+                                <configuration>
+                                    <enableLazyInitialization>true</enableLazyInitialization>
+                                    <enableDirtyTracking>false</enableDirtyTracking>
+                                    <enableAssociationManagement>false</enableAssociationManagement>
+                                    <enableExtendedEnhancement>false</enableExtendedEnhancement>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <groupId>org.springframework.boot</groupId>
                         <artifactId>spring-boot-maven-plugin</artifactId>
