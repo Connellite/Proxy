@@ -10,16 +10,13 @@ import oshi.hardware.CentralProcessor;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 import oshi.hardware.VirtualMemory;
-import oshi.software.os.FileSystem;
-import oshi.software.os.OSFileStore;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OperatingSystem;
 
 import java.nio.charset.Charset;
-import java.nio.file.InvalidPathException;
+import java.nio.file.FileStore;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Locale;
 
 /** Reads CPU, memory, swap, the data-directory volume, load and the current process via OSHI. */
 @SuppressWarnings("ConstantValue")
@@ -74,9 +71,9 @@ public class SystemMetricsService {
             }
             fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory));
         }
+        fillDisk(snapshot);
         if (operatingSystem != null) {
             snapshot.setOsUptimeSeconds(SuppressExceptions.call(operatingSystem::getSystemUptime));
-            fillDisk(snapshot, operatingSystem);
             fillProcess(snapshot, operatingSystem);
         }
         return snapshot;
@@ -117,21 +114,16 @@ public class SystemMetricsService {
         snapshot.setSwapUsed(Math.max(0, Math.min(swapUsed, swapTotal)));
     }
 
-    private void fillDisk(HostSnapshot snapshot, OperatingSystem operatingSystem) {
-        FileSystem fileSystem = SuppressExceptions.call(operatingSystem::getFileSystem);
-        if (fileSystem == null) {
-            return;
-        }
-        List<OSFileStore> stores = SuppressExceptions.call(() -> fileSystem.getFileStores());
-        if (stores == null) {
-            return;
-        }
-        OSFileStore store = storeFor(dataDir, stores);
+    /**
+     * The volume that holds the data directory.
+     */
+    private void fillDisk(HostSnapshot snapshot) {
+        FileStore store = SuppressExceptions.call(() -> Files.getFileStore(dataDir));
         if (store == null) {
             return;
         }
-        long total = SuppressExceptions.call(store::getTotalSpace);
-        long usable = SuppressExceptions.call(store::getUsableSpace);
+        long total = SuppressExceptions.call(store::getTotalSpace, 0L);
+        long usable = SuppressExceptions.call(store::getUsableSpace, 0L);
         snapshot.setDiskTotal(Math.max(0, total));
         snapshot.setDiskUsed(total > usable ? total - usable : 0);
     }
@@ -155,39 +147,4 @@ public class SystemMetricsService {
         snapshot.setProcessThreads(Math.max(0, SuppressExceptions.call(process::getThreadCount)));
     }
 
-    /** The file store whose mount is the longest prefix of the data directory. */
-    private static OSFileStore storeFor(Path dataDir, List<OSFileStore> stores) {
-        Path dir = dataDir.toAbsolutePath().normalize();
-        OSFileStore best = null;
-        int bestLength = -1;
-        for (OSFileStore store : stores) {
-            String mount = store.getMount();
-            if (!covers(dir, mount)) {
-                continue;
-            }
-            int length = mount.length();
-            if (length > bestLength) {
-                best = store;
-                bestLength = length;
-            }
-        }
-        return best;
-    }
-
-    private static boolean covers(Path dir, String mount) {
-        if (mount == null || mount.isBlank()) {
-            return false;
-        }
-        try {
-            Path mountPath = Path.of(mount.trim()).toAbsolutePath().normalize();
-            if (dir.startsWith(mountPath)) {
-                return true;
-            }
-            String dirText = dir.toString().toLowerCase(Locale.ROOT);
-            String mountText = mountPath.toString().toLowerCase(Locale.ROOT);
-            return dirText.startsWith(mountText);
-        } catch (InvalidPathException ex) {
-            return false;
-        }
-    }
 }
