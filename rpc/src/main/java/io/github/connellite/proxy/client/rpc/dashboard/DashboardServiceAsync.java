@@ -15,4 +15,6 @@ public interface DashboardServiceAsync {
     void getDashboardHost(AsyncCallback<DashboardHostGWTDTO> callback);
 
     void getDashboardJvm(AsyncCallback<DashboardJvmGWTDTO> callback);
+
+    void isNativeImage(AsyncCallback<Boolean> callback);
 }

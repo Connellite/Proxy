@@ -2,6 +2,7 @@ package io.github.connellite.proxy.client.ui.dashboard;
 
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
+import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
@@ -11,12 +12,13 @@ import io.github.connellite.proxy.client.messages.DashboardMessages;
 import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.AutoRefresh;
+import io.github.connellite.proxy.client.util.Rpc;
 
 /** Dashboard shell: system metrics, JVM metrics, then Proxy and DNS tabs. */
 public class DashboardPage extends Composite {
 
     private final DashboardHostPage hostPage;
-    private final DashboardJvmPage jvmPage;
+    private DashboardJvmPage jvmPage;
     private final DashboardProxyPage proxyPage;
     private final DashboardDnsPage dnsPage;
     private final DashboardMessages text = AppMessages.DASHBOARD;
@@ -25,7 +27,6 @@ public class DashboardPage extends Composite {
 
     public DashboardPage(AppShell shell) {
         hostPage = new DashboardHostPage(shell);
-        jvmPage = new DashboardJvmPage(shell);
         proxyPage = new DashboardProxyPage(shell);
         dnsPage = new DashboardDnsPage(shell);
 
@@ -65,7 +66,6 @@ public class DashboardPage extends Composite {
 
         root.add(header);
         root.add(hostPage);
-        root.add(jvmPage);
         root.add(tabs);
         root.add(proxyPage);
         root.add(dnsPage);
@@ -73,11 +73,28 @@ public class DashboardPage extends Composite {
 
         showProxy();
         load();
+
+        shell.getDashboard().isNativeImage(new AsyncCallback<Boolean>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(Boolean nativeImage) {
+                if (nativeImage != null && nativeImage) {
+                    return;
+                }
+                jvmPage = new DashboardJvmPage(shell);
+                root.insert(jvmPage, root.getWidgetIndex(tabs));
+                jvmPage.refresh();
+            }
+        });
     }
 
     private void load() {
         hostPage.refresh();
-        jvmPage.refresh();
+        if (jvmPage != null) jvmPage.refresh();
         proxyPage.refresh();
         dnsPage.refresh();
     }

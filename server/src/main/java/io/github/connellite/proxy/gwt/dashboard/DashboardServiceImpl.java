@@ -26,6 +26,7 @@ import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.ProxyUserService;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.site.SiteRuntime;
+import io.github.connellite.proxy.util.RuntimeEnvironment;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -148,5 +149,10 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
     @Override
     public DashboardJvmGWTDTO getDashboardJvm() {
         return jvmMetricsService.snapshot();
+    }
+
+    @Override
+    public boolean isNativeImage() {
+        return RuntimeEnvironment.isNativeImage();
     }
 }
