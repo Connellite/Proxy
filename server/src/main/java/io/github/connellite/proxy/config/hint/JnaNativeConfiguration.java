@@ -24,8 +24,10 @@ import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
+import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -128,13 +130,45 @@ public class JnaNativeConfiguration {
             hints.jni().registerType(type, CATEGORIES);
             hints.reflection().registerType(type, CATEGORIES);
         }
-        hints.proxies().registerJdkProxy(Kernel32.class);
-        hints.proxies().registerJdkProxy(Psapi.class);
-        hints.proxies().registerJdkProxy(Advapi32.class);
-        hints.proxies().registerJdkProxy(LibC.class);
         hints.resources().registerPattern("com/sun/jna/**/*jnidispatch*");
         hints.resources().registerPattern("com/sun/jna/**");
         registerStructures(hints, classLoader);
+        registerLibraryProxies(hints, classLoader);
+    }
+
+    /**
+     * {@code Native.load} builds a JDK proxy of the library interface. The image must list each one;
+     * otherwise the first missing library, such as {@code Ole32}, aborts the call.
+     */
+    private static void registerLibraryProxies(RuntimeHints hints, ClassLoader classLoader) {
+        ClassLoader loader = classLoader != null ? classLoader : JnaNativeConfiguration.class.getClassLoader();
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
+            @Override
+            protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
+                AnnotationMetadata metadata = beanDefinition.getMetadata();
+                return metadata.isInterface() && metadata.isIndependent();
+            }
+        };
+        scanner.setResourceLoader(new DefaultResourceLoader(loader));
+        scanner.addIncludeFilter(new AssignableTypeFilter(Library.class));
+        for (String root : new String[] {"com.sun.jna", "oshi.jna"}) {
+            for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
+                String name = candidate.getBeanClassName();
+                if (name == null) {
+                    continue;
+                }
+                try {
+                    Class<?> type = Class.forName(name, false, loader);
+                    if (!type.isInterface() || type == Library.class || !Library.class.isAssignableFrom(type)) {
+                        continue;
+                    }
+                    hints.proxies().registerJdkProxy(type);
+                    hints.reflection().registerType(type, CATEGORIES);
+                } catch (Throwable ignored) {
+                    // A platform library that cannot be loaded on this JDK is skipped.
+                }
+            }
+        }
     }
 
     /**
