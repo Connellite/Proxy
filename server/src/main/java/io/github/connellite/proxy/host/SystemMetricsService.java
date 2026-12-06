@@ -12,6 +12,7 @@ import oshi.software.os.OSFileStore;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OperatingSystem;
 
+import java.nio.charset.Charset;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
@@ -21,6 +22,19 @@ import java.util.Locale;
 @Slf4j
 @Service
 public class SystemMetricsService {
+
+    static {
+        // JNA asks Charset.forName for native.encoding before it loads jnidispatch.
+        // A native image without that charset only logs a warning and then continues.
+        String encoding = System.getProperty("native.encoding");
+        if (encoding != null) {
+            try {
+                Charset.forName(encoding);
+            } catch (Exception ex) {
+                System.setProperty("native.encoding", "UTF-8");
+            }
+        }
+    }
 
     private final Path dataDir;
     private SystemInfo systemInfo;

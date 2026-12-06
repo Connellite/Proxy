@@ -545,8 +545,10 @@
                                 <buildArg>--add-opens=java.base/java.lang=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/java.util=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/sun.nio.ch=ALL-UNNAMED</buildArg>
-                                <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS,sun.security.util.Password$ConsoleHolder</buildArg>
+                                <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS,sun.security.util.Password$ConsoleHolder,com.sun.jna,oshi</buildArg>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+<!--                                 JNA reads native.encoding (Cp1251) while loading jnidispatch -->
+                                <buildArg>-H:+AddAllCharsets</buildArg>
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
 <!--                                 SunJGSS is not added automatically; without it GSSManager reports "Unsupported mechanism" for Kerberos https://github.com/oracle/graal/issues/5950 -->
                                 <buildArg>-H:AdditionalSecurityProviders=sun.security.jgss.SunProvider</buildArg>

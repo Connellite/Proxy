@@ -1,0 +1,140 @@
+package io.github.connellite.proxy.config.hint;
+
+#if SPRING_BOOT_3
+import com.sun.jna.Callback;
+import com.sun.jna.CallbackReference;
+import com.sun.jna.FromNativeConverter;
+import com.sun.jna.Function;
+import com.sun.jna.IntegerType;
+import com.sun.jna.JNIEnv;
+import com.sun.jna.Library;
+import com.sun.jna.Native;
+import com.sun.jna.NativeMapped;
+import com.sun.jna.Pointer;
+import com.sun.jna.PointerType;
+import com.sun.jna.Structure;
+import com.sun.jna.ToNativeConverter;
+import com.sun.jna.WString;
+import com.sun.jna.platform.linux.LibC;
+import com.sun.jna.platform.win32.Advapi32;
+import com.sun.jna.platform.win32.Guid;
+import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.Psapi;
+import org.springframework.aot.hint.MemberCategory;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.ImportRuntimeHints;
+
+import java.io.PrintStream;
+import java.lang.reflect.Method;
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.DoubleBuffer;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.nio.LongBuffer;
+import java.nio.ShortBuffer;
+
+/**
+ * JNA in a native image. {@code jnidispatch} calls {@code FindClass} during {@code JNI_OnLoad}
+ * before any library query. Without these classes the image dies with
+ * {@code JNA: Problems loading core IDs: java.lang.Class}.
+ * <p>
+ * Call {@link #register(RuntimeHints)} from another hint registrar that uses JNA.
+ */
+@Configuration
+@ImportRuntimeHints(JnaNativeConfiguration.Hints.class)
+public class JnaNativeConfiguration {
+
+    private static final MemberCategory[] CATEGORIES = {
+            MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
+            MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+            MemberCategory.INVOKE_PUBLIC_METHODS,
+            MemberCategory.INVOKE_DECLARED_METHODS,
+            MemberCategory.DECLARED_FIELDS,
+            MemberCategory.PUBLIC_FIELDS
+    };
+
+    private JnaNativeConfiguration() {
+    }
+
+    public static void register(RuntimeHints hints) {
+        Class<?>[] types = {
+                Object.class,
+                Class.class,
+                Method.class,
+                String.class,
+                Void.class,
+                Boolean.class,
+                Byte.class,
+                Character.class,
+                Short.class,
+                Integer.class,
+                Long.class,
+                Float.class,
+                Double.class,
+                Buffer.class,
+                ByteBuffer.class,
+                CharBuffer.class,
+                ShortBuffer.class,
+                IntBuffer.class,
+                LongBuffer.class,
+                FloatBuffer.class,
+                DoubleBuffer.class,
+                System.class,
+                PrintStream.class,
+                Native.class,
+                Native.ffi_callback.class,
+                Pointer.class,
+                PointerType.class,
+                Structure.class,
+                Structure.ByValue.class,
+                Structure.FFIType.class,
+                Structure.FFIType.FFITypes.class,
+                Callback.class,
+                CallbackReference.class,
+                CallbackReference.AttachOptions.class,
+                WString.class,
+                NativeMapped.class,
+                IntegerType.class,
+                JNIEnv.class,
+                FromNativeConverter.class,
+                ToNativeConverter.class,
+                Function.class,
+                Library.class,
+                Guid.class,
+                Guid.GUID.class,
+                Kernel32.class,
+                Psapi.class,
+                Advapi32.class,
+                LibC.class
+        };
+        for (Class<?> type : types) {
+            hints.jni().registerType(type, CATEGORIES);
+            hints.reflection().registerType(type, CATEGORIES);
+        }
+        hints.proxies().registerJdkProxy(Kernel32.class);
+        hints.proxies().registerJdkProxy(Psapi.class);
+        hints.proxies().registerJdkProxy(Advapi32.class);
+        hints.proxies().registerJdkProxy(LibC.class);
+        hints.resources().registerPattern("com/sun/jna/**/*jnidispatch*");
+        hints.resources().registerPattern("com/sun/jna/**");
+    }
+
+    static final class Hints implements RuntimeHintsRegistrar {
+
+        @Override
+        public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+            register(hints);
+        }
+    }
+}
+#else
+/** No-op placeholder for Spring Boot 2 builds. */
+public final class JnaNativeConfiguration {
+    private JnaNativeConfiguration() {
+    }
+}
+#endif
