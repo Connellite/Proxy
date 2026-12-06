@@ -22,6 +22,7 @@ import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.Psapi;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
@@ -91,11 +92,8 @@ public class JnaNativeConfiguration {
                 PointerType.class,
                 Structure.class,
                 Structure.ByValue.class,
-                Structure.FFIType.class,
-                Structure.FFIType.FFITypes.class,
                 Callback.class,
                 CallbackReference.class,
-                CallbackReference.AttachOptions.class,
                 WString.class,
                 NativeMapped.class,
                 IntegerType.class,
@@ -112,6 +110,16 @@ public class JnaNativeConfiguration {
                 LibC.class
         };
         for (Class<?> type : types) {
+            hints.jni().registerType(type, CATEGORIES);
+            hints.reflection().registerType(type, CATEGORIES);
+        }
+        // Package-private types jnidispatch looks up by name. They cannot be named as class literals.
+        for (String typeName : new String[] {
+                "com.sun.jna.Structure$FFIType",
+                "com.sun.jna.Structure$FFIType$FFITypes",
+                "com.sun.jna.CallbackReference$AttachOptions"
+        }) {
+            TypeReference type = TypeReference.of(typeName);
             hints.jni().registerType(type, CATEGORIES);
             hints.reflection().registerType(type, CATEGORIES);
         }
