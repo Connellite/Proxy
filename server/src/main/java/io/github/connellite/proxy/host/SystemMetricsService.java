@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.host;
 
+import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.util.SuppressExceptions;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -9,6 +10,7 @@ import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
+import oshi.hardware.NetworkIF;
 import oshi.hardware.VirtualMemory;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OperatingSystem;
@@ -17,6 +19,9 @@ import java.nio.charset.Charset;
 import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /** Reads CPU, memory, swap, the data-directory volume, load and the current process via OSHI. */
 @SuppressWarnings("ConstantValue")
@@ -37,13 +42,18 @@ public class SystemMetricsService {
     }
 
     private final Path dataDir;
+    private final SettingsService settingsService;
     @Getter(lazy = true)
     private final SystemInfo systemInfo = new SystemInfo();
     /** Previous CPU tick snapshot. The first sample has nothing to compare, so CPU stays at zero. */
     private long[] previousTicks;
+    private String previousNic = "";
+    private long previousNicBytes;
+    private long previousNicNanos;
 
-    public SystemMetricsService(@Qualifier("dataDir") Path dataDir) {
+    public SystemMetricsService(@Qualifier("dataDir") Path dataDir, SettingsService settingsService) {
         this.dataDir = dataDir;
+        this.settingsService = settingsService;
     }
 
     /**
@@ -70,6 +80,7 @@ public class SystemMetricsService {
                 fillLoad(snapshot, SuppressExceptions.call(() -> processor.getSystemLoadAverage(3)));
             }
             fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory));
+            fillNetwork(snapshot, hardware);
         }
         fillDisk(snapshot);
         if (operatingSystem != null) {
@@ -126,6 +137,82 @@ public class SystemMetricsService {
         long usable = SuppressExceptions.call(store::getUsableSpace, 0L);
         snapshot.setDiskTotal(Math.max(0, total));
         snapshot.setDiskUsed(total > usable ? total - usable : 0);
+    }
+
+    private void fillNetwork(HostSnapshot snapshot, HardwareAbstractionLayer hardware) {
+        List<NetworkIF> nics = SuppressExceptions.call(() -> hardware.getNetworkIFs(false));
+        if (nics == null || nics.isEmpty()) {
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (NetworkIF nic : nics) {
+            String name = nic.getName() == null ? "" : nic.getName();
+            names.add(name);
+            labels.add(adapterLabel(nic));
+        }
+        snapshot.setNetworkNames(names);
+        snapshot.setNetworkLabels(labels);
+        NetworkIF chosen = findNamed(nics, settingsService.networkInterfaceName());
+        if (chosen == null) {
+            chosen = firstAddressed(nics);
+        }
+        if (chosen == null) {
+            chosen = nics.get(0);
+        }
+        String name = chosen.getName() == null ? "" : chosen.getName();
+        snapshot.setSelectedNetworkInterface(name);
+        SuppressExceptions.call(chosen::updateAttributes);
+        long bytes = SuppressExceptions.call(chosen::getBytesRecv) + SuppressExceptions.call(chosen::getBytesSent);
+        long now = System.nanoTime();
+        if (Objects.equals(name, previousNic) && previousNicNanos > 0 && now > previousNicNanos) {
+            double seconds = (now - previousNicNanos) / 1_000_000_000.0;
+            long delta = Math.max(0, bytes - previousNicBytes);
+            long perSecond = seconds > 0 ? (long) (delta / seconds) : 0;
+            snapshot.setNetworkBytesPerSecond(perSecond);
+            long speed = SuppressExceptions.call(chosen::getSpeed);
+            if (speed > 0 && seconds > 0) {
+                double percent = (delta * 8.0) / seconds / speed * 100.0;
+                snapshot.setNetworkPercent(Math.max(0, Math.min(100, percent)));
+            }
+        }
+        previousNic = name;
+        previousNicBytes = bytes;
+        previousNicNanos = now;
+    }
+
+    private static NetworkIF findNamed(List<NetworkIF> nics, String saved) {
+        if (saved == null || saved.isEmpty()) {
+            return null;
+        }
+        for (NetworkIF nic : nics) {
+            if (saved.equals(nic.getName())) {
+                return nic;
+            }
+        }
+        return null;
+    }
+
+    private static NetworkIF firstAddressed(List<NetworkIF> nics) {
+        for (NetworkIF nic : nics) {
+            if (nic.getIfOperStatus() != NetworkIF.IfOperStatus.UP) {
+                continue;
+            }
+            String[] addresses = nic.getIPv4addr();
+            if (addresses != null && addresses.length > 0 && addresses[0] != null && !addresses[0].isEmpty()) {
+                return nic;
+            }
+        }
+        return null;
+    }
+
+    private static String adapterLabel(NetworkIF nic) {
+        String display = nic.getDisplayName();
+        String name = nic.getName() == null ? "" : nic.getName();
+        if (display == null || display.isEmpty() || display.equals(name)) {
+            return name;
+        }
+        return display + " (" + name + ")";
     }
 
     private static void fillLoad(HostSnapshot snapshot, double[] load) {

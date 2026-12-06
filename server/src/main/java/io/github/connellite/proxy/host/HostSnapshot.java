@@ -2,6 +2,9 @@ package io.github.connellite.proxy.host;
 
 import lombok.Getter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * One sample of host and process metrics. Load averages below zero mean the operating system
  * did not report them.
@@ -17,6 +20,11 @@ public final class HostSnapshot {
     private long swapTotal;
     private long diskUsed;
     private long diskTotal;
+    private double networkPercent;
+    private long networkBytesPerSecond;
+    private String selectedNetworkInterface = "";
+    private List<String> networkNames = new ArrayList<>();
+    private List<String> networkLabels = new ArrayList<>();
     private long processUptimeMillis;
     private long osUptimeSeconds;
     private double load1 = -1;
@@ -55,6 +63,26 @@ public final class HostSnapshot {
 
     void setDiskTotal(long diskTotal) {
         this.diskTotal = diskTotal;
+    }
+
+    void setNetworkPercent(double networkPercent) {
+        this.networkPercent = networkPercent;
+    }
+
+    void setNetworkBytesPerSecond(long networkBytesPerSecond) {
+        this.networkBytesPerSecond = networkBytesPerSecond;
+    }
+
+    void setSelectedNetworkInterface(String selectedNetworkInterface) {
+        this.selectedNetworkInterface = selectedNetworkInterface;
+    }
+
+    void setNetworkNames(List<String> networkNames) {
+        this.networkNames = networkNames;
+    }
+
+    void setNetworkLabels(List<String> networkLabels) {
+        this.networkLabels = networkLabels;
     }
 
     void setProcessUptimeMillis(long processUptimeMillis) {

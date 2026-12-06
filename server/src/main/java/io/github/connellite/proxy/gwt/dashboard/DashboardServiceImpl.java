@@ -143,7 +143,17 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         dto.setLoad15(snapshot.getLoad15());
         dto.setProcessRss(snapshot.getProcessRss());
         dto.setProcessThreads(snapshot.getProcessThreads());
+        dto.setNetworkPercent(snapshot.getNetworkPercent());
+        dto.setNetworkBytesPerSecond(snapshot.getNetworkBytesPerSecond());
+        dto.setSelectedNetworkInterface(snapshot.getSelectedNetworkInterface());
+        dto.setNetworkNames(snapshot.getNetworkNames());
+        dto.setNetworkLabels(snapshot.getNetworkLabels());
         return dto;
+    }
+
+    @Override
+    public void saveNetworkInterface(String name) {
+        settingsService.saveNetworkInterfaceName(name);
     }
 
     @Override

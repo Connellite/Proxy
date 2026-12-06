@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** One sample of host and process metrics for the dashboard. Load averages below zero are unavailable. */
 @Getter
 @Setter
@@ -19,6 +22,11 @@ public class DashboardHostGWTDTO implements IsSerializable {
     private long swapTotal;
     private long diskUsed;
     private long diskTotal;
+    private double networkPercent;
+    private long networkBytesPerSecond;
+    private String selectedNetworkInterface = "";
+    private List<String> networkNames = new ArrayList<>();
+    private List<String> networkLabels = new ArrayList<>();
     private long processUptimeMillis;
     private long osUptimeSeconds;
     private double load1 = -1;

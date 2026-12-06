@@ -105,8 +105,20 @@ button:hover, .button:hover { filter: brightness(0.98); }
 .metrics h2 { margin: 0; }
 .gauges, .pills {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
+}
+.gauges {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  justify-items: center;
+  align-items: start;
+}
+.gauge-select {
+  display: block;
+  width: 100%;
+  margin: 0.45rem auto 0;
+  max-width: 11rem;
+  text-align: center;
+  text-align-last: center;
 }
 .pills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gauge { text-align: center; }

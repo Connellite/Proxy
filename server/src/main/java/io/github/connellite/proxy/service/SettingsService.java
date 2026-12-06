@@ -97,6 +97,21 @@ public class SettingsService {
         return defaults;
     }
 
+    public String networkInterfaceName() {
+        return repository.findById(ConfigEntry.NETWORK_INTERFACE)
+                .map(entry -> StringUtils.trimToEmpty(entry.getValue()))
+                .orElse("");
+    }
+
+    @Transactional
+    public void saveNetworkInterfaceName(String name) {
+        String value = StringUtils.trimToEmpty(name);
+        ConfigEntry entry = repository.findById(ConfigEntry.NETWORK_INTERFACE)
+                .orElseGet(() -> new ConfigEntry(ConfigEntry.NETWORK_INTERFACE, value));
+        entry.setValue(value);
+        repository.save(entry);
+    }
+
     @Transactional
     public void addToLong(String key, long delta) {
         ConfigEntry entry = repository.findByIdForUpdate(key).orElseGet(() -> new ConfigEntry(key, "0"));

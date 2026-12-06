@@ -119,6 +119,9 @@ public interface DashboardMessages extends Messages {
     @Key("hostStorage")
     String hostStorage(String used, String total);
 
+    @Key("hostNetwork")
+    String hostNetwork(String rate);
+
     @Key("hostUptime")
     String hostUptime();
 

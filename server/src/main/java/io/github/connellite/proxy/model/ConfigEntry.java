@@ -116,6 +116,8 @@ public class ConfigEntry {
     public static final String ADMIN_UI_LOCKOUT_ENABLED = "admin_ui_lockout_enabled";
     public static final String ADMIN_UI_LOCKOUT_MAX_ATTEMPTS = "admin_ui_lockout_max_attempts";
     public static final String ADMIN_UI_LOCKOUT_MINUTES = "admin_ui_lockout_minutes";
+    /** OS interface name shown on the dashboard network ring. Empty until the operator picks one. */
+    public static final String NETWORK_INTERFACE = "network_interface";
     public static final String BYTES_UP_TOTAL = "bytes_up_total";
     public static final String BYTES_DOWN_TOTAL = "bytes_down_total";
 

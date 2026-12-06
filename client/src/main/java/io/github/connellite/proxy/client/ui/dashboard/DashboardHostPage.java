@@ -1,10 +1,13 @@
 package io.github.connellite.proxy.client.ui.dashboard;
 
+import com.google.gwt.event.dom.client.ChangeEvent;
+import com.google.gwt.event.dom.client.ChangeHandler;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
+import com.google.gwt.user.client.ui.ListBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.DashboardMessages;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
@@ -12,6 +15,8 @@ import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.Formatters;
 import io.github.connellite.proxy.client.util.Rpc;
+
+import java.util.List;
 
 /** Host rings and process cards shown above the dashboard tabs. */
 public class DashboardHostPage extends Composite {
@@ -21,6 +26,9 @@ public class DashboardHostPage extends Composite {
     private final MetricGauge ram = new MetricGauge();
     private final MetricGauge swap = new MetricGauge();
     private final MetricGauge storage = new MetricGauge();
+    private final MetricGauge network = new MetricGauge();
+    private final ListBox adapters = new ListBox();
+    private boolean fillingAdapters;
     private final Label proxyUptime = new Label();
     private final Label osUptime = new Label();
     private final Label load = new Label();
@@ -40,6 +48,21 @@ public class DashboardHostPage extends Composite {
         gauges.add(ram);
         gauges.add(swap);
         gauges.add(storage);
+        FlowPanel networkCell = new FlowPanel();
+        networkCell.setStyleName("gauge");
+        networkCell.add(network);
+        adapters.setStyleName("gauge-select");
+        adapters.addChangeHandler(new ChangeHandler() {
+            @Override
+            public void onChange(ChangeEvent event) {
+                if (fillingAdapters) {
+                    return;
+                }
+                saveAdapter(adapters.getValue(adapters.getSelectedIndex()));
+            }
+        });
+        networkCell.add(adapters);
+        gauges.add(networkCell);
         FlowPanel pills = new FlowPanel();
         pills.setStyleName("pills");
         pills.add(pill(text.hostUptime(), proxyUptime, osUptime));
@@ -82,11 +105,51 @@ public class DashboardHostPage extends Composite {
                 text.hostSwap(Formatters.formatBytes(dto.getSwapUsed()), Formatters.formatBytes(dto.getSwapTotal())));
         storage.update(percent(dto.getDiskUsed(), dto.getDiskTotal()),
                 text.hostStorage(Formatters.formatBytes(dto.getDiskUsed()), Formatters.formatBytes(dto.getDiskTotal())));
+        network.update(dto.getNetworkPercent(), text.hostNetwork(Formatters.formatRate(dto.getNetworkBytesPerSecond())));
+        fillAdapters(dto);
         proxyUptime.setText(text.hostProxy(Formatters.formatUptime(dto.getProcessUptimeMillis())));
         osUptime.setText(text.hostOs(Formatters.formatUptime(dto.getOsUptimeSeconds() * 1000L)));
         load.setText(loadAverage(dto.getLoad1()) + " | " + loadAverage(dto.getLoad5()) + " | " + loadAverage(dto.getLoad15()));
         rss.setText(text.hostRss(Formatters.formatBytes(dto.getProcessRss())));
         threads.setText(text.hostThreads(dto.getProcessThreads()));
+    }
+
+    private void fillAdapters(DashboardHostGWTDTO dto) {
+        fillingAdapters = true;
+        adapters.clear();
+        List<String> names = dto.getNetworkNames();
+        List<String> labels = dto.getNetworkLabels();
+        if (names == null || names.isEmpty()) {
+            adapters.addItem(AppMessages.COMMON.dash(), "");
+            fillingAdapters = false;
+            return;
+        }
+        for (int i = 0; i < names.size(); i++) {
+            String label = labels != null && i < labels.size() ? labels.get(i) : names.get(i);
+            adapters.addItem(label, names.get(i));
+        }
+        String selected = dto.getSelectedNetworkInterface();
+        for (int i = 0; i < adapters.getItemCount(); i++) {
+            if (adapters.getValue(i).equals(selected)) {
+                adapters.setSelectedIndex(i);
+                break;
+            }
+        }
+        fillingAdapters = false;
+    }
+
+    private void saveAdapter(String name) {
+        shell.getDashboard().saveNetworkInterface(name, new AsyncCallback<Void>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(Void result) {
+                refresh();
+            }
+        });
     }
 
     private static FlowPanel pill(String title, Label... lines) {

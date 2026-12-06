@@ -16,6 +16,8 @@ public interface DashboardService extends RemoteService {
 
     DashboardHostGWTDTO getDashboardHost();
 
+    void saveNetworkInterface(String name);
+
     DashboardJvmGWTDTO getDashboardJvm();
 
     boolean isNativeImage();
