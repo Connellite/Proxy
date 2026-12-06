@@ -22,10 +22,14 @@ import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.Psapi;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.type.filter.AssignableTypeFilter;
 
 import java.io.PrintStream;
 import java.lang.reflect.Method;
@@ -59,6 +63,10 @@ public class JnaNativeConfiguration {
     };
 
     public static void register(RuntimeHints hints) {
+        register(hints, JnaNativeConfiguration.class.getClassLoader());
+    }
+
+    public static void register(RuntimeHints hints, ClassLoader classLoader) {
         Class<?>[] types = {
                 Object.class,
                 Class.class,
@@ -126,13 +134,45 @@ public class JnaNativeConfiguration {
         hints.proxies().registerJdkProxy(LibC.class);
         hints.resources().registerPattern("com/sun/jna/**/*jnidispatch*");
         hints.resources().registerPattern("com/sun/jna/**");
+        registerStructures(hints, classLoader);
+    }
+
+    /**
+     * JNA checks {@code @FieldOrder} against {@code Class.getDeclaredFields()}. A native image
+     * returns no fields unless each {@link Structure} subclass is registered, which fails with
+     * {@code getFieldOrder() ... declared field names ([])}.
+     */
+    private static void registerStructures(RuntimeHints hints, ClassLoader classLoader) {
+        ClassLoader loader = classLoader != null ? classLoader : JnaNativeConfiguration.class.getClassLoader();
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.setResourceLoader(new DefaultResourceLoader(loader));
+        scanner.addIncludeFilter(new AssignableTypeFilter(Structure.class));
+        String[] roots = {"com.sun.jna", "oshi.jna", "oshi.driver", "oshi.software", "oshi.hardware"};
+        for (String root : roots) {
+            for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
+                String name = candidate.getBeanClassName();
+                if (name == null) {
+                    continue;
+                }
+                try {
+                    Class<?> type = Class.forName(name, false, loader);
+                    if (type == Structure.class || !Structure.class.isAssignableFrom(type)) {
+                        continue;
+                    }
+                    hints.reflection().registerType(type, CATEGORIES);
+                    hints.jni().registerType(type, CATEGORIES);
+                } catch (Throwable ignored) {
+                    // A platform structure that cannot be loaded on this JDK is skipped.
+                }
+            }
+        }
     }
 
     static final class Hints implements RuntimeHintsRegistrar {
 
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-            register(hints);
+            register(hints, classLoader);
         }
     }
 }
