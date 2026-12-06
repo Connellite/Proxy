@@ -47,22 +47,19 @@ public class SystemMetricsService {
     }
 
     public synchronized HostSnapshot snapshot() {
-        return SuppressExceptions.call(() -> {
-            SystemInfo info = getSystemInfo();
-            HardwareAbstractionLayer hardware = info.getHardware();
-            OperatingSystem operatingSystem = info.getOperatingSystem();
-            CentralProcessor processor = hardware.getProcessor();
-            HostSnapshot snapshot = new HostSnapshot();
-            snapshot.setAvailable(true);
-            snapshot.setLogicalProcessors(processor.getLogicalProcessorCount());
-            snapshot.setCpuPercent(cpuPercent(processor));
-            fillMemory(snapshot, hardware.getMemory());
-            fillDisk(snapshot, operatingSystem);
-            snapshot.setOsUptimeSeconds(operatingSystem.getSystemUptime());
-            fillLoad(snapshot, processor.getSystemLoadAverage(3));
-            fillProcess(snapshot, operatingSystem);
-            return snapshot;
-        }, HostSnapshot.unavailable());
+        SystemInfo info = getSystemInfo();
+        HardwareAbstractionLayer hardware = info.getHardware();
+        OperatingSystem operatingSystem = info.getOperatingSystem();
+        CentralProcessor processor = hardware.getProcessor();
+        HostSnapshot snapshot = new HostSnapshot();
+        snapshot.setLogicalProcessors(SuppressExceptions.call(processor::getLogicalProcessorCount, 0));
+        snapshot.setCpuPercent(cpuPercent(processor));
+        fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory, null));
+        fillDisk(snapshot, operatingSystem);
+        snapshot.setOsUptimeSeconds(operatingSystem.getSystemUptime());
+        fillLoad(snapshot, processor.getSystemLoadAverage(3));
+        fillProcess(snapshot, operatingSystem);
+        return snapshot;
     }
 
     private double cpuPercent(CentralProcessor processor) {
@@ -79,6 +76,9 @@ public class SystemMetricsService {
     }
 
     private static void fillMemory(HostSnapshot snapshot, GlobalMemory memory) {
+        if (memory == null) {
+            return;
+        }
         long total = memory.getTotal();
         long used = total - memory.getAvailable();
         snapshot.setMemoryTotal(Math.max(0, total));

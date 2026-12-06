@@ -75,19 +75,6 @@ public class DashboardHostPage extends Composite {
 
     private void apply(DashboardHostGWTDTO dto) {
         DashboardMessages text = AppMessages.DASHBOARD;
-        String dash = AppMessages.COMMON.dash();
-        if (dto == null || !dto.isAvailable()) {
-            cpu.update(0, dash);
-            ram.update(0, dash);
-            swap.update(0, dash);
-            storage.update(0, dash);
-            proxyUptime.setText(dash);
-            osUptime.setText(dash);
-            load.setText(dash);
-            rss.setText(dash);
-            threads.setText(dash);
-            return;
-        }
         cpu.update(dto.getCpuPercent(), text.hostCpu(dto.getLogicalProcessors()));
         ram.update(percent(dto.getMemoryUsed(), dto.getMemoryTotal()),
                 text.hostRam(Formatters.formatBytes(dto.getMemoryUsed()), Formatters.formatBytes(dto.getMemoryTotal())));

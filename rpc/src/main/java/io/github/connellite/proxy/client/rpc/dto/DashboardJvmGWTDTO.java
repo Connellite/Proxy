@@ -11,7 +11,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class DashboardJvmGWTDTO implements IsSerializable {
 
-    private boolean available;
     private long heapUsed;
     private long heapMax;
     private long heapCommitted;

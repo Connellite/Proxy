@@ -19,30 +19,35 @@ import java.lang.management.ThreadMXBean;
 public class JvmMetricsService {
 
     public DashboardJvmGWTDTO snapshot() {
-        return SuppressExceptions.call(() -> {
-            DashboardJvmGWTDTO dto = new DashboardJvmGWTDTO();
-            dto.setAvailable(true);
-            MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-            dto.setHeapUsed(Math.max(0, heap.getUsed()));
-            dto.setHeapMax(heap.getMax());
-            dto.setHeapCommitted(Math.max(0, heap.getCommitted()));
-            MemoryUsage nonHeap = ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage();
-            dto.setNonHeapUsed(Math.max(0, nonHeap.getUsed()));
-            dto.setNonHeapCommitted(Math.max(0, nonHeap.getCommitted()));
-            fillMetaspace(dto);
-            fillDirect(dto);
-            RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
-            dto.setUptimeMillis(Math.max(0, runtime.getUptime()));
-            ThreadMXBean threads = ManagementFactory.getThreadMXBean();
-            dto.setThreadCount(Math.max(0, threads.getThreadCount()));
-            dto.setDaemonThreadCount(Math.max(0, threads.getDaemonThreadCount()));
-            dto.setPeakThreadCount(Math.max(0, threads.getPeakThreadCount()));
-            fillGc(dto);
-            ClassLoadingMXBean classes = ManagementFactory.getClassLoadingMXBean();
-            dto.setLoadedClassCount(Math.max(0, classes.getLoadedClassCount()));
-            dto.setUnloadedClassCount(Math.max(0, classes.getUnloadedClassCount()));
-            return dto;
-        }, new DashboardJvmGWTDTO());
+        DashboardJvmGWTDTO dto = new DashboardJvmGWTDTO();
+        MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        dto.setHeapUsed(used(heap));
+        dto.setHeapMax(SuppressExceptions.call(heap::getMax, 0L));
+        dto.setHeapCommitted(committed(heap));
+        MemoryUsage nonHeap = ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage();
+        dto.setNonHeapUsed(used(nonHeap));
+        dto.setNonHeapCommitted(committed(nonHeap));
+        fillMetaspace(dto);
+        fillDirect(dto);
+        RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
+        dto.setUptimeMillis(Math.max(0, runtime.getUptime()));
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        dto.setThreadCount(Math.max(0, threads.getThreadCount()));
+        dto.setDaemonThreadCount(Math.max(0, threads.getDaemonThreadCount()));
+        dto.setPeakThreadCount(Math.max(0, threads.getPeakThreadCount()));
+        fillGc(dto);
+        ClassLoadingMXBean classes = ManagementFactory.getClassLoadingMXBean();
+        dto.setLoadedClassCount(Math.max(0, classes.getLoadedClassCount()));
+        dto.setUnloadedClassCount(Math.max(0, classes.getUnloadedClassCount()));
+        return dto;
+    }
+
+    private static long used(MemoryUsage usage) {
+        return SuppressExceptions.call(() -> Math.max(0, usage.getUsed()), 0L);
+    }
+
+    private static long committed(MemoryUsage usage) {
+        return SuppressExceptions.call(() -> Math.max(0, usage.getCommitted()), 0L);
     }
 
     private static void fillMetaspace(DashboardJvmGWTDTO dto) {
@@ -55,8 +60,8 @@ public class JvmMetricsService {
                 return;
             }
             dto.setMetaspacePresent(true);
-            dto.setMetaspaceUsed(Math.max(0, usage.getUsed()));
-            dto.setMetaspaceCommitted(Math.max(0, usage.getCommitted()));
+            dto.setMetaspaceUsed(used(usage));
+            dto.setMetaspaceCommitted(committed(usage));
             return;
         }
     }

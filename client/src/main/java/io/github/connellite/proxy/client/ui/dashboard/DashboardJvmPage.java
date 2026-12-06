@@ -77,19 +77,6 @@ public class DashboardJvmPage extends Composite {
     private void apply(DashboardJvmGWTDTO dto) {
         DashboardMessages text = AppMessages.DASHBOARD;
         String dash = AppMessages.COMMON.dash();
-        if (dto == null || !dto.isAvailable()) {
-            heap.update(0, dash);
-            nonHeap.update(0, dash);
-            metaspace.update(0, dash);
-            direct.update(0, dash);
-            uptime.setText(dash);
-            live.setText(dash);
-            daemon.setText(dash);
-            peak.setText(dash);
-            gc.setText(dash);
-            classes.setText(dash);
-            return;
-        }
         long heapTotal = dto.getHeapMax() > 0 ? dto.getHeapMax() : dto.getHeapCommitted();
         heap.update(percent(dto.getHeapUsed(), heapTotal),
                 text.jvmHeap(Formatters.formatBytes(dto.getHeapUsed()), Formatters.formatBytes(heapTotal)));

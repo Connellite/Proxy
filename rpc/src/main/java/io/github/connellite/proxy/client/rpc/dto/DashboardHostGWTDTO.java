@@ -11,7 +11,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class DashboardHostGWTDTO implements IsSerializable {
 
-    private boolean available;
     private double cpuPercent;
     private int logicalProcessors;
     private long memoryUsed;

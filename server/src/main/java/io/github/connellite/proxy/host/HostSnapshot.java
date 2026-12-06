@@ -9,7 +9,6 @@ import lombok.Getter;
 @Getter
 public final class HostSnapshot {
 
-    private boolean available;
     private double cpuPercent;
     private int logicalProcessors;
     private long memoryUsed;
@@ -25,14 +24,6 @@ public final class HostSnapshot {
     private double load15 = -1;
     private long processRss;
     private int processThreads;
-
-    static HostSnapshot unavailable() {
-        return new HostSnapshot();
-    }
-
-    void setAvailable(boolean available) {
-        this.available = available;
-    }
 
     void setCpuPercent(double cpuPercent) {
         this.cpuPercent = cpuPercent;
