@@ -2,6 +2,7 @@ package io.github.connellite.proxy.client.ui.dashboard;
 
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.core.client.Callback;
+import com.google.gwt.core.client.GWT;
 import com.google.gwt.core.client.JavaScriptObject;
 import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.Element;
@@ -15,7 +16,7 @@ import java.util.ArrayList;
 public class MetricGauge extends Composite {
 
     private static final int SIZE = 132;
-    private static final ArrayList<Runnable> CHART_WAITERS = new ArrayList<Runnable>();
+    private static final ArrayList<Runnable> CHART_WAITERS = new ArrayList<>();
     private static boolean chartLoading;
 
     private final Canvas canvas = Canvas.createIfSupported();
@@ -53,7 +54,7 @@ public class MetricGauge extends Composite {
             return;
         }
         chartLoading = true;
-        ScriptInjector.fromUrl("/js/chart.umd.min.js")
+        ScriptInjector.fromUrl(GWT.getHostPageBaseURL() + "js/chart.umd.min.js")
                 .setWindow(ScriptInjector.TOP_WINDOW)
                 .setCallback(new Callback<Void, Exception>() {
                     @Override
@@ -64,8 +65,8 @@ public class MetricGauge extends Composite {
                     @Override
                     public void onSuccess(Void result) {
                         chartLoading = false;
-                        for (int i = 0; i < CHART_WAITERS.size(); i++) {
-                            CHART_WAITERS.get(i).run();
+                        for (Runnable chartWaiter : CHART_WAITERS) {
+                            chartWaiter.run();
                         }
                         CHART_WAITERS.clear();
                     }
