@@ -7,11 +7,11 @@ import com.sun.jna.FromNativeConverter;
 import com.sun.jna.Function;
 import com.sun.jna.IntegerType;
 import com.sun.jna.JNIEnv;
+import com.sun.jna.PointerType;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.NativeMapped;
 import com.sun.jna.Pointer;
-import com.sun.jna.PointerType;
 import com.sun.jna.Structure;
 import com.sun.jna.ToNativeConverter;
 import com.sun.jna.WString;
@@ -138,15 +138,18 @@ public class JnaNativeConfiguration {
     }
 
     /**
-     * JNA checks {@code @FieldOrder} against {@code Class.getDeclaredFields()}. A native image
-     * returns no fields unless each {@link Structure} subclass is registered, which fails with
-     * {@code getFieldOrder() ... declared field names ([])}.
+     * JNA reads structure fields with {@code getDeclaredFields()} and creates nested values such as
+     * {@code WinDef.DWORD} through a public no-arg constructor. A native image exposes neither unless
+     * the class is registered, which fails field layout with an empty field list or
+     * {@code NoSuchMethodException: WinDef$DWORD.<init>()}.
      */
     private static void registerStructures(RuntimeHints hints, ClassLoader classLoader) {
         ClassLoader loader = classLoader != null ? classLoader : JnaNativeConfiguration.class.getClassLoader();
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.setResourceLoader(new DefaultResourceLoader(loader));
         scanner.addIncludeFilter(new AssignableTypeFilter(Structure.class));
+        scanner.addIncludeFilter(new AssignableTypeFilter(IntegerType.class));
+        scanner.addIncludeFilter(new AssignableTypeFilter(PointerType.class));
         String[] roots = {"com.sun.jna", "oshi.jna", "oshi.driver", "oshi.software", "oshi.hardware"};
         for (String root : roots) {
             for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
@@ -156,7 +159,7 @@ public class JnaNativeConfiguration {
                 }
                 try {
                     Class<?> type = Class.forName(name, false, loader);
-                    if (type == Structure.class || !Structure.class.isAssignableFrom(type)) {
+                    if (!mappedType(type)) {
                         continue;
                     }
                     hints.reflection().registerType(type, CATEGORIES);
@@ -166,6 +169,15 @@ public class JnaNativeConfiguration {
                 }
             }
         }
+    }
+
+    private static boolean mappedType(Class<?> type) {
+        if (type == Structure.class || type == IntegerType.class || type == PointerType.class) {
+            return false;
+        }
+        return Structure.class.isAssignableFrom(type)
+                || IntegerType.class.isAssignableFrom(type)
+                || PointerType.class.isAssignableFrom(type);
     }
 
     static final class Hints implements RuntimeHintsRegistrar {
