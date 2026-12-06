@@ -3,6 +3,7 @@ package io.github.connellite.proxy.host;
 import io.github.connellite.proxy.util.SuppressExceptions;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
@@ -46,6 +47,14 @@ public class SystemMetricsService {
 
     public SystemMetricsService(@Qualifier("dataDir") Path dataDir) {
         this.dataDir = dataDir;
+    }
+
+    /**
+     * Builds the OSHI processor and WMI/COM off the startup thread. One call per process.
+     */
+    @Async
+    public void warm() {
+        snapshot();
     }
 
     public synchronized HostSnapshot snapshot() {
