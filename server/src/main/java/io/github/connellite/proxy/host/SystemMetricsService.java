@@ -9,6 +9,7 @@ import oshi.hardware.CentralProcessor;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 import oshi.hardware.VirtualMemory;
+import oshi.software.os.FileSystem;
 import oshi.software.os.OSFileStore;
 import oshi.software.os.OSProcess;
 import oshi.software.os.OperatingSystem;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Reads CPU, memory, swap, the data-directory volume, load and the current process via OSHI. */
+@SuppressWarnings("ConstantValue")
 @Service
 public class SystemMetricsService {
 
@@ -47,26 +49,39 @@ public class SystemMetricsService {
     }
 
     public synchronized HostSnapshot snapshot() {
-        SystemInfo info = getSystemInfo();
-        HardwareAbstractionLayer hardware = info.getHardware();
-        OperatingSystem operatingSystem = info.getOperatingSystem();
-        CentralProcessor processor = hardware.getProcessor();
         HostSnapshot snapshot = new HostSnapshot();
-        snapshot.setLogicalProcessors(SuppressExceptions.call(processor::getLogicalProcessorCount, 0));
-        snapshot.setCpuPercent(cpuPercent(processor));
-        fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory, null));
-        fillDisk(snapshot, operatingSystem);
-        snapshot.setOsUptimeSeconds(operatingSystem.getSystemUptime());
-        fillLoad(snapshot, processor.getSystemLoadAverage(3));
-        fillProcess(snapshot, operatingSystem);
+        SystemInfo info = SuppressExceptions.call(this::getSystemInfo);
+        if (info == null) {
+            return snapshot;
+        }
+        HardwareAbstractionLayer hardware = SuppressExceptions.call(info::getHardware);
+        OperatingSystem operatingSystem = SuppressExceptions.call(info::getOperatingSystem);
+        if (hardware != null) {
+            CentralProcessor processor = SuppressExceptions.call(hardware::getProcessor);
+            if (processor != null) {
+                snapshot.setLogicalProcessors(SuppressExceptions.call(processor::getLogicalProcessorCount));
+                snapshot.setCpuPercent(cpuPercent(processor));
+                fillLoad(snapshot, SuppressExceptions.call(() -> processor.getSystemLoadAverage(3)));
+            }
+            fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory));
+        }
+        if (operatingSystem != null) {
+            snapshot.setOsUptimeSeconds(SuppressExceptions.call(operatingSystem::getSystemUptime));
+            fillDisk(snapshot, operatingSystem);
+            fillProcess(snapshot, operatingSystem);
+        }
         return snapshot;
     }
 
     private double cpuPercent(CentralProcessor processor) {
-        long[] ticks = processor.getSystemCpuLoadTicks();
+        long[] ticks = SuppressExceptions.call(processor::getSystemCpuLoadTicks);
+        if (ticks == null) {
+            return 0;
+        }
         double fraction = 0;
         if (previousTicks != null) {
-            fraction = processor.getSystemCpuLoadBetweenTicks(previousTicks);
+            long[] earlier = previousTicks;
+            fraction = SuppressExceptions.call(() -> processor.getSystemCpuLoadBetweenTicks(earlier), 0d);
         }
         previousTicks = ticks;
         if (fraction < 0) {
@@ -79,24 +94,35 @@ public class SystemMetricsService {
         if (memory == null) {
             return;
         }
-        long total = memory.getTotal();
-        long used = total - memory.getAvailable();
+        long total = SuppressExceptions.call(memory::getTotal);
+        long available = SuppressExceptions.call(memory::getAvailable);
         snapshot.setMemoryTotal(Math.max(0, total));
-        snapshot.setMemoryUsed(Math.max(0, used));
-        VirtualMemory swap = memory.getVirtualMemory();
-        long swapTotal = swap.getSwapTotal();
-        long swapUsed = swap.getSwapUsed();
+        snapshot.setMemoryUsed(Math.max(0, total - available));
+        VirtualMemory swap = SuppressExceptions.call(memory::getVirtualMemory);
+        if (swap == null) {
+            return;
+        }
+        long swapTotal = SuppressExceptions.call(swap::getSwapTotal);
+        long swapUsed = SuppressExceptions.call(swap::getSwapUsed);
         snapshot.setSwapTotal(Math.max(0, swapTotal));
         snapshot.setSwapUsed(Math.max(0, Math.min(swapUsed, swapTotal)));
     }
 
     private void fillDisk(HostSnapshot snapshot, OperatingSystem operatingSystem) {
-        OSFileStore store = storeFor(dataDir, operatingSystem.getFileSystem().getFileStores());
+        FileSystem fileSystem = SuppressExceptions.call(operatingSystem::getFileSystem);
+        if (fileSystem == null) {
+            return;
+        }
+        List<OSFileStore> stores = SuppressExceptions.call(() -> fileSystem.getFileStores());
+        if (stores == null) {
+            return;
+        }
+        OSFileStore store = storeFor(dataDir, stores);
         if (store == null) {
             return;
         }
-        long total = store.getTotalSpace();
-        long usable = store.getUsableSpace();
+        long total = SuppressExceptions.call(store::getTotalSpace);
+        long usable = SuppressExceptions.call(store::getUsableSpace);
         snapshot.setDiskTotal(Math.max(0, total));
         snapshot.setDiskUsed(total > usable ? total - usable : 0);
     }
@@ -111,10 +137,13 @@ public class SystemMetricsService {
     }
 
     private static void fillProcess(HostSnapshot snapshot, OperatingSystem operatingSystem) {
-        OSProcess process = operatingSystem.getCurrentProcess();
-        snapshot.setProcessUptimeMillis(Math.max(0, process.getUpTime()));
-        snapshot.setProcessRss(Math.max(0, process.getResidentMemory()));
-        snapshot.setProcessThreads(Math.max(0, process.getThreadCount()));
+        OSProcess process = SuppressExceptions.call(operatingSystem::getCurrentProcess);
+        if (process == null) {
+            return;
+        }
+        snapshot.setProcessUptimeMillis(Math.max(0, SuppressExceptions.call(process::getUpTime)));
+        snapshot.setProcessRss(Math.max(0, SuppressExceptions.call(process::getResidentMemory)));
+        snapshot.setProcessThreads(Math.max(0, SuppressExceptions.call(process::getThreadCount)));
     }
 
     /** The file store whose mount is the longest prefix of the data directory. */
