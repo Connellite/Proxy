@@ -58,9 +58,6 @@ public class JnaNativeConfiguration {
             MemberCategory.PUBLIC_FIELDS
     };
 
-    private JnaNativeConfiguration() {
-    }
-
     public static void register(RuntimeHints hints) {
         Class<?>[] types = {
                 Object.class,
