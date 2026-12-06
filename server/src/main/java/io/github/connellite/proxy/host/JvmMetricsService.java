@@ -1,7 +1,7 @@
 package io.github.connellite.proxy.host;
 
 import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
-import lombok.extern.slf4j.Slf4j;
+import io.github.connellite.proxy.util.SuppressExceptions;
 import org.springframework.stereotype.Service;
 
 import java.lang.management.BufferPoolMXBean;
@@ -15,14 +15,11 @@ import java.lang.management.RuntimeMXBean;
 import java.lang.management.ThreadMXBean;
 
 /** Reads JVM heap, metaspace, direct buffers, threads and garbage collection. */
-@Slf4j
 @Service
 public class JvmMetricsService {
 
-    private boolean failureLogged;
-
     public DashboardJvmGWTDTO snapshot() {
-        try {
+        return SuppressExceptions.call(() -> {
             DashboardJvmGWTDTO dto = new DashboardJvmGWTDTO();
             dto.setAvailable(true);
             MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
@@ -45,13 +42,7 @@ public class JvmMetricsService {
             dto.setLoadedClassCount(Math.max(0, classes.getLoadedClassCount()));
             dto.setUnloadedClassCount(Math.max(0, classes.getUnloadedClassCount()));
             return dto;
-        } catch (RuntimeException ex) {
-            if (!failureLogged) {
-                log.warn("JVM metrics unavailable: {}", ex.toString());
-                failureLogged = true;
-            }
-            return new DashboardJvmGWTDTO();
-        }
+        }, new DashboardJvmGWTDTO());
     }
 
     private static void fillMetaspace(DashboardJvmGWTDTO dto) {

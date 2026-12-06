@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.host;
 
-import lombok.extern.slf4j.Slf4j;
+import io.github.connellite.proxy.util.SuppressExceptions;
+import lombok.Getter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
@@ -19,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 
 /** Reads CPU, memory, swap, the data-directory volume, load and the current process via OSHI. */
-@Slf4j
 @Service
 public class SystemMetricsService {
 
@@ -37,18 +37,18 @@ public class SystemMetricsService {
     }
 
     private final Path dataDir;
-    private SystemInfo systemInfo;
+    @Getter(lazy = true)
+    private final SystemInfo systemInfo = new SystemInfo();
     /** Previous CPU tick snapshot. The first sample has nothing to compare, so CPU stays at zero. */
     private long[] previousTicks;
-    private boolean failureLogged;
 
     public SystemMetricsService(@Qualifier("dataDir") Path dataDir) {
         this.dataDir = dataDir;
     }
 
     public synchronized HostSnapshot snapshot() {
-        try {
-            SystemInfo info = systemInfo();
+        return SuppressExceptions.call(() -> {
+            SystemInfo info = getSystemInfo();
             HardwareAbstractionLayer hardware = info.getHardware();
             OperatingSystem operatingSystem = info.getOperatingSystem();
             CentralProcessor processor = hardware.getProcessor();
@@ -62,20 +62,7 @@ public class SystemMetricsService {
             fillLoad(snapshot, processor.getSystemLoadAverage(3));
             fillProcess(snapshot, operatingSystem);
             return snapshot;
-        } catch (Throwable ex) {
-            if (!failureLogged) {
-                log.warn("Host metrics unavailable: {}", ex.toString());
-                failureLogged = true;
-            }
-            return HostSnapshot.unavailable();
-        }
-    }
-
-    private SystemInfo systemInfo() {
-        if (systemInfo == null) {
-            systemInfo = new SystemInfo();
-        }
-        return systemInfo;
+        }, HostSnapshot.unavailable());
     }
 
     private double cpuPercent(CentralProcessor processor) {
