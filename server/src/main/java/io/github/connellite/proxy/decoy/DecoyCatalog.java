@@ -76,7 +76,8 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         if (text.isBlank()) {
             throw new IllegalArgumentException("Markdown file is empty");
         }
-        html.page(text, INDEX.equals(name), currentFallback(text, name), currentFaviconType());
+        StoredFavicon icon = currentFavicon();
+        html.page(text, INDEX.equals(name), currentFallback(text, name), href(icon), type(icon));
         try {
             files.writePage(name, bytes);
         } catch (IOException ex) {
@@ -140,7 +141,8 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
     private Snapshot render() throws IOException {
         List<StoredPage> pages = files.pages();
         StoredFavicon favicon = files.favicon();
-        String faviconType = favicon == null ? null : favicon.contentType();
+        String faviconHref = href(favicon);
+        String faviconType = type(favicon);
         String homeMarkdown = null;
         for (StoredPage page : pages) {
             if (INDEX.equals(page.name())) {
@@ -157,15 +159,16 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                 continue;
             }
             try {
-                String document = html.page(markdown, INDEX.equals(page.name()), fallback, faviconType);
+                String document = html.page(markdown, INDEX.equals(page.name()), fallback, faviconHref, faviconType);
                 rendered.put(stem(page.name()), document.getBytes(StandardCharsets.UTF_8));
             } catch (RuntimeException ex) {
                 log.warn("Decoy page {} skipped: {}", page.name(), ex.toString());
             }
         }
-        byte[] notFound = html.notFound(faviconType).getBytes(StandardCharsets.UTF_8);
+        byte[] notFound = html.notFound(faviconHref, faviconType).getBytes(StandardCharsets.UTF_8);
         byte[] icon = favicon == null ? null : favicon.bytes();
-        return new Snapshot(enabled && !rendered.isEmpty(), rendered, notFound, icon, faviconType);
+        String iconName = favicon == null ? null : favicon.name();
+        return new Snapshot(enabled && !rendered.isEmpty(), rendered, notFound, icon, iconName, faviconType);
     }
 
     private String currentFallback(String incoming, String name) {
@@ -186,13 +189,20 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         return null;
     }
 
-    private String currentFaviconType() {
+    private StoredFavicon currentFavicon() {
         try {
-            StoredFavicon favicon = files.favicon();
-            return favicon == null ? null : favicon.contentType();
+            return files.favicon();
         } catch (IOException ex) {
             return null;
         }
+    }
+
+    private static String href(StoredFavicon favicon) {
+        return favicon == null ? null : "/" + favicon.name();
+    }
+
+    private static String type(StoredFavicon favicon) {
+        return favicon == null ? null : favicon.contentType();
     }
 
     private static String text(byte[] bytes) {
@@ -210,10 +220,11 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                             Map<String, byte[]> pages,
                             byte[] notFound,
                             byte[] favicon,
+                            String faviconName,
                             String faviconType) {
 
         private static Snapshot empty() {
-            return new Snapshot(false, Map.of(), new byte[0], null, null);
+            return new Snapshot(false, Map.of(), new byte[0], null, null, null);
         }
 
         private DecoyAnswer answer(HttpMethod method, String uri) {
@@ -222,11 +233,8 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                 return html(HttpResponseStatus.OK, home != null ? home : notFound);
             }
             String path = path(uri);
-            if ("/favicon.ico".equals(path)) {
-                if (favicon != null) {
-                    return new DecoyAnswer(HttpResponseStatus.OK, faviconType, favicon);
-                }
-                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            if (favicon != null && path.equals("/" + faviconName)) {
+                return new DecoyAnswer(HttpResponseStatus.OK, faviconType, favicon);
             }
             String key = pageKey(path);
             if (key == null) {

@@ -32,13 +32,13 @@ public final class DecoyHtml {
     private final HtmlRenderer renderer = HtmlRenderer.builder().build();
     private final TextContentRenderer text = TextContentRenderer.builder().build();
 
-    public String page(String markdown, boolean home, String fallbackTitle, String faviconType) {
+    public String page(String markdown, boolean home, String fallbackTitle, String faviconHref, String faviconType) {
         Node document = parser.parse(markdown == null ? "" : markdown);
         rewriteLinks(document);
         String heading = firstHeading(document);
         String title = home || heading == null ? fallbackTitle : heading;
         String body = renderer.render(document);
-        return document(title, faviconType, article -> article.html(body));
+        return document(title, faviconHref, faviconType, article -> article.html(body));
     }
 
     /**
@@ -58,8 +58,8 @@ public final class DecoyHtml {
         return FALLBACK_TITLE;
     }
 
-    public String notFound(String faviconType) {
-        return document(NOT_FOUND_TITLE, faviconType, article -> article.appendElement("p").text(NOT_FOUND_TITLE));
+    public String notFound(String faviconHref, String faviconType) {
+        return document(NOT_FOUND_TITLE, faviconHref, faviconType, article -> article.appendElement("p").text(NOT_FOUND_TITLE));
     }
 
     /**
@@ -128,7 +128,7 @@ public final class DecoyHtml {
         return null;
     }
 
-    private static String document(String title, String faviconType, Consumer<Element> fill) {
+    private static String document(String title, String faviconHref, String faviconType, Consumer<Element> fill) {
         Document doc = Document.createShell("");
         doc.outputSettings()
                 .syntax(Document.OutputSettings.Syntax.html)
@@ -140,10 +140,11 @@ public final class DecoyHtml {
         head.appendElement("meta").attr("charset", "utf-8");
         head.appendElement("meta").attr("name", "viewport").attr("content", "width=device-width, initial-scale=1");
         head.appendElement("title").text(title == null ? "" : title);
-        if (StringUtils.isNotBlank(faviconType)) {
+        // The path has to end with the real extension. Chromium will not draw an SVG served as /favicon.ico.
+        if (StringUtils.isNotBlank(faviconHref) && StringUtils.isNotBlank(faviconType)) {
             head.appendElement("link")
                     .attr("rel", "icon")
-                    .attr("href", "/favicon.ico")
+                    .attr("href", faviconHref)
                     .attr("type", faviconType);
         }
         head.appendElement("style").appendChild(new DataNode(STYLE));

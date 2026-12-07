@@ -27,7 +27,7 @@ class DecoyCatalogTest {
         assertThat(catalog.active()).isTrue();
         DecoyAnswer home = catalog.answer(HttpMethod.GET, "/");
         assertThat(home.status()).isEqualTo(HttpResponseStatus.OK);
-        assertThat(text(home)).contains("<title>Site</title>").contains("href=\"/about\"");
+        assertThat(text(home)).contains("<title>Site</title>").contains("href=\"/about\"").contains("href=\"/favicon.png\"");
 
         DecoyAnswer about = catalog.answer(HttpMethod.GET, "/about.md");
         assertThat(about.status()).isEqualTo(HttpResponseStatus.OK);
@@ -41,10 +41,11 @@ class DecoyCatalogTest {
         assertThat(connect.status()).isEqualTo(HttpResponseStatus.OK);
         assertThat(text(connect)).contains("<title>Site</title>");
 
-        DecoyAnswer icon = catalog.answer(HttpMethod.GET, "/favicon.ico");
+        DecoyAnswer icon = catalog.answer(HttpMethod.GET, "/favicon.png");
         assertThat(icon.status()).isEqualTo(HttpResponseStatus.OK);
         assertThat(icon.contentType()).isEqualTo("image/png");
         assertThat(icon.body()).containsExactly(9, 8);
+        assertThat(catalog.answer(HttpMethod.GET, "/favicon.ico").status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
 
         catalog.reload(false, "Site");
         assertThat(catalog.active()).isFalse();
