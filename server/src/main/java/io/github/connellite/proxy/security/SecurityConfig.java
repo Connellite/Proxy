@@ -30,6 +30,7 @@ public class SecurityConfig {
 
     private final AdminUserDetailsService adminUserDetailsService;
     private final AdminUiLockoutService adminUiLockoutService;
+    private final DecoyFrameOptionsHeaderWriter decoyFrameOptions;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -61,7 +62,10 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/**")))
                 .userDetailsService(adminUserDetailsService)
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/proxyAdmin/rpc/**"));
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/proxyAdmin/rpc/**"))
+                .headers(headers -> headers
+                        .frameOptions(frame -> frame.disable())
+                        .addHeaderWriter(decoyFrameOptions));
 #else
         http
                 .authorizeRequests()
@@ -87,6 +91,10 @@ public class SecurityConfig {
                 .and()
                 .csrf()
                 .ignoringAntMatchers("/proxyAdmin/rpc/**")
+                .and()
+                .headers()
+                .frameOptions().disable()
+                .addHeaderWriter(decoyFrameOptions)
                 .and()
                 .userDetailsService(adminUserDetailsService);
 #endif

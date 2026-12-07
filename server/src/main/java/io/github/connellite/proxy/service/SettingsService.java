@@ -277,6 +277,8 @@ public class SettingsService {
         settings.setAdminUiLockoutMinutes(ParseUtils.parseInt(map.get(ConfigEntry.ADMIN_UI_LOCKOUT_MINUTES), settings.getAdminUiLockoutMinutes()));
         settings.setBytesUpTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_UP_TOTAL), 0L));
         settings.setBytesDownTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_DOWN_TOTAL), 0L));
+        settings.setDecoyEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.DECOY_ENABLED), settings.isDecoyEnabled()));
+        settings.setDecoyTitle(StringUtils.trimToNull(map.get(ConfigEntry.DECOY_TITLE)));
         return settings;
     }
 
@@ -372,6 +374,8 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.ADMIN_UI_LOCKOUT_MINUTES, Integer.toString(settings.getAdminUiLockoutMinutes())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_UP_TOTAL, Long.toString(settings.getBytesUpTotal())));
         entries.add(new ConfigEntry(ConfigEntry.BYTES_DOWN_TOTAL, Long.toString(settings.getBytesDownTotal())));
+        entries.add(new ConfigEntry(ConfigEntry.DECOY_ENABLED, Boolean.toString(settings.isDecoyEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.DECOY_TITLE, settings.getDecoyTitle()));
         return entries;
     }
 

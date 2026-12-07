@@ -8,6 +8,7 @@ import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
 import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.proxy.socks.SocksProxyServer;
 import io.github.connellite.proxy.proxy.ssh.SshProxyServer;
+import io.github.connellite.proxy.decoy.DecoySite;
 import io.github.connellite.proxy.dns.server.DnsRuntime;
 import io.github.connellite.proxy.dns.relay.tcp.TcpRuntime;
 import io.github.connellite.proxy.service.HttpRequestHeaderService;
@@ -65,7 +66,8 @@ public class ProxyServerManager implements ApplicationRunner {
                               OutboundConnector outboundConnector,
                               HttpRequestHeaderService requestHeaderService,
                               UserConnectionLog connectionLog,
-                              ProxyAllowCatalog allowCatalog) {
+                              ProxyAllowCatalog allowCatalog,
+                              DecoySite decoySite) {
         this.settingsService = settingsService;
         this.metrics = metrics;
         this.tlsService = tlsService;
@@ -76,9 +78,9 @@ public class ProxyServerManager implements ApplicationRunner {
         this.siteRuntime = siteRuntime;
         this.allowCatalog = allowCatalog;
         this.httpServer = new HttpProxyServerInstance(
-                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog);
+                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog, decoySite);
         this.httpsServer = new HttpsProxyServerInstance(
-                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog);
+                authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog, decoySite);
     }
 
     @Override

@@ -232,4 +232,10 @@ public class AppSettings {
     private long bytesUpTotal = 0;
 
     private long bytesDownTotal = 0;
+
+    /** Addresses outside the proxy allow list receive the decoy site. */
+    private boolean decoyEnabled = false;
+
+    /** Title of the decoy home page. Empty uses the first Markdown heading, then Home. */
+    private String decoyTitle;
 }

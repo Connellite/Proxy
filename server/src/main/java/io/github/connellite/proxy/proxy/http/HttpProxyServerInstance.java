@@ -2,7 +2,9 @@ package io.github.connellite.proxy.proxy.http;
 
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
-import io.github.connellite.proxy.proxy.AllowListHandler;
+import io.github.connellite.proxy.decoy.DecoyAllowHandler;
+import io.github.connellite.proxy.decoy.DecoyPageHandler;
+import io.github.connellite.proxy.decoy.DecoySite;
 import io.github.connellite.proxy.proxy.IdleCloseHandler;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
@@ -40,6 +42,7 @@ public class HttpProxyServerInstance implements ServerListener, AutoCloseable {
     protected final HttpRequestHeaderService requestHeaderService;
     protected final UserConnectionLog connectionLog;
     private final ProxyAllowCatalog allowCatalog;
+    private final DecoySite decoySite;
 
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
@@ -66,12 +69,13 @@ public class HttpProxyServerInstance implements ServerListener, AutoCloseable {
                 .childHandler(new ChannelInitializer<SocketChannel>() {
                     @Override
                     protected void initChannel(SocketChannel ch) {
-                        ch.pipeline().addLast(new AllowListHandler(allowCatalog));
+                        ch.pipeline().addLast(new DecoyAllowHandler(allowCatalog, decoySite));
                         configureTransport(ch);
                         ch.pipeline().addLast(new IdleStateHandler(0, 0, properties.getIdleTimeoutSeconds(), TimeUnit.SECONDS));
                         ch.pipeline().addLast(new IdleCloseHandler());
                         ch.pipeline().addLast(new HttpServerCodec());
                         ch.pipeline().addLast(new HttpObjectAggregator(properties.getHttpMaxContentLengthBytes()));
+                        ch.pipeline().addLast(new DecoyPageHandler(decoySite));
                         ch.pipeline().addLast(newClientHandler());
                         QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }

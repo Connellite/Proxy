@@ -1,0 +1,71 @@
+package io.github.connellite.proxy.decoy;
+
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpResponseStatus;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DecoyCatalogTest {
+
+    @TempDir
+    Path dataDir;
+
+    @Test
+    void routesPagesFaviconAndNotFoundOnlyWhileEnabled() throws Exception {
+        DecoyFiles files = new DecoyFiles(dataDir);
+        files.writePage("index.md", "# Welcome\n\nSee [About](about.md).\n".getBytes(StandardCharsets.UTF_8));
+        files.writePage("about.md", "# About\n\nBody\n".getBytes(StandardCharsets.UTF_8));
+        files.writeFavicon("mark.png", new byte[]{9, 8});
+        DecoyCatalog catalog = new DecoyCatalog(files);
+        catalog.reload(true, "Site");
+
+        assertThat(catalog.active()).isTrue();
+        DecoyAnswer home = catalog.answer(HttpMethod.GET, "/");
+        assertThat(home.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(text(home)).contains("<title>Site</title>").contains("href=\"/about\"");
+
+        DecoyAnswer about = catalog.answer(HttpMethod.GET, "/about.md");
+        assertThat(about.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(text(about)).contains("<title>About</title>");
+
+        DecoyAnswer missing = catalog.answer(HttpMethod.GET, "/missing");
+        assertThat(missing.status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
+        assertThat(text(missing)).contains("<title>Not found</title>");
+
+        DecoyAnswer connect = catalog.answer(HttpMethod.CONNECT, "example.com:443");
+        assertThat(connect.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(text(connect)).contains("<title>Site</title>");
+
+        DecoyAnswer icon = catalog.answer(HttpMethod.GET, "/favicon.ico");
+        assertThat(icon.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(icon.contentType()).isEqualTo("image/png");
+        assertThat(icon.body()).containsExactly(9, 8);
+
+        catalog.reload(false, "Site");
+        assertThat(catalog.active()).isFalse();
+    }
+
+    @Test
+    void staysActiveWithoutAHomePageAndAnswersConnectWithNotFound() throws Exception {
+        DecoyFiles files = new DecoyFiles(dataDir);
+        files.writePage("about.md", "# About\n".getBytes(StandardCharsets.UTF_8));
+        DecoyCatalog catalog = new DecoyCatalog(files);
+        catalog.reload(true, null);
+
+        assertThat(catalog.active()).isTrue();
+        assertThat(catalog.answer(HttpMethod.GET, "/").status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
+        assertThat(catalog.answer(HttpMethod.GET, "/about").status()).isEqualTo(HttpResponseStatus.OK);
+        DecoyAnswer connect = catalog.answer(HttpMethod.CONNECT, "example.com:443");
+        assertThat(connect.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(text(connect)).contains("<title>Not found</title>");
+    }
+
+    private static String text(DecoyAnswer answer) {
+        return new String(answer.body(), StandardCharsets.UTF_8);
+    }
+}

@@ -1,0 +1,282 @@
+package io.github.connellite.proxy.decoy;
+
+import io.github.connellite.proxy.dto.AppSettings;
+import io.github.connellite.proxy.service.SettingsService;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpResponseStatus;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Renders the decoy directory into a path map. A client outside the allow list is answered only
+ * when the flag is on and at least one page rendered.
+ */
+@Slf4j
+@Component
+@Order(5)
+public class DecoyCatalog implements DecoySite, ApplicationRunner {
+
+    private static final String INDEX = "index.md";
+
+    private final DecoyFiles files;
+    private final DecoyHtml html = new DecoyHtml();
+    private final SettingsService settingsService;
+
+    private volatile Snapshot snapshot = Snapshot.empty();
+    private volatile boolean enabled;
+    private volatile String title;
+
+    @Autowired
+    public DecoyCatalog(DecoyFiles files, SettingsService settingsService) {
+        this.files = files;
+        this.settingsService = settingsService;
+    }
+
+    /**
+     * Tests pass the flag in directly and do not touch the database.
+     */
+    DecoyCatalog(DecoyFiles files) {
+        this(files, null);
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        reloadFromSettings();
+    }
+
+    public void reloadFromSettings() {
+        AppSettings settings = settingsService.get();
+        reload(settings.isDecoyEnabled(), settings.getDecoyTitle());
+    }
+
+    public synchronized void saveSettings(boolean enabled, String title) {
+        String stored = StringUtils.trimToNull(title);
+        AppSettings settings = settingsService.get();
+        settings.setDecoyEnabled(enabled);
+        settings.setDecoyTitle(stored);
+        settingsService.save(settings);
+        reload(enabled, stored);
+    }
+
+    public synchronized void savePage(String originalName, byte[] bytes) {
+        String name = DecoyFiles.pageFileName(originalName);
+        String text = text(bytes);
+        if (text.isBlank()) {
+            throw new IllegalArgumentException("Markdown file is empty");
+        }
+        html.page(text, INDEX.equals(name), currentFallback(text, name), currentFaviconType());
+        try {
+            files.writePage(name, bytes);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not store the Markdown file", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void deletePage(String name) {
+        try {
+            files.deletePage(name);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not delete the page", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void saveFavicon(String originalName, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            throw new IllegalArgumentException("Favicon file is empty");
+        }
+        DecoyFiles.faviconExtension(originalName);
+        try {
+            files.writeFavicon(originalName, bytes);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not store the favicon", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void deleteFavicon() {
+        try {
+            files.deleteFavicon();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not delete the favicon", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void reload(boolean enabled, String title) {
+        this.enabled = enabled;
+        this.title = StringUtils.trimToNull(title);
+        try {
+            snapshot = render();
+        } catch (IOException ex) {
+            log.warn("Decoy site was not loaded: {}", ex.toString());
+            snapshot = Snapshot.empty();
+        }
+    }
+
+    @Override
+    public boolean active() {
+        return snapshot.active;
+    }
+
+    @Override
+    public DecoyAnswer answer(HttpMethod method, String uri) {
+        return snapshot.answer(method, uri);
+    }
+
+    private Snapshot render() throws IOException {
+        List<StoredPage> pages = files.pages();
+        StoredFavicon favicon = files.favicon();
+        String faviconType = favicon == null ? null : favicon.contentType();
+        String homeMarkdown = null;
+        for (StoredPage page : pages) {
+            if (INDEX.equals(page.name())) {
+                homeMarkdown = text(page.bytes());
+                break;
+            }
+        }
+        String fallback = html.fallbackTitle(title, homeMarkdown);
+        Map<String, byte[]> rendered = new LinkedHashMap<>();
+        for (StoredPage page : pages) {
+            String markdown = text(page.bytes());
+            if (markdown.isBlank()) {
+                log.warn("Decoy page {} skipped: empty", page.name());
+                continue;
+            }
+            try {
+                String document = html.page(markdown, INDEX.equals(page.name()), fallback, faviconType);
+                rendered.put(stem(page.name()), document.getBytes(StandardCharsets.UTF_8));
+            } catch (RuntimeException ex) {
+                log.warn("Decoy page {} skipped: {}", page.name(), ex.toString());
+            }
+        }
+        byte[] notFound = html.notFound(faviconType).getBytes(StandardCharsets.UTF_8);
+        byte[] icon = favicon == null ? null : favicon.bytes();
+        return new Snapshot(enabled && !rendered.isEmpty(), rendered, notFound, icon, faviconType);
+    }
+
+    private String currentFallback(String incoming, String name) {
+        String home = INDEX.equals(name) ? incoming : homeMarkdown();
+        return html.fallbackTitle(title, home);
+    }
+
+    private String homeMarkdown() {
+        try {
+            for (StoredPage page : files.pages()) {
+                if (INDEX.equals(page.name())) {
+                    return text(page.bytes());
+                }
+            }
+        } catch (IOException ex) {
+            log.warn("Decoy home page was not read: {}", ex.toString());
+        }
+        return null;
+    }
+
+    private String currentFaviconType() {
+        try {
+            StoredFavicon favicon = files.favicon();
+            return favicon == null ? null : favicon.contentType();
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    private static String text(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return "";
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    static String stem(String fileName) {
+        return fileName.substring(0, fileName.length() - 3);
+    }
+
+    private record Snapshot(boolean active,
+                            Map<String, byte[]> pages,
+                            byte[] notFound,
+                            byte[] favicon,
+                            String faviconType) {
+
+        private static Snapshot empty() {
+            return new Snapshot(false, Map.of(), new byte[0], null, null);
+        }
+
+        private DecoyAnswer answer(HttpMethod method, String uri) {
+            if (HttpMethod.CONNECT.equals(method)) {
+                byte[] home = pages.get("index");
+                return html(HttpResponseStatus.OK, home != null ? home : notFound);
+            }
+            String path = path(uri);
+            if ("/favicon.ico".equals(path)) {
+                if (favicon != null) {
+                    return new DecoyAnswer(HttpResponseStatus.OK, faviconType, favicon);
+                }
+                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            }
+            String key = pageKey(path);
+            if (key == null) {
+                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            }
+            byte[] page = pages.get(key);
+            if (page == null) {
+                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            }
+            return html(HttpResponseStatus.OK, page);
+        }
+
+        private static DecoyAnswer html(HttpResponseStatus status, byte[] body) {
+            return new DecoyAnswer(status, "text/html; charset=UTF-8", body);
+        }
+
+        private static String path(String uri) {
+            if (uri == null || uri.isBlank()) {
+                return "/";
+            }
+            try {
+                String raw = URI.create(uri).getRawPath();
+                if (raw == null || raw.isEmpty()) {
+                    return "/";
+                }
+                return raw;
+            } catch (IllegalArgumentException ex) {
+                return "/";
+            }
+        }
+
+        private static String pageKey(String path) {
+            String value = path;
+            if (value.length() > 1 && value.endsWith("/")) {
+                value = value.substring(0, value.length() - 1);
+            }
+            if ("/".equals(value) || "/index".equals(value) || "/index.md".equals(value)) {
+                return "index";
+            }
+            if (!value.startsWith("/") || value.indexOf('/', 1) >= 0) {
+                return null;
+            }
+            String segment = value.substring(1);
+            if (segment.endsWith(".md")) {
+                segment = segment.substring(0, segment.length() - 3);
+            }
+            if (!DecoyFiles.isPageStem(segment)) {
+                return null;
+            }
+            return segment;
+        }
+    }
+}

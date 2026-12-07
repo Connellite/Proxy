@@ -16,7 +16,9 @@ import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.SimplePanel;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.ShellMessages;
+import io.github.connellite.proxy.client.rpc.decoy.DecoyServiceAsync;
 import io.github.connellite.proxy.client.ui.dashboard.DashboardPage;
+import io.github.connellite.proxy.client.ui.decoy.DecoyPage;
 import io.github.connellite.proxy.client.ui.encryption.EncryptionPage;
 import io.github.connellite.proxy.client.ui.relay.RelayPage;
 import io.github.connellite.proxy.client.ui.settings.SettingsPage;
@@ -56,6 +58,8 @@ public class AppShell extends Composite {
     @Getter
     private final HttpRequestHeadersServiceAsync requestHeaders;
     @Getter
+    private final DecoyServiceAsync decoy;
+    @Getter
     private final EncryptionServiceAsync encryption;
     @Getter
     private final SftpServiceAsync sftp;
@@ -81,6 +85,7 @@ public class AppShell extends Composite {
                     SettingsServiceAsync settings,
                     UpstreamServiceAsync upstream,
                     HttpRequestHeadersServiceAsync requestHeaders,
+                    DecoyServiceAsync decoy,
                     EncryptionServiceAsync encryption,
                     SftpServiceAsync sftp,
                     RelayServiceAsync relay,
@@ -90,6 +95,7 @@ public class AppShell extends Composite {
         this.settings = settings;
         this.upstream = upstream;
         this.requestHeaders = requestHeaders;
+        this.decoy = decoy;
         this.encryption = encryption;
         this.sftp = sftp;
         this.relay = relay;
@@ -152,6 +158,14 @@ public class AppShell extends Composite {
                 event.preventDefault();
                 clearFlash();
                 showHttpRequestHeaders();
+            }
+        }));
+        nav.add(navLink(text.navDecoy(), new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                clearFlash();
+                showDecoy();
             }
         }));
         nav.add(navLink(text.navEncryption(), new ClickHandler() {
@@ -294,6 +308,11 @@ public class AppShell extends Composite {
     public void showHttpRequestHeaders() {
         stopRefresh();
         content.setWidget(new HttpRequestHeadersPage(this));
+    }
+
+    public void showDecoy() {
+        stopRefresh();
+        content.setWidget(new DecoyPage(this));
     }
 
     public void showEncryption() {

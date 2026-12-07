@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.client.messages;
 
 import com.google.gwt.i18n.client.LocalizableResource.DefaultLocale;
+import com.google.gwt.i18n.client.LocalizableResource.Key;
 import com.google.gwt.i18n.client.Messages;
 
 @DefaultLocale("en")
@@ -23,6 +24,9 @@ public interface ShellMessages extends Messages {
 
     @Key("navRequestHeaders")
     String navRequestHeaders();
+
+    @Key("navDecoy")
+    String navDecoy();
 
     @Key("navEncryption")
     String navEncryption();

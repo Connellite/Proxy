@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.gwt;
 
 import io.github.connellite.proxy.gwt.dashboard.DashboardServiceImpl;
+import io.github.connellite.proxy.gwt.decoy.DecoyServiceImpl;
 import io.github.connellite.proxy.gwt.encryption.EncryptionServiceImpl;
 import io.github.connellite.proxy.gwt.files.FilesServiceImpl;
 import io.github.connellite.proxy.gwt.relay.RelayServiceImpl;
@@ -40,6 +41,11 @@ public class GwtRpcConfiguration {
     public ServletRegistrationBean<HttpRequestHeadersServiceImpl> requestHeadersRpcServlet(
             HttpRequestHeadersServiceImpl service) {
         return register(service, "requestHeadersRpc", "/proxyAdmin/rpc/requestheaders");
+    }
+
+    @Bean
+    public ServletRegistrationBean<DecoyServiceImpl> decoyRpcServlet(DecoyServiceImpl service) {
+        return register(service, "decoyRpc", "/proxyAdmin/rpc/decoy");
     }
 
     @Bean

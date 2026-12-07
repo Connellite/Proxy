@@ -120,6 +120,10 @@ public class ConfigEntry {
     public static final String NETWORK_INTERFACE = "network_interface";
     public static final String BYTES_UP_TOTAL = "bytes_up_total";
     public static final String BYTES_DOWN_TOTAL = "bytes_down_total";
+    /** When true, addresses outside the proxy allow list receive the decoy site. */
+    public static final String DECOY_ENABLED = "decoy_enabled";
+    /** Title of the decoy home page. Empty uses the first Markdown heading, then Home. */
+    public static final String DECOY_TITLE = "decoy_title";
 
     @Id
     @Column(name = "CFG_KEY", nullable = false, length = 256)

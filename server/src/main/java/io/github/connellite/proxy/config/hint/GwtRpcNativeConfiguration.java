@@ -21,6 +21,7 @@ import com.google.gwt.user.server.rpc.core.java.util.LinkedList_ServerCustomFiel
 import com.google.gwt.user.server.rpc.core.java.util.Vector_ServerCustomFieldSerializer;
 import io.github.connellite.proxy.client.rpc.AdminRpcException;
 import io.github.connellite.proxy.client.rpc.dashboard.DashboardService;
+import io.github.connellite.proxy.client.rpc.decoy.DecoyService;
 import io.github.connellite.proxy.client.rpc.encryption.EncryptionService;
 import io.github.connellite.proxy.client.rpc.files.FilesService;
 import io.github.connellite.proxy.client.rpc.relay.RelayService;
@@ -32,6 +33,8 @@ import io.github.connellite.proxy.client.rpc.users.UsersService;
 import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.DashboardDnsGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DecoyFileGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.DecoyPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardJvmGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.DashboardProxyGWTDTO;
@@ -72,6 +75,7 @@ import io.github.connellite.proxy.client.rpc.dto.UserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UsersPageGWTDTO;
 import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
 import io.github.connellite.proxy.gwt.dashboard.DashboardServiceImpl;
+import io.github.connellite.proxy.gwt.decoy.DecoyServiceImpl;
 import io.github.connellite.proxy.gwt.encryption.EncryptionServiceImpl;
 import io.github.connellite.proxy.gwt.files.FilesServiceImpl;
 import io.github.connellite.proxy.gwt.relay.RelayServiceImpl;
@@ -128,6 +132,8 @@ public class GwtRpcNativeConfiguration {
                 UpstreamServiceImpl.class,
                 HttpRequestHeadersService.class,
                 HttpRequestHeadersServiceImpl.class,
+                DecoyService.class,
+                DecoyServiceImpl.class,
                 EncryptionService.class,
                 EncryptionServiceImpl.class,
                 SftpService.class,
@@ -154,6 +160,8 @@ public class GwtRpcNativeConfiguration {
                 UpstreamProxyFormGWTDTO.class,
                 HttpRequestHeadersPageGWTDTO.class,
                 HttpRequestHeaderRowGWTDTO.class,
+                DecoyPageGWTDTO.class,
+                DecoyFileGWTDTO.class,
                 SshAccessGWTDTO.class,
                 SshUserKeyRowGWTDTO.class,
                 SshIssuedKeyGWTDTO.class,
@@ -226,6 +234,8 @@ public class GwtRpcNativeConfiguration {
                 UpstreamServiceImpl.class,
                 HttpRequestHeadersService.class,
                 HttpRequestHeadersServiceImpl.class,
+                DecoyService.class,
+                DecoyServiceImpl.class,
                 EncryptionService.class,
                 EncryptionServiceImpl.class,
                 SftpService.class,
