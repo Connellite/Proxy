@@ -17,6 +17,8 @@ class DecoyHtmlTest {
         assertThat(page).contains("<h1>Welcome</h1>");
         assertThat(page).contains("href=\"/about\"");
         assertThat(page).contains("href=\"https://example.com/a.md\"");
+        String pictured = html.page("![Malz](malt.png) ![Hopfen](./hopfen.png)\n", true, "Home", null, null);
+        assertThat(pictured).contains("src=\"/malt.png\"").contains("src=\"/hopfen.png\"");
         assertThat(page).contains("<link rel=\"icon\" href=\"/favicon.png\" type=\"image/png\">");
         assertThat(page).contains("<meta charset=\"utf-8\">");
     }
@@ -47,5 +49,14 @@ class DecoyHtmlTest {
         assertThat(page).contains("<title>Not found</title>");
         assertThat(page).contains("<p>Not found</p>");
         assertThat(page).contains("<link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">");
+    }
+
+    @Test
+    void uploadedHtmlKeepsAbsoluteLinksAndRootsLocalOnes() {
+        String page = html.prepareHtml("<img src=\"malt.png\"><a href=\"./about.html\">About</a><a href=\"https://example.com\">web</a>");
+
+        assertThat(page).contains("src=\"/malt.png\"");
+        assertThat(page).contains("href=\"/about.html\"");
+        assertThat(page).contains("href=\"https://example.com\"");
     }
 }

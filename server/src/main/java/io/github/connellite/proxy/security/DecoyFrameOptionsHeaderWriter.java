@@ -37,10 +37,12 @@ public class DecoyFrameOptionsHeaderWriter implements HeaderWriter {
 #if SPRING_BOOT_3
         return new OrRequestMatcher(
                 PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/decoy-upload"),
+                PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/decoy-image-upload"),
                 PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/decoy-favicon-upload"));
 #else
         return new OrRequestMatcher(
                 new AntPathRequestMatcher("/proxyAdmin/rpc/decoy-upload"),
+                new AntPathRequestMatcher("/proxyAdmin/rpc/decoy-image-upload"),
                 new AntPathRequestMatcher("/proxyAdmin/rpc/decoy-favicon-upload"));
 #endif
     }

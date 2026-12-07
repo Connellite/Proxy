@@ -11,5 +11,7 @@ public interface DecoyServiceAsync {
 
     void deleteDecoyPage(String name, AsyncCallback<Void> callback);
 
+    void deleteDecoyImage(String name, AsyncCallback<Void> callback);
+
     void deleteDecoyFavicon(AsyncCallback<Void> callback);
 }

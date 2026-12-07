@@ -74,14 +74,18 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         String name = DecoyFiles.pageFileName(originalName);
         String text = text(bytes);
         if (text.isBlank()) {
-            throw new IllegalArgumentException("Markdown file is empty");
+            throw new IllegalArgumentException("Page file is empty");
         }
-        StoredFavicon icon = currentFavicon();
-        html.page(text, INDEX.equals(name), currentFallback(text, name), href(icon), type(icon));
+        if (isHtml(name)) {
+            html.prepareHtml(text);
+        } else {
+            StoredFavicon icon = currentFavicon();
+            html.page(text, INDEX.equals(name), currentFallback(text, name), href(icon), type(icon));
+        }
         try {
             files.writePage(name, bytes);
         } catch (IOException ex) {
-            throw new IllegalArgumentException("Could not store the Markdown file", ex);
+            throw new IllegalArgumentException("Could not store the page", ex);
         }
         reload(enabled, title);
     }
@@ -91,6 +95,27 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
             files.deletePage(name);
         } catch (IOException ex) {
             throw new IllegalArgumentException("Could not delete the page", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void saveImage(String originalName, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            throw new IllegalArgumentException("Image file is empty");
+        }
+        try {
+            files.writeImage(originalName, bytes);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not store the image", ex);
+        }
+        reload(enabled, title);
+    }
+
+    public synchronized void deleteImage(String name) {
+        try {
+            files.deleteImage(name);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not delete the image", ex);
         }
         reload(enabled, title);
     }
@@ -159,16 +184,22 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                 continue;
             }
             try {
-                String document = html.page(markdown, INDEX.equals(page.name()), fallback, faviconHref, faviconType);
-                rendered.put(stem(page.name()), document.getBytes(StandardCharsets.UTF_8));
+                String document = isHtml(page.name())
+                        ? html.prepareHtml(markdown)
+                        : html.page(markdown, INDEX.equals(page.name()), fallback, faviconHref, faviconType);
+                rendered.put(page.name(), document.getBytes(StandardCharsets.UTF_8));
             } catch (RuntimeException ex) {
                 log.warn("Decoy page {} skipped: {}", page.name(), ex.toString());
             }
         }
+        Map<String, String> imageTypes = new LinkedHashMap<>();
+        for (StoredPage image : files.images()) {
+            imageTypes.put(image.name(), DecoyFiles.imageContentType(image.name()));
+        }
         byte[] notFound = html.notFound(faviconHref, faviconType).getBytes(StandardCharsets.UTF_8);
         byte[] icon = favicon == null ? null : favicon.bytes();
         String iconName = favicon == null ? null : favicon.name();
-        return new Snapshot(enabled && !rendered.isEmpty(), rendered, notFound, icon, iconName, faviconType);
+        return new Snapshot(enabled && !rendered.isEmpty(), rendered, notFound, icon, iconName, faviconType, imageTypes, files);
     }
 
     private String currentFallback(String incoming, String name) {
@@ -212,8 +243,8 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    static String stem(String fileName) {
-        return fileName.substring(0, fileName.length() - 3);
+    private static boolean isHtml(String name) {
+        return name != null && name.regionMatches(true, name.length() - 5, ".html", 0, 5);
     }
 
     private record Snapshot(boolean active,
@@ -221,10 +252,12 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                             byte[] notFound,
                             byte[] favicon,
                             String faviconName,
-                            String faviconType) {
+                            String faviconType,
+                            Map<String, String> images,
+                            DecoyFiles files) {
 
         private static Snapshot empty() {
-            return new Snapshot(false, Map.of(), new byte[0], null, null, null);
+            return new Snapshot(false, Map.of(), new byte[0], null, null, null, Map.of(), null);
         }
 
         private DecoyAnswer answer(HttpMethod method, String uri) {
@@ -235,15 +268,66 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
             if (favicon != null && path.equals("/" + faviconName)) {
                 return new DecoyAnswer(HttpResponseStatus.OK, faviconType, favicon);
             }
-            String key = pageKey(path);
-            if (key == null) {
-                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            String segment = segment(path);
+            if (segment != null && images.containsKey(segment)) {
+                byte[] image = readImage(segment);
+                if (image == null) {
+                    return html(HttpResponseStatus.NOT_FOUND, notFound);
+                }
+                return new DecoyAnswer(HttpResponseStatus.OK, images.get(segment), image);
             }
-            byte[] page = pages.get(key);
+            byte[] page = pageBytes(path);
             if (page == null) {
                 return html(HttpResponseStatus.NOT_FOUND, notFound);
             }
             return html(HttpResponseStatus.OK, page);
+        }
+
+        private byte[] readImage(String name) {
+            try {
+                return files.readImage(name);
+            } catch (IOException ex) {
+                return null;
+            }
+        }
+
+        private byte[] pageBytes(String path) {
+            String value = path;
+            if (value.length() > 1 && value.endsWith("/")) {
+                value = value.substring(0, value.length() - 1);
+            }
+            if ("/".equalsIgnoreCase(value) || "/index".equalsIgnoreCase(value)) {
+                byte[] htmlPage = pages.get("index.html");
+                return htmlPage != null ? htmlPage : pages.get("index.md");
+            }
+            if (!value.startsWith("/") || value.indexOf('/', 1) >= 0) {
+                return null;
+            }
+            String name = value.substring(1);
+            if (!DecoyFiles.isPageStem(name)) {
+                return null;
+            }
+            if (pages.containsKey(name)) {
+                return pages.get(name);
+            }
+            if (name.regionMatches(true, Math.max(0, name.length() - 5), ".html", 0, 5)
+                    || name.regionMatches(true, Math.max(0, name.length() - 3), ".md", 0, 3)) {
+                return null;
+            }
+            byte[] htmlPage = pages.get(name + ".html");
+            return htmlPage != null ? htmlPage : pages.get(name + ".md");
+        }
+
+        private static String segment(String path) {
+            String value = path;
+            if (value.length() > 1 && value.endsWith("/")) {
+                value = value.substring(0, value.length() - 1);
+            }
+            if (!value.startsWith("/") || value.indexOf('/', 1) >= 0) {
+                return null;
+            }
+            String name = value.substring(1);
+            return name.isEmpty() ? null : name;
         }
 
         private static DecoyAnswer html(HttpResponseStatus status, byte[] body) {
@@ -263,27 +347,6 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
             } catch (IllegalArgumentException ex) {
                 return "/";
             }
-        }
-
-        private static String pageKey(String path) {
-            String value = path;
-            if (value.length() > 1 && value.endsWith("/")) {
-                value = value.substring(0, value.length() - 1);
-            }
-            if ("/".equalsIgnoreCase(value) || "/index".equalsIgnoreCase(value) || "/index.md".equalsIgnoreCase(value)) {
-                return "index";
-            }
-            if (!value.startsWith("/") || value.indexOf('/', 1) >= 0) {
-                return null;
-            }
-            String segment = value.substring(1);
-            if (segment.endsWith(".md")) {
-                segment = segment.substring(0, segment.length() - 3);
-            }
-            if (!DecoyFiles.isPageStem(segment)) {
-                return null;
-            }
-            return segment;
         }
     }
 }

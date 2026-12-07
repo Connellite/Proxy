@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -46,6 +47,15 @@ public class DecoyServiceImpl extends GwtRemoteServiceServlet implements DecoySe
     }
 
     @Override
+    public void deleteDecoyImage(String name) throws AdminRpcException {
+        try {
+            catalog.deleteImage(name);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to delete the image", ex);
+        }
+    }
+
+    @Override
     public void deleteDecoyPage(String name) throws AdminRpcException {
         try {
             catalog.deletePage(name);
@@ -69,13 +79,21 @@ public class DecoyServiceImpl extends GwtRemoteServiceServlet implements DecoySe
         dto.setEnabled(settings.isDecoyEnabled());
         dto.setTitle(settings.getDecoyTitle() == null ? "" : settings.getDecoyTitle());
         dto.setPages(new ArrayList<>());
-        for (StoredPage stored : files.pages()) {
-            DecoyFileGWTDTO row = new DecoyFileGWTDTO();
-            row.setName(stored.name());
-            row.setUrl(url(stored.name()));
-            row.setSize(stored.size());
-            row.setModified(rpc.formatInstant(stored.modified()));
-            dto.getPages().add(row);
+        dto.setImages(new ArrayList<>());
+        List<StoredPage> storedPages = files.pages();
+        boolean indexHtml = false;
+        for (StoredPage stored : storedPages) {
+            if ("index.html".equalsIgnoreCase(stored.name())) {
+                indexHtml = true;
+                break;
+            }
+        }
+        for (StoredPage stored : storedPages) {
+            dto.getPages().add(row(stored, url(stored.name(), indexHtml, storedPages)));
+        }
+        for (StoredPage stored : files.images()) {
+            DecoyFileGWTDTO row = row(stored, "/" + stored.name());
+            dto.getImages().add(row);
         }
         StoredFavicon favicon = files.favicon();
         if (favicon != null) {
@@ -87,11 +105,34 @@ public class DecoyServiceImpl extends GwtRemoteServiceServlet implements DecoySe
         return dto;
     }
 
-    static String url(String fileName) {
-        if ("index.md".equals(fileName)) {
+    private DecoyFileGWTDTO row(StoredPage stored, String address) {
+        DecoyFileGWTDTO row = new DecoyFileGWTDTO();
+        row.setName(stored.name());
+        row.setUrl(address);
+        row.setSize(stored.size());
+        row.setModified(rpc.formatInstant(stored.modified()));
+        return row;
+    }
+
+    static String url(String fileName, boolean indexHtml, List<StoredPage> pages) {
+        if ("index.html".equalsIgnoreCase(fileName)) {
             return "/";
         }
-        String stem = fileName.endsWith(".md") ? fileName.substring(0, fileName.length() - 3) : fileName;
-        return "/" + stem;
+        if ("index.md".equalsIgnoreCase(fileName)) {
+            return indexHtml ? "/index.md" : "/";
+        }
+        if (fileName.regionMatches(true, fileName.length() - 5, ".html", 0, 5)) {
+            return "/" + fileName.substring(0, fileName.length() - 5);
+        }
+        if (fileName.regionMatches(true, fileName.length() - 3, ".md", 0, 3)) {
+            String stem = fileName.substring(0, fileName.length() - 3);
+            for (StoredPage page : pages) {
+                if ((stem + ".html").equalsIgnoreCase(page.name())) {
+                    return "/" + fileName;
+                }
+            }
+            return "/" + stem;
+        }
+        return "/" + fileName;
     }
 }

@@ -55,6 +55,23 @@ class DecoyCatalogTest {
     }
 
     @Test
+    void htmlPageWinsAndImagesAreServedBesideMarkdown() throws Exception {
+        DecoyFiles files = new DecoyFiles(dataDir);
+        files.writePage("index.md", "# From markdown\n\n![Malz](malt.png)\n".getBytes(StandardCharsets.UTF_8));
+        files.writePage("index.html", "<h1>From html</h1><img src=\"malt.png\">".getBytes(StandardCharsets.UTF_8));
+        files.writeImage("malt.png", new byte[]{7, 6});
+        DecoyCatalog catalog = new DecoyCatalog(files);
+        catalog.reload(true, "Site");
+
+        assertThat(text(catalog.answer(HttpMethod.GET, "/"))).contains("From html").contains("src=\"/malt.png\"");
+        assertThat(text(catalog.answer(HttpMethod.GET, "/index.md"))).contains("<title>Site</title>").contains("src=\"/malt.png\"");
+        DecoyAnswer image = catalog.answer(HttpMethod.GET, "/malt.png");
+        assertThat(image.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(image.contentType()).isEqualTo("image/png");
+        assertThat(image.body()).containsExactly(7, 6);
+    }
+
+    @Test
     void staysActiveWithoutAHomePageAndRejectsConnect() throws Exception {
         DecoyFiles files = new DecoyFiles(dataDir);
         files.writePage("about.md", "# About\n".getBytes(StandardCharsets.UTF_8));

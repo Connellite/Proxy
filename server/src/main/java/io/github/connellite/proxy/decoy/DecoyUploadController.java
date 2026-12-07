@@ -27,6 +27,12 @@ public class DecoyUploadController {
         return stored();
     }
 
+    @PostMapping("/proxyAdmin/rpc/decoy-image-upload")
+    public ResponseEntity<String> uploadImage(@RequestParam("file") MultipartFile file) throws IOException {
+        catalog.saveImage(file.getOriginalFilename(), file.getBytes());
+        return stored();
+    }
+
     @PostMapping("/proxyAdmin/rpc/decoy-favicon-upload")
     public ResponseEntity<String> uploadFavicon(@RequestParam("file") MultipartFile file) throws IOException {
         catalog.saveFavicon(file.getOriginalFilename(), file.getBytes());

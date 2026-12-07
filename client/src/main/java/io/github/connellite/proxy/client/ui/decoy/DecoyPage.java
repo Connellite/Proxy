@@ -36,6 +36,7 @@ public class DecoyPage extends Composite {
     private final FileUpload pageUpload = new FileUpload();
     private final FileUpload faviconUpload = new FileUpload();
     private final FlowPanel tableHost = new FlowPanel();
+    private final FlowPanel imageHost = new FlowPanel();
     private final Label faviconStatus = new Label();
     private final Button removeFavicon = new Button(text.removeFavicon());
 
@@ -70,7 +71,7 @@ public class DecoyPage extends Composite {
         settings.add(Forms.formActions(saveTitle));
         root.add(settings);
 
-        root.add(uploadPanel(text.markdown(), text.markdownHint(), pageUpload, ".md,text/markdown",
+        root.add(uploadPanel(text.markdown(), text.markdownHint(), pageUpload, ".md,.html,text/markdown,text/html",
                 GWT.getHostPageBaseURL() + "proxyAdmin/rpc/decoy-upload"));
 
         Label pagesHint = new Label(text.pagesHint());
@@ -78,6 +79,12 @@ public class DecoyPage extends Composite {
         root.add(pagesHint);
         tableHost.setStyleName("table-wrap");
         root.add(tableHost);
+
+        root.add(uploadPanel(text.images(), text.imagesHint(), new FileUpload(),
+                ".png,.jpg,.jpeg,.gif,.webp,.svg,image/png,image/jpeg,image/gif,image/webp,image/svg+xml",
+                GWT.getHostPageBaseURL() + "proxyAdmin/rpc/decoy-image-upload"));
+        imageHost.setStyleName("table-wrap");
+        root.add(imageHost);
 
         root.add(uploadPanel(text.favicon(), text.faviconHint(), faviconUpload,
                 ".ico,.png,.svg,.gif,.jpg,.jpeg,.webp,image/*",
@@ -135,6 +142,9 @@ public class DecoyPage extends Composite {
         uploadButton.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
+                form.getElement().setAttribute("method", "post");
+                form.getElement().setAttribute("enctype", FormPanel.ENCODING_MULTIPART);
+                form.getElement().setAttribute("encoding", FormPanel.ENCODING_MULTIPART);
                 form.submit();
             }
         });
@@ -161,6 +171,7 @@ public class DecoyPage extends Composite {
         enabled.setValue(page.isEnabled());
         title.setText(page.getTitle() == null ? "" : page.getTitle());
         renderPages(page);
+        renderImages(page);
         if (page.isFaviconPresent()) {
             faviconStatus.setText(text.faviconPresent(
                     page.getFaviconName() == null ? "" : page.getFaviconName(),
@@ -191,6 +202,42 @@ public class DecoyPage extends Composite {
         }
         CellCopy.install(table);
         tableHost.add(table);
+    }
+
+    private void renderImages(DecoyPageGWTDTO page) {
+        imageHost.clear();
+        FlexTable table = new FlexTable();
+        table.setStyleName("users-table");
+        Tables.header(table, text.colFile(), text.colUrl(), text.colSize(), text.colModified(), text.colAction());
+        int row = 1;
+        if (page.getImages() != null) {
+            for (final DecoyFileGWTDTO file : page.getImages()) {
+                table.setText(row, 0, file.getName() == null ? "" : file.getName());
+                table.setText(row, 1, file.getUrl() == null ? "" : file.getUrl());
+                table.setText(row, 2, bytes(file.getSize()));
+                table.setText(row, 3, file.getModified() == null ? "" : file.getModified());
+                table.setWidget(row, 4, removeImageButton(file));
+                row++;
+            }
+        }
+        CellCopy.install(table);
+        imageHost.add(table);
+    }
+
+    private FlowPanel removeImageButton(final DecoyFileGWTDTO file) {
+        FlowPanel actions = new FlowPanel();
+        actions.setStyleName("actions");
+        Button remove = new Button("−");
+        remove.setStyleName("btn-icon danger-fill");
+        remove.setTitle(text.removeImage(file.getName()));
+        remove.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                shell.getDecoy().deleteDecoyImage(file.getName(), reloaded(text.removedImage(file.getName())));
+            }
+        });
+        actions.add(remove);
+        return actions;
     }
 
     private FlowPanel removeButton(final DecoyFileGWTDTO file) {

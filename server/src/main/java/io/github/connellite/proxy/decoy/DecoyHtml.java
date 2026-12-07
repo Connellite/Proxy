@@ -2,8 +2,10 @@ package io.github.connellite.proxy.decoy;
 
 import org.apache.commons.lang3.StringUtils;
 import org.commonmark.node.Heading;
+import org.commonmark.node.Image;
 import org.commonmark.node.Link;
 import org.commonmark.node.Node;
+import org.jsoup.Jsoup;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 import org.commonmark.renderer.text.TextContentRenderer;
@@ -58,12 +60,33 @@ public final class DecoyHtml {
         return FALLBACK_TITLE;
     }
 
+    /**
+     * Uploaded HTML is served as its own document. Local one-segment links become root paths.
+     */
+    public String prepareHtml(String source) {
+        Document doc = Jsoup.parse(source == null ? "" : source);
+        doc.outputSettings()
+                .syntax(Document.OutputSettings.Syntax.html)
+                .escapeMode(Entities.EscapeMode.base)
+                .charset(StandardCharsets.UTF_8)
+                .prettyPrint(false);
+        for (Element element : doc.select("[href], [src]")) {
+            if (element.hasAttr("href")) {
+                element.attr("href", rewriteHref(element.attr("href")));
+            }
+            if (element.hasAttr("src")) {
+                element.attr("src", rewriteHref(element.attr("src")));
+            }
+        }
+        return doc.outerHtml();
+    }
+
     public String notFound(String faviconHref, String faviconType) {
         return document(NOT_FOUND_TITLE, faviconHref, faviconType, article -> article.appendElement("p").text(NOT_FOUND_TITLE));
     }
 
     /**
-     * Rewrites a link that points at a single local Markdown file. Anything else is returned unchanged.
+     * Rewrites a local one-segment link. Markdown drops {@code .md}; images and HTML keep their extension.
      */
     public static String rewriteHref(String href) {
         if (href == null || href.isBlank()) {
@@ -86,17 +109,23 @@ public final class DecoyHtml {
             path = path.substring(2);
         }
         String segment = path.startsWith("/") ? path.substring(1) : path;
-        if (segment.isEmpty() || segment.indexOf('/') >= 0 || segment.contains("..") || !segment.endsWith(".md")) {
+        if (segment.isEmpty() || segment.indexOf('/') >= 0 || segment.contains("..") || !DecoyFiles.isPageStem(segment)) {
             return href;
         }
-        String base = segment.substring(0, segment.length() - 3);
         String rewritten;
-        if (base.isEmpty() || "index".equalsIgnoreCase(base)) {
+        if (segment.regionMatches(true, segment.length() - 3, ".md", 0, 3)) {
+            String base = segment.substring(0, segment.length() - 3);
+            if (base.isEmpty() || "index".equalsIgnoreCase(base)) {
+                rewritten = "/";
+            } else if (!DecoyFiles.isPageStem(base)) {
+                return href;
+            } else {
+                rewritten = "/" + base;
+            }
+        } else if ("index.html".equalsIgnoreCase(segment)) {
             rewritten = "/";
-        } else if (!DecoyFiles.isPageStem(base)) {
-            return href;
         } else {
-            rewritten = "/" + base;
+            rewritten = "/" + segment;
         }
         try {
             return new URI(null, null, rewritten, uri.getQuery(), uri.getFragment()).toString();
@@ -110,6 +139,8 @@ public final class DecoyHtml {
         while (child != null) {
             if (child instanceof Link link) {
                 link.setDestination(rewriteHref(link.getDestination()));
+            } else if (child instanceof Image image) {
+                image.setDestination(rewriteHref(image.getDestination()));
             }
             rewriteLinks(child);
             child = child.getNext();

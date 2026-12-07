@@ -14,5 +14,7 @@ public interface DecoyService extends RemoteService {
 
     void deleteDecoyPage(String name) throws AdminRpcException;
 
+    void deleteDecoyImage(String name) throws AdminRpcException;
+
     void deleteDecoyFavicon() throws AdminRpcException;
 }

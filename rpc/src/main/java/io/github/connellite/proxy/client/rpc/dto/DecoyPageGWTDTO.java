@@ -16,6 +16,7 @@ public class DecoyPageGWTDTO implements IsSerializable {
     private boolean enabled;
     private String title = "";
     private List<DecoyFileGWTDTO> pages = new ArrayList<>();
+    private List<DecoyFileGWTDTO> images = new ArrayList<>();
     private boolean faviconPresent;
     private String faviconName = "";
     private long faviconSize;

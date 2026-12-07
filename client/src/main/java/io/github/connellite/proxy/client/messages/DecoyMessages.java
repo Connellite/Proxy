@@ -67,6 +67,18 @@ public interface DecoyMessages extends Messages {
     @Key("removedPage")
     String removedPage(String name);
 
+    @Key("images")
+    String images();
+
+    @Key("imagesHint")
+    String imagesHint();
+
+    @Key("removeImage")
+    String removeImage(String name);
+
+    @Key("removedImage")
+    String removedImage(String name);
+
     @Key("favicon")
     String favicon();
 

@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
 public class DecoyFiles {
 
     static final String DIRECTORY = "decoy";
-    private static final Pattern PAGE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*\\.md$");
+    private static final Pattern PAGE_NAME = Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._-]*\\.(?i:md|html)$");
+    private static final Pattern IMAGE_NAME = Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._-]*\\.(?i:png|jpe?g|gif|webp|svg)$");
     private static final Pattern STEM_PAGE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
     private static final Map<String, String> FAVICON_TYPES = Map.of(
             "ico", "image/x-icon",
@@ -52,7 +53,7 @@ public class DecoyFiles {
     public void writePage(String originalName, byte[] bytes) throws IOException {
         String name = pageFileName(originalName);
         if (bytes == null || bytes.length == 0) {
-            throw new IllegalArgumentException("Markdown file is empty");
+            throw new IllegalArgumentException("Page file is empty");
         }
         writeAtomically(root.resolve(name), bytes);
     }
@@ -95,22 +96,26 @@ public class DecoyFiles {
     }
 
     public List<StoredPage> pages() throws IOException {
-        List<StoredPage> pages = new ArrayList<>();
+        return list(PAGE_NAME, false);
+    }
+
+    private List<StoredPage> list(Pattern names, boolean skipBytes) throws IOException {
+        List<StoredPage> found = new ArrayList<>();
         if (!Files.isDirectory(root)) {
-            return pages;
+            return found;
         }
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path path : stream) {
                 String name = path.getFileName().toString();
-                if (!Files.isRegularFile(path) || !PAGE_NAME.matcher(name).matches() || name.contains("..")) {
+                if (!Files.isRegularFile(path) || !names.matcher(name).matches() || name.contains("..") || isFavicon(name)) {
                     continue;
                 }
-                pages.add(new StoredPage(name, Files.readAllBytes(path), Files.size(path),
-                        Files.getLastModifiedTime(path).toInstant()));
+                byte[] bytes = skipBytes ? new byte[0] : Files.readAllBytes(path);
+                found.add(new StoredPage(name, bytes, Files.size(path), Files.getLastModifiedTime(path).toInstant()));
             }
         }
-        pages.sort(Comparator.comparing(StoredPage::name));
-        return pages;
+        found.sort(Comparator.comparing(StoredPage::name));
+        return found;
     }
 
     public StoredFavicon favicon() throws IOException {
@@ -132,24 +137,64 @@ public class DecoyFiles {
     }
 
     static String pageFileName(String original) {
-        if (original == null || original.isBlank()
-                || original.indexOf('/') >= 0
-                || original.indexOf('\\') >= 0
-                || original.contains("..")
-                || !PAGE_NAME.matcher(original.trim()).matches()) {
-            throw new IllegalArgumentException("Markdown file name must be a single .md segment");
+        String name = baseName(original);
+        if (name.contains("..") || !PAGE_NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("Page file name must be a single .md or .html segment");
         }
-        return original.trim();
+        return name;
+    }
+
+    /**
+     * Browsers often send {@code C:\fakepath\name.png}. Only the last segment is stored.
+     */
+    static String baseName(String original) {
+        if (original == null || original.isBlank()) {
+            return "";
+        }
+        String name = original.trim();
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) {
+            name = name.substring(slash + 1).trim();
+        }
+        return name;
+    }
+
+    public void writeImage(String originalName, byte[] bytes) throws IOException {
+        String name = imageFileName(originalName);
+        if (bytes == null || bytes.length == 0) {
+            throw new IllegalArgumentException("Image file is empty");
+        }
+        writeAtomically(root.resolve(name), bytes);
+    }
+
+    public void deleteImage(String name) throws IOException {
+        String file = imageFileName(name);
+        Path path = root.resolve(file);
+        if (!Files.isRegularFile(path)) {
+            throw new IllegalArgumentException("Image not found");
+        }
+        Files.delete(path);
+    }
+
+    public byte[] readImage(String name) throws IOException {
+        String file = imageFileName(name);
+        Path path = root.resolve(file);
+        if (!Files.isRegularFile(path)) {
+            return null;
+        }
+        return Files.readAllBytes(path);
+    }
+
+    public List<StoredPage> images() throws IOException {
+        return list(IMAGE_NAME, true);
     }
 
     static String faviconExtension(String original) {
-        if (original == null || original.isBlank()
-                || original.indexOf('/') >= 0
-                || original.indexOf('\\') >= 0
-                || original.contains("..")) {
+        String base = baseName(original);
+        if (base.isEmpty() || base.contains("..")) {
             throw new IllegalArgumentException("Favicon must be .ico, .png, .svg, .gif, .jpg, .jpeg or .webp");
         }
-        String name = original.trim().toLowerCase(Locale.ROOT);
+        String name = base.toLowerCase(Locale.ROOT);
         int dot = name.lastIndexOf('.');
         if (dot < 0) {
             throw new IllegalArgumentException("Favicon must be .ico, .png, .svg, .gif, .jpg, .jpeg or .webp");
@@ -162,6 +207,21 @@ public class DecoyFiles {
     }
 
     static String contentType(String extension) {
+        return FAVICON_TYPES.get(extension);
+    }
+
+    static String imageFileName(String original) {
+        String name = baseName(original);
+        if (name.contains("..")
+                || name.toLowerCase(Locale.ROOT).startsWith("favicon.")
+                || !IMAGE_NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("Image file name must be a single .png, .jpg, .jpeg, .gif, .webp or .svg segment");
+        }
+        return name;
+    }
+
+    static String imageContentType(String name) {
+        String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         return FAVICON_TYPES.get(extension);
     }
 
