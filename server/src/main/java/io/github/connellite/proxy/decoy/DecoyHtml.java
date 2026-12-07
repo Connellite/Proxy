@@ -91,7 +91,7 @@ public final class DecoyHtml {
         }
         String base = segment.substring(0, segment.length() - 3);
         String rewritten;
-        if (base.isEmpty() || "index".equals(base)) {
+        if (base.isEmpty() || "index".equalsIgnoreCase(base)) {
             rewritten = "/";
         } else if (!DecoyFiles.isPageStem(base)) {
             return href;

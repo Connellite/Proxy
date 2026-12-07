@@ -271,7 +271,7 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
             if (value.length() > 1 && value.endsWith("/")) {
                 value = value.substring(0, value.length() - 1);
             }
-            if ("/".equals(value) || "/index".equals(value) || "/index.md".equals(value)) {
+            if ("/".equalsIgnoreCase(value) || "/index".equalsIgnoreCase(value) || "/index.md".equalsIgnoreCase(value)) {
                 return "index";
             }
             if (!value.startsWith("/") || value.indexOf('/', 1) >= 0) {

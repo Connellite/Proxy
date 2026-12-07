@@ -1,7 +1,6 @@
 package io.github.connellite.proxy.decoy;
 
 import lombok.RequiredArgsConstructor;
-import org.jsoup.nodes.Document;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -23,37 +22,18 @@ public class DecoyUploadController {
     private final DecoyCatalog catalog;
 
     @PostMapping("/proxyAdmin/rpc/decoy-upload")
-    public ResponseEntity<String> uploadPage(@RequestParam("file") MultipartFile file) {
-        return store(file, true);
+    public ResponseEntity<String> uploadPage(@RequestParam("file") MultipartFile file) throws IOException {
+        catalog.savePage(file.getOriginalFilename(), file.getBytes());
+        return stored();
     }
 
     @PostMapping("/proxyAdmin/rpc/decoy-favicon-upload")
-    public ResponseEntity<String> uploadFavicon(@RequestParam("file") MultipartFile file) {
-        return store(file, false);
+    public ResponseEntity<String> uploadFavicon(@RequestParam("file") MultipartFile file) throws IOException {
+        catalog.saveFavicon(file.getOriginalFilename(), file.getBytes());
+        return stored();
     }
 
-    private ResponseEntity<String> store(MultipartFile file, boolean page) {
-        try {
-            byte[] bytes = file.getBytes();
-            if (page) {
-                catalog.savePage(file.getOriginalFilename(), bytes);
-            } else {
-                catalog.saveFavicon(file.getOriginalFilename(), bytes);
-            }
-            return ResponseEntity.ok().header("X-Frame-Options", "SAMEORIGIN").contentType(HTML).body("ok");
-        } catch (RuntimeException | IOException ex) {
-            String message = ex.getMessage() == null ? "Upload failed" : ex.getMessage();
-            return ResponseEntity.badRequest()
-                    .header("X-Frame-Options", "SAMEORIGIN")
-                    .contentType(HTML)
-                    .body(htmlText(message));
-        }
-    }
-
-    /** The iframe reads this text. Jsoup escapes it so the message cannot become markup. */
-    static String htmlText(String value) {
-        Document shell = Document.createShell("");
-        shell.body().text(value == null ? "" : value);
-        return shell.body().html();
+    private static ResponseEntity<String> stored() {
+        return ResponseEntity.ok().header("X-Frame-Options", "SAMEORIGIN").contentType(HTML).body("ok");
     }
 }
