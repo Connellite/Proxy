@@ -228,9 +228,8 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         }
 
         private DecoyAnswer answer(HttpMethod method, String uri) {
-            if (HttpMethod.CONNECT.equals(method)) {
-                byte[] home = pages.get("index");
-                return html(HttpResponseStatus.OK, home != null ? home : notFound);
+            if (!HttpMethod.GET.equals(method) && !HttpMethod.HEAD.equals(method)) {
+                return new DecoyAnswer(HttpResponseStatus.METHOD_NOT_ALLOWED, "text/html; charset=UTF-8", new byte[0]);
             }
             String path = path(uri);
             if (favicon != null && path.equals("/" + faviconName)) {

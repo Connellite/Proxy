@@ -38,8 +38,11 @@ class DecoyCatalogTest {
         assertThat(text(missing)).contains("<title>Not found</title>");
 
         DecoyAnswer connect = catalog.answer(HttpMethod.CONNECT, "example.com:443");
-        assertThat(connect.status()).isEqualTo(HttpResponseStatus.OK);
-        assertThat(text(connect)).contains("<title>Site</title>");
+        assertThat(connect.status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
+        assertThat(connect.body()).isEmpty();
+        assertThat(catalog.answer(HttpMethod.POST, "/").status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
+        assertThat(catalog.answer(HttpMethod.HEAD, "/").status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(text(catalog.answer(HttpMethod.HEAD, "/"))).contains("<title>Site</title>");
 
         DecoyAnswer icon = catalog.answer(HttpMethod.GET, "/favicon.png");
         assertThat(icon.status()).isEqualTo(HttpResponseStatus.OK);
@@ -52,7 +55,7 @@ class DecoyCatalogTest {
     }
 
     @Test
-    void staysActiveWithoutAHomePageAndAnswersConnectWithNotFound() throws Exception {
+    void staysActiveWithoutAHomePageAndRejectsConnect() throws Exception {
         DecoyFiles files = new DecoyFiles(dataDir);
         files.writePage("about.md", "# About\n".getBytes(StandardCharsets.UTF_8));
         DecoyCatalog catalog = new DecoyCatalog(files);
@@ -62,8 +65,8 @@ class DecoyCatalogTest {
         assertThat(catalog.answer(HttpMethod.GET, "/").status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
         assertThat(catalog.answer(HttpMethod.GET, "/about").status()).isEqualTo(HttpResponseStatus.OK);
         DecoyAnswer connect = catalog.answer(HttpMethod.CONNECT, "example.com:443");
-        assertThat(connect.status()).isEqualTo(HttpResponseStatus.OK);
-        assertThat(text(connect)).contains("<title>Not found</title>");
+        assertThat(connect.status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
+        assertThat(connect.body()).isEmpty();
     }
 
     private static String text(DecoyAnswer answer) {
