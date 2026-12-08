@@ -96,4 +96,25 @@ public interface TunnelMessages extends Messages {
 
     @Key("clientOffline")
     String clientOffline();
+
+    @Key("settingsSaved")
+    String settingsSaved();
+
+    @Key("tokenReplaced")
+    String tokenReplaced();
+
+    @Key("networkSaved")
+    String networkSaved();
+
+    @Key("networkDeleted")
+    String networkDeleted();
+
+    @Key("peerSaved")
+    String peerSaved();
+
+    @Key("peerDeleted")
+    String peerDeleted();
+
+    @Key("peerConnecting")
+    String peerConnecting();
 }

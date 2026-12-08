@@ -17,11 +17,35 @@ public interface DashboardMessages extends Messages {
     @Key("tabDns")
     String tabDns();
 
+    @Key("tabTunnel")
+    String tabTunnel();
+
     @Key("sectionZeroOmega")
     String sectionZeroOmega();
 
     @Key("sectionDnsRelay")
     String sectionDnsRelay();
+
+    @Key("sectionTunnel")
+    String sectionTunnel();
+
+    @Key("statRelay")
+    String statRelay();
+
+    @Key("statTunnelClient")
+    String statTunnelClient();
+
+    @Key("statStations")
+    String statStations();
+
+    @Key("statPeers")
+    String statPeers();
+
+    @Key("statBridge")
+    String statBridge();
+
+    @Key("statIncoming")
+    String statIncoming();
 
     @Key("statHttpProxy")
     String statHttpProxy();

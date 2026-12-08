@@ -128,7 +128,7 @@ public class TunnelPage extends Composite {
                 if (port == null) {
                     return;
                 }
-                shell.getTunnel().saveRelay(relayEnabled.getValue(), relayBind.selected(), port, reload());
+                shell.getTunnel().saveRelay(relayEnabled.getValue(), relayBind.selected(), port, reload(text.settingsSaved()));
             }
         });
         box.add(Forms.formActions(save));
@@ -144,7 +144,7 @@ public class TunnelPage extends Composite {
         newer.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getTunnel().regenerateToken(reload());
+                shell.getTunnel().regenerateToken(reload(text.tokenReplaced()));
             }
         });
         tokenLine.add(newer);
@@ -174,6 +174,7 @@ public class TunnelPage extends Composite {
                     @Override
                     public void onSuccess(Void result) {
                         allowInput.setText("");
+                        shell.showFlash(text.networkSaved(), true);
                         load();
                     }
                 });
@@ -207,7 +208,7 @@ public class TunnelPage extends Composite {
             @Override
             public void onClick(ClickEvent event) {
                 shell.getTunnel().saveClient(clientEnabled.getValue(), clientServer.getText(),
-                        clientToken.getText(), clientFingerprint.getText(), reload());
+                        clientToken.getText(), clientFingerprint.getText(), reload(text.settingsSaved()));
             }
         });
         box.add(Forms.formActions(save));
@@ -235,6 +236,7 @@ public class TunnelPage extends Composite {
                     public void onSuccess(Void result) {
                         peerUuid.setText("");
                         peerAuto.setValue(false);
+                        shell.showFlash(text.peerSaved(), true);
                         load();
                     }
                 });
@@ -309,7 +311,7 @@ public class TunnelPage extends Composite {
             remove.addClickHandler(new ClickHandler() {
                 @Override
                 public void onClick(ClickEvent event) {
-                    shell.getTunnel().deleteAllow(allow.getId(), reload());
+                    shell.getTunnel().deleteAllow(allow.getId(), reload(text.networkDeleted()));
                 }
             });
             table.setWidget(row, 1, remove);
@@ -360,7 +362,7 @@ public class TunnelPage extends Composite {
                     if (rendering) {
                         return;
                     }
-                    shell.getTunnel().savePeer(peer.getUuid(), event.getValue(), reload());
+                    shell.getTunnel().savePeer(peer.getUuid(), event.getValue(), reload(text.peerSaved()));
                 }
             });
             table.setWidget(row, 1, auto);
@@ -369,7 +371,7 @@ public class TunnelPage extends Composite {
             connect.addClickHandler(new ClickHandler() {
                 @Override
                 public void onClick(ClickEvent event) {
-                    shell.getTunnel().connectPeer(peer.getUuid(), reload());
+                    shell.getTunnel().connectPeer(peer.getUuid(), reload(text.peerConnecting()));
                 }
             });
             table.setWidget(row, 3, connect);
@@ -377,7 +379,7 @@ public class TunnelPage extends Composite {
             remove.addClickHandler(new ClickHandler() {
                 @Override
                 public void onClick(ClickEvent event) {
-                    shell.getTunnel().deletePeer(peer.getId(), reload());
+                    shell.getTunnel().deletePeer(peer.getId(), reload(text.peerDeleted()));
                 }
             });
             table.setWidget(row, 4, remove);
@@ -387,7 +389,7 @@ public class TunnelPage extends Composite {
         peerHost.add(table);
     }
 
-    private AsyncCallback<Void> reload() {
+    private AsyncCallback<Void> reload(final String okMessage) {
         return new AsyncCallback<Void>() {
             @Override
             public void onFailure(Throwable caught) {
@@ -396,6 +398,7 @@ public class TunnelPage extends Composite {
 
             @Override
             public void onSuccess(Void result) {
+                shell.showFlash(okMessage, true);
                 load();
             }
         };

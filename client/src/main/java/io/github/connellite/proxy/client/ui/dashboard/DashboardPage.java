@@ -14,21 +14,24 @@ import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.AutoRefresh;
 import io.github.connellite.proxy.client.util.Rpc;
 
-/** Dashboard shell: system metrics, JVM metrics, then Proxy and DNS tabs. */
+/** Dashboard shell: system metrics, JVM metrics, then Proxy, DNS and Tunnel tabs. */
 public class DashboardPage extends Composite {
 
     private final DashboardHostPage hostPage;
     private DashboardJvmPage jvmPage;
     private final DashboardProxyPage proxyPage;
     private final DashboardDnsPage dnsPage;
+    private final DashboardTunnelPage tunnelPage;
     private final DashboardMessages text = AppMessages.DASHBOARD;
     private final Anchor proxyTab = new Anchor(text.tabProxy());
     private final Anchor dnsTab = new Anchor(text.tabDns());
+    private final Anchor tunnelTab = new Anchor(text.tabTunnel());
 
     public DashboardPage(AppShell shell) {
         hostPage = new DashboardHostPage(shell);
         proxyPage = new DashboardProxyPage(shell);
         dnsPage = new DashboardDnsPage(shell);
+        tunnelPage = new DashboardTunnelPage(shell);
 
         FlowPanel root = new FlowPanel();
         FlowPanel header = new FlowPanel();
@@ -47,6 +50,7 @@ public class DashboardPage extends Composite {
         tabs.setStyleName("dash-tabs");
         proxyTab.setHref("#");
         dnsTab.setHref("#");
+        tunnelTab.setHref("#");
         proxyTab.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
@@ -61,14 +65,23 @@ public class DashboardPage extends Composite {
                 showDns();
             }
         });
+        tunnelTab.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                showTunnel();
+            }
+        });
         tabs.add(proxyTab);
         tabs.add(dnsTab);
+        tabs.add(tunnelTab);
 
         root.add(header);
         root.add(hostPage);
         root.add(tabs);
         root.add(proxyPage);
         root.add(dnsPage);
+        root.add(tunnelPage);
         initWidget(root);
 
         showProxy();
@@ -97,19 +110,33 @@ public class DashboardPage extends Composite {
         if (jvmPage != null) jvmPage.refresh();
         proxyPage.refresh();
         dnsPage.refresh();
+        tunnelPage.refresh();
     }
 
     private void showProxy() {
         proxyPage.setVisible(true);
         dnsPage.setVisible(false);
+        tunnelPage.setVisible(false);
         proxyTab.setStyleName("dash-tab active");
         dnsTab.setStyleName("dash-tab");
+        tunnelTab.setStyleName("dash-tab");
     }
 
     private void showDns() {
         proxyPage.setVisible(false);
         dnsPage.setVisible(true);
+        tunnelPage.setVisible(false);
         proxyTab.setStyleName("dash-tab");
         dnsTab.setStyleName("dash-tab active");
+        tunnelTab.setStyleName("dash-tab");
+    }
+
+    private void showTunnel() {
+        proxyPage.setVisible(false);
+        dnsPage.setVisible(false);
+        tunnelPage.setVisible(true);
+        proxyTab.setStyleName("dash-tab");
+        dnsTab.setStyleName("dash-tab");
+        tunnelTab.setStyleName("dash-tab active");
     }
 }
