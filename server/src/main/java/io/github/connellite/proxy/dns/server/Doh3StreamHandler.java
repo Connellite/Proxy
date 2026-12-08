@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.dns.server;
 
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandler;
@@ -9,10 +10,12 @@ import io.netty.handler.codec.http3.DefaultHttp3DataFrame;
 import io.netty.handler.codec.http3.DefaultHttp3Headers;
 import io.netty.handler.codec.http3.DefaultHttp3HeadersFrame;
 import io.netty.handler.codec.http3.Http3DataFrame;
+import io.netty.handler.codec.http3.Http3Exception;
 import io.netty.handler.codec.http3.Http3Headers;
 import io.netty.handler.codec.http3.Http3HeadersFrame;
 import io.netty.handler.codec.http3.Http3RequestStreamInboundHandler;
 import io.netty.handler.codec.quic.QuicChannel;
+import io.netty.handler.codec.quic.QuicException;
 import io.netty.handler.codec.quic.QuicStreamChannel;
 import io.netty.util.AttributeKey;
 import lombok.RequiredArgsConstructor;
@@ -69,6 +72,15 @@ final class Doh3StreamHandler extends Http3RequestStreamInboundHandler {
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         release(ctx);
         super.channelInactive(ctx);
+    }
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        if (cause instanceof Http3Exception || cause instanceof QuicException) {
+            super.exceptionCaught(ctx, cause);
+            return;
+        }
+        QuietCloseHandlerAdapter.handle(ctx, cause);
     }
 
     private void finishIfComplete(ChannelHandlerContext ctx) {

@@ -6,6 +6,7 @@ import io.github.connellite.proxy.model.RelayRouteMode;
 import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.dns.upstream.UpstreamResolver;
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -76,6 +77,7 @@ public class DnsServer implements ServerListener {
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(new LengthFieldBasedFrameDecoder(65535, 0, 2, 0, 2));
                         ch.pipeline().addLast(new DnsTcpHandler(DnsServer.this));
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 })
                 .bind(new InetSocketAddress(bindHost, port)).sync().channel();

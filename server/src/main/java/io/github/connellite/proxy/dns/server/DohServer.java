@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.ServerListener;
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -67,15 +68,19 @@ public class DohServer implements ServerListener {
                                             stream.pipeline().addLast(new Http2StreamFrameToHttpObjectCodec(true));
                                             stream.pipeline().addLast(new HttpObjectAggregator(65535));
                                             stream.pipeline().addLast(new DohHandler(dns, getProtocol()));
+                                            QuietCloseHandlerAdapter.installLast(stream.pipeline());
                                         }
                                     }));
+                                    QuietCloseHandlerAdapter.installLast(ctx.pipeline());
                                     return;
                                 }
                                 ctx.pipeline().addLast(new HttpServerCodec());
                                 ctx.pipeline().addLast(new HttpObjectAggregator(65535));
                                 ctx.pipeline().addLast(new DohHandler(dns, getProtocol()));
+                                QuietCloseHandlerAdapter.installLast(ctx.pipeline());
                             }
                         });
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 })
                 .bind(new InetSocketAddress(bindHost, port)).sync().channel();

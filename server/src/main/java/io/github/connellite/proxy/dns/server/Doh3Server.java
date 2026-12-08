@@ -2,6 +2,7 @@ package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
@@ -67,6 +68,7 @@ public class Doh3Server implements ServerListener {
                             @Override
                             protected void initChannel(QuicChannel ch) {
                                 ch.pipeline().addLast(new Http3ServerConnectionHandler(streams));
+                                QuietCloseHandlerAdapter.installLast(ch.pipeline());
                             }
                         })
                         .build())
