@@ -24,6 +24,7 @@ import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelTokenRowGWTDTO;
 import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
+import io.github.connellite.proxy.client.util.AutoRefresh;
 import io.github.connellite.proxy.client.util.BindHostList;
 import io.github.connellite.proxy.client.util.CellCopy;
 import io.github.connellite.proxy.client.util.Forms;
@@ -31,6 +32,7 @@ import io.github.connellite.proxy.client.util.PlainIntegerBox;
 import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class TunnelPage extends Composite {
@@ -52,6 +54,8 @@ public class TunnelPage extends Composite {
     private final TextBox allowInput = new TextBox();
     private final FlowPanel allowHost = new FlowPanel();
     private final FlowPanel stationHost = new FlowPanel();
+    private FlexTable stationTable;
+    private FlexTable peerTable;
 
     private final HTML stationCode = new HTML();
     private final CheckBox clientEnabled = Forms.checkbox(text.connectToRelay());
@@ -68,6 +72,7 @@ public class TunnelPage extends Composite {
     private final TextBox peerUuid = new TextBox();
     private final CheckBox peerAuto = Forms.checkbox(text.whenBoth());
     private boolean rendering;
+    private boolean refreshing;
 
     public TunnelPage(AppShell shell) {
         this.shell = shell;
@@ -82,7 +87,18 @@ public class TunnelPage extends Composite {
         incoming.setStyleName("hint");
 
         FlowPanel root = new FlowPanel();
-        root.add(new HTML(UiTemplates.HEADINGS.h1(text.title())));
+        FlowPanel header = new FlowPanel();
+        header.setStyleName("row-between");
+        header.add(new HTML(UiTemplates.HEADINGS.h1(text.title())));
+        AutoRefresh refresh = new AutoRefresh(new AutoRefresh.Callback() {
+            @Override
+            public void onRefresh() {
+                refreshLive();
+            }
+        });
+        shell.attachRefresh(refresh);
+        header.add(refresh);
+        root.add(header);
         Label hint = new Label(text.hint());
         hint.setStyleName("hint");
         root.add(hint);
@@ -299,6 +315,26 @@ public class TunnelPage extends Composite {
         });
     }
 
+    private void refreshLive() {
+        if (refreshing) {
+            return;
+        }
+        refreshing = true;
+        shell.getTunnel().getTunnelPage(new AsyncCallback<TunnelPageGWTDTO>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                refreshing = false;
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(TunnelPageGWTDTO result) {
+                refreshing = false;
+                applyLive(result);
+            }
+        });
+    }
+
     private void render(TunnelPageGWTDTO page) {
         rendering = true;
         relayEnabled.setValue(page.isRelayEnabled());
@@ -308,7 +344,6 @@ public class TunnelPage extends Composite {
         certificateHint.setVisible(page.getFingerprint() == null || page.getFingerprint().isEmpty());
         renderTokens(page.getTokens());
         renderAllows(page.getAllows());
-        renderStations(page.getStations());
         code(stationCode, page.getStationUuid());
         clientEnabled.setValue(page.isClientEnabled());
         clientServer.setText(page.getClientServer() == null ? "" : page.getClientServer());
@@ -318,6 +353,17 @@ public class TunnelPage extends Composite {
         listenPort.setIntValue(page.getListenPort() > 0 ? page.getListenPort() : 2222);
         sshdHost.setText(page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost());
         sshdPort.setIntValue(page.getSshdPort() > 0 ? page.getSshdPort() : 22);
+        applyLive(page);
+        rendering = false;
+    }
+
+    private void applyLive(TunnelPageGWTDTO page) {
+        applyClientStatus(page);
+        applyStations(page.getStations());
+        applyPeers(page.getPeers());
+    }
+
+    private void applyClientStatus(TunnelPageGWTDTO page) {
         if (page.isClientConnected()) {
             clientState.setText(text.online());
         } else if (page.isClientRefused()) {
@@ -334,8 +380,6 @@ public class TunnelPage extends Composite {
                     page.getSshdPort() > 0 ? page.getSshdPort() : 22));
             incoming.setVisible(true);
         }
-        renderPeers(page.getPeers());
-        rendering = false;
     }
 
     private void renderTokens(List<TunnelTokenRowGWTDTO> rows) {
@@ -393,14 +437,31 @@ public class TunnelPage extends Composite {
         allowHost.add(table);
     }
 
+    private void applyStations(List<TunnelStationRowGWTDTO> rows) {
+        if (sameColumn(stationTable, rows == null ? null : stationCodes(rows))) {
+            if (rows == null) {
+                return;
+            }
+            int row = 1;
+            for (TunnelStationRowGWTDTO station : rows) {
+                stationTable.setText(row, 1, station.isOnline() ? text.online() : text.offline());
+                row++;
+            }
+            return;
+        }
+        renderStations(rows);
+    }
+
     private void renderStations(List<TunnelStationRowGWTDTO> rows) {
         stationHost.clear();
+        stationTable = null;
         if (rows == null || rows.isEmpty()) {
             stationHost.setStyleName("");
             return;
         }
         stationHost.setStyleName("table-wrap");
         FlexTable table = new FlexTable();
+        stationTable = table;
         table.setStyleName("users-table");
         Tables.header(table, text.code(), text.state());
         int row = 1;
@@ -413,14 +474,34 @@ public class TunnelPage extends Composite {
         stationHost.add(table);
     }
 
+    private void applyPeers(List<TunnelPeerRowGWTDTO> rows) {
+        if (sameColumn(peerTable, rows == null ? null : peerCodes(rows))) {
+            if (rows == null) {
+                return;
+            }
+            int row = 1;
+            for (TunnelPeerRowGWTDTO peer : rows) {
+                peerTable.setText(row, 2, peer.getState() == null ? "" : peer.getState());
+                row++;
+            }
+            return;
+        }
+        boolean wasRendering = rendering;
+        rendering = true;
+        renderPeers(rows);
+        rendering = wasRendering;
+    }
+
     private void renderPeers(List<TunnelPeerRowGWTDTO> rows) {
         peerHost.clear();
+        peerTable = null;
         if (rows == null || rows.isEmpty()) {
             peerHost.setStyleName("");
             return;
         }
         peerHost.setStyleName("table-wrap");
         FlexTable table = new FlexTable();
+        peerTable = table;
         table.setStyleName("users-table");
         Tables.header(table, text.code(), text.whenBoth(), text.state(), "", "");
         int row = 1;
@@ -459,6 +540,38 @@ public class TunnelPage extends Composite {
         }
         CellCopy.install(table);
         peerHost.add(table);
+    }
+
+    private static List<String> stationCodes(List<TunnelStationRowGWTDTO> rows) {
+        List<String> codes = new ArrayList<String>();
+        for (TunnelStationRowGWTDTO station : rows) {
+            codes.add(station.getUuid() == null ? "" : station.getUuid());
+        }
+        return codes;
+    }
+
+    private static List<String> peerCodes(List<TunnelPeerRowGWTDTO> rows) {
+        List<String> codes = new ArrayList<String>();
+        for (TunnelPeerRowGWTDTO peer : rows) {
+            codes.add(peer.getUuid() == null ? "" : peer.getUuid());
+        }
+        return codes;
+    }
+
+    private static boolean sameColumn(FlexTable table, List<String> codes) {
+        int count = codes == null ? 0 : codes.size();
+        if (table == null) {
+            return count == 0;
+        }
+        if (table.getRowCount() - 1 != count) {
+            return false;
+        }
+        for (int i = 0; i < count; i++) {
+            if (!codes.get(i).equals(table.getText(i + 1, 0))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private AsyncCallback<Void> reload(final String okMessage) {
