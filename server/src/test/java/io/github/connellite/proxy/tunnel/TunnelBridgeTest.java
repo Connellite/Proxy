@@ -80,7 +80,7 @@ class TunnelBridgeTest {
     @Test
     void wrongTokenDoesNotStoreTheStation() throws Exception {
         Seen seen = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), seen);
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.everyone(), seen);
         hub.start("127.0.0.1", 0);
         TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, TunnelEnds.production());
         links.add(visitor);
@@ -92,7 +92,7 @@ class TunnelBridgeTest {
     @Test
     void networkFilterDropsTheConnectionBeforeHello() throws Exception {
         Seen blocked = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("10.0.0.0/8")), blocked);
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.parseAll(List.of("10.0.0.0/8")), blocked);
         hub.start("127.0.0.1", 0);
         TunnelLink visitor = link(VISITOR);
         visitor.start("127.0.0.1", hub.port());
@@ -102,7 +102,7 @@ class TunnelBridgeTest {
         hub.stop();
 
         Seen allowed = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("127.0.0.1/32")), allowed);
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.parseAll(List.of("127.0.0.1/32")), allowed);
         hub.start("127.0.0.1", 0);
         TunnelLink second = link(VISITOR);
         second.start("127.0.0.1", hub.port());
@@ -111,12 +111,29 @@ class TunnelBridgeTest {
 
         Seen open = new Seen();
         hub.stop();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), open);
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.everyone(), open);
         hub.start("127.0.0.1", 0);
         TunnelLink third = link(AGENT);
         third.start("127.0.0.1", hub.port());
         await(third::helloOk);
         assertThat(open.uuids).contains(AGENT);
+    }
+
+    @Test
+    void removingOneTokenLeavesTheOtherStationConnected() throws Exception {
+        String otherToken = "second-token";
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN, otherToken), AllowNetworks.everyone(), new Seen());
+        hub.start("127.0.0.1", 0);
+        TunnelLink first = link(AGENT);
+        TunnelLink second = new TunnelLink(clientSsl, otherToken, VISITOR, TunnelEnds.production());
+        links.add(second);
+        first.start("127.0.0.1", hub.port());
+        second.start("127.0.0.1", hub.port());
+        await(() -> first.helloOk() && second.helloOk());
+        hub.removeToken(TOKEN);
+        await(() -> !first.helloOk() && second.helloOk());
+        assertThat(hub.online()).contains(VISITOR);
+        assertThat(hub.online()).doesNotContain(AGENT);
     }
 
     @Test
@@ -198,7 +215,7 @@ class TunnelBridgeTest {
         Thread accepter = new Thread(this::acceptSshd, "tunnel-sshd");
         accepter.setDaemon(true);
         accepter.start();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, allows, new Seen());
+        hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), allows, new Seen());
         hub.start("127.0.0.1", 0);
     }
 

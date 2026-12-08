@@ -12,7 +12,9 @@ public interface TunnelService extends RemoteService {
 
     void saveRelay(boolean enabled, String bindHost, int port) throws AdminRpcException;
 
-    void regenerateToken() throws AdminRpcException;
+    void addToken(String description) throws AdminRpcException;
+
+    void deleteToken(long id) throws AdminRpcException;
 
     void saveAllow(String cidr) throws AdminRpcException;
 

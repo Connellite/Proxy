@@ -21,6 +21,7 @@ import io.github.connellite.proxy.client.rpc.dto.RelayAllowRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelTokenRowGWTDTO;
 import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
 import io.github.connellite.proxy.client.util.BindHostList;
@@ -44,7 +45,8 @@ public class TunnelPage extends Composite {
     private final CheckBox relayEnabled = Forms.checkbox(text.relayEnabled());
     private final BindHostList relayBind = new BindHostList();
     private final PlainIntegerBox relayPort = new PlainIntegerBox();
-    private final HTML relayToken = new HTML();
+    private final TextBox tokenDescription = new TextBox();
+    private final FlowPanel tokenHost = new FlowPanel();
     private final HTML fingerprint = new HTML();
     private final Label certificateHint = new Label(text.noCertificate());
     private final TextBox allowInput = new TextBox();
@@ -117,7 +119,6 @@ public class TunnelPage extends Composite {
         root.add(relayPanel);
         root.add(connectionPanel);
         initWidget(root);
-        CellCopy.installCode(relayToken);
         CellCopy.installCode(fingerprint);
         CellCopy.installCode(stationCode);
         showRelay();
@@ -145,20 +146,31 @@ public class TunnelPage extends Composite {
 
     private FlowPanel accessPanel() {
         FlowPanel box = panel(text.access());
-        FlowPanel tokenLine = new FlowPanel();
-        tokenLine.setStyleName("copy-line");
-        tokenLine.add(relayToken);
-        Button newer = new Button(text.newToken());
-        newer.addClickHandler(new ClickHandler() {
-            @Override
-            public void onClick(ClickEvent event) {
-                shell.getTunnel().regenerateToken(reload(text.tokenReplaced()));
-            }
-        });
-        tokenLine.add(newer);
-        box.add(Forms.field(text.relayToken(), tokenLine));
         box.add(Forms.field(text.fingerprint(), fingerprint));
         box.add(certificateHint);
+        box.add(tokenHost);
+        tokenDescription.setMaxLength(256);
+        box.add(Forms.field(text.description(), tokenDescription));
+        Button add = new Button(AppMessages.COMMON.add());
+        add.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                shell.getTunnel().addToken(tokenDescription.getText(), new AsyncCallback<Void>() {
+                    @Override
+                    public void onFailure(Throwable caught) {
+                        Rpc.showFailure(caught);
+                    }
+
+                    @Override
+                    public void onSuccess(Void result) {
+                        tokenDescription.setText("");
+                        shell.showFlash(text.tokenAdded(), true);
+                        load();
+                    }
+                });
+            }
+        });
+        box.add(Forms.formActions(add));
         return box;
     }
 
@@ -292,9 +304,9 @@ public class TunnelPage extends Composite {
         relayEnabled.setValue(page.isRelayEnabled());
         relayBind.fill(page.getBindHostOptions(), page.getRelayBindHost());
         relayPort.setIntValue(page.getRelayPort());
-        code(relayToken, page.getRelayToken());
         code(fingerprint, page.getFingerprint());
         certificateHint.setVisible(page.getFingerprint() == null || page.getFingerprint().isEmpty());
+        renderTokens(page.getTokens());
         renderAllows(page.getAllows());
         renderStations(page.getStations());
         code(stationCode, page.getStationUuid());
@@ -318,6 +330,34 @@ public class TunnelPage extends Composite {
         }
         renderPeers(page.getPeers());
         rendering = false;
+    }
+
+    private void renderTokens(List<TunnelTokenRowGWTDTO> rows) {
+        tokenHost.clear();
+        if (rows == null || rows.isEmpty()) {
+            tokenHost.setStyleName("");
+            return;
+        }
+        tokenHost.setStyleName("table-wrap");
+        FlexTable table = new FlexTable();
+        table.setStyleName("users-table");
+        Tables.header(table, text.relayToken(), text.description(), "");
+        int row = 1;
+        for (final TunnelTokenRowGWTDTO token : rows) {
+            table.setText(row, 0, token.getToken() == null ? "" : token.getToken());
+            table.setText(row, 1, token.getDescription() == null ? "" : token.getDescription());
+            Button remove = new Button(AppMessages.COMMON.delete());
+            remove.addClickHandler(new ClickHandler() {
+                @Override
+                public void onClick(ClickEvent event) {
+                    shell.getTunnel().deleteToken(token.getId(), reload(text.tokenDeleted()));
+                }
+            });
+            table.setWidget(row, 2, remove);
+            row++;
+        }
+        CellCopy.install(table);
+        tokenHost.add(table);
     }
 
     private void renderAllows(List<RelayAllowRowGWTDTO> rows) {

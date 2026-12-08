@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.tunnel;
 
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.github.connellite.proxy.util.AllowNetworks;
 import io.netty.bootstrap.ServerBootstrap;
@@ -24,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,16 +53,16 @@ public final class TunnelRelayHub {
     private final Map<String, Set<Channel>> live = new ConcurrentHashMap<>();
     private final AtomicLong streamIds = new AtomicLong();
 
-    private volatile String token;
+    private volatile Set<String> tokens = Set.of();
     private volatile AllowNetworks allows;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
     private int port;
 
-    public TunnelRelayHub(SslContext ssl, String token, AllowNetworks allows, TunnelStationStore store) {
+    public TunnelRelayHub(SslContext ssl, Collection<String> tokens, AllowNetworks allows, TunnelStationStore store) {
         this.ssl = ssl;
-        this.token = token == null ? "" : token;
+        this.tokens = copyTokens(tokens);
         this.allows = allows == null ? AllowNetworks.everyone() : allows;
         this.store = store == null ? TunnelStationStore.NONE : store;
     }
@@ -79,6 +81,7 @@ public final class TunnelRelayHub {
                         ch.pipeline().addLast("ssl", ssl.newHandler(ch.alloc()));
                         ch.pipeline().addLast("frame", new LengthFieldBasedFrameDecoder(TunnelFrames.MAX_BODY, 0, 4, 0, 4));
                         ch.pipeline().addLast("tunnel", new FrameHandler());
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 })
                 .bind(new InetSocketAddress(bindHost, bindPort)).sync().channel();
@@ -130,16 +133,42 @@ public final class TunnelRelayHub {
         this.allows = allows == null ? AllowNetworks.everyone() : allows;
     }
 
-    public void setToken(String token) {
-        this.token = token == null ? "" : token;
-        List<Channel> open = new ArrayList<>();
+    public void setTokens(Collection<String> tokens) {
+        this.tokens = copyTokens(tokens);
+    }
+
+    public void removeToken(String token) {
+        Set<String> next = new LinkedHashSet<>(tokens);
+        next.remove(token);
+        tokens = Set.copyOf(next);
+        List<Control> drop = new ArrayList<>();
         for (Control control : controls.values()) {
-            open.add(control.channel);
+            if (TunnelFrames.tokenEquals(token, control.admitted)) {
+                drop.add(control);
+            }
         }
-        controls.clear();
-        for (Channel channel : open) {
-            channel.close();
+        for (Control control : drop) {
+            controls.remove(control.uuid, control);
+            release(control);
+            notifyWatchers(control.uuid, false);
+            control.channel.close();
         }
+    }
+
+    private static Set<String> copyTokens(Collection<String> tokens) {
+        if (tokens == null || tokens.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(tokens);
+    }
+
+    private String admit(String presented) {
+        for (String candidate : tokens) {
+            if (TunnelFrames.tokenEquals(candidate, presented)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     public Set<String> online() {
@@ -162,13 +191,14 @@ public final class TunnelRelayHub {
     private void onHello(Channel channel, ByteBuf body) {
         String presented = TunnelFrames.readString(body);
         String uuid = TunnelFrames.readString(body);
-        if (!TunnelFrames.tokenEquals(token, presented) || !TunnelFrames.isUuid(uuid)) {
+        String admitted = admit(presented);
+        if (admitted == null || !TunnelFrames.isUuid(uuid)) {
             send(channel, TunnelFrames.HELLO_FAIL, null);
             channel.close();
             return;
         }
         Control previous;
-        Control control = new Control(uuid, channel);
+        Control control = new Control(uuid, channel, admitted);
         synchronized (lock) {
             previous = controls.put(uuid, control);
         }
@@ -254,7 +284,7 @@ public final class TunnelRelayHub {
         String presented = TunnelFrames.readString(body);
         String uuid = TunnelFrames.readString(body);
         long id = body.readLong();
-        if (!TunnelFrames.tokenEquals(token, presented)) {
+        if (admit(presented) == null) {
             channel.close();
             return;
         }
@@ -305,6 +335,7 @@ public final class TunnelRelayHub {
                 channel.pipeline().remove("tunnel");
             }
             channel.pipeline().addLast(new RelayHandler(other, null));
+            QuietCloseHandlerAdapter.installLast(channel.pipeline());
             channel.config().setAutoRead(false);
             channel.read();
         });
@@ -481,20 +512,22 @@ public final class TunnelRelayHub {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            ctx.close();
+            QuietCloseHandlerAdapter.handle(ctx, cause);
         }
     }
 
     private static final class Control {
         private final String uuid;
         private final Channel channel;
+        private final String admitted;
         private final Set<String> watch = new LinkedHashSet<>();
         private int role;
         private String peer;
 
-        private Control(String uuid, Channel channel) {
+        private Control(String uuid, Channel channel, String admitted) {
             this.uuid = uuid;
             this.channel = channel;
+            this.admitted = admitted;
         }
     }
 

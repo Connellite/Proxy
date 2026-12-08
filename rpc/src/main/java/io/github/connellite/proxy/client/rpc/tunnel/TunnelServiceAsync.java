@@ -9,7 +9,9 @@ public interface TunnelServiceAsync {
 
     void saveRelay(boolean enabled, String bindHost, int port, AsyncCallback<Void> callback);
 
-    void regenerateToken(AsyncCallback<Void> callback);
+    void addToken(String description, AsyncCallback<Void> callback);
+
+    void deleteToken(long id, AsyncCallback<Void> callback);
 
     void saveAllow(String cidr, AsyncCallback<Void> callback);
 

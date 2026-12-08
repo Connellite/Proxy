@@ -293,7 +293,6 @@ public class SettingsService {
         settings.setTunnelRelayEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.TUNNEL_RELAY_ENABLED), settings.isTunnelRelayEnabled()));
         settings.setTunnelRelayBindHost(ParseUtils.parseString(map.get(ConfigEntry.TUNNEL_RELAY_BIND_HOST), settings.getTunnelRelayBindHost()));
         settings.setTunnelRelayPort(ParseUtils.parseInt(map.get(ConfigEntry.TUNNEL_RELAY_PORT), settings.getTunnelRelayPort()));
-        settings.setTunnelRelayToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_RELAY_TOKEN)));
         settings.setTunnelClientEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.TUNNEL_CLIENT_ENABLED), settings.isTunnelClientEnabled()));
         settings.setTunnelClientServer(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_SERVER)));
         settings.setTunnelClientToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_TOKEN)));
@@ -403,7 +402,6 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_ENABLED, Boolean.toString(settings.isTunnelRelayEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_BIND_HOST, settings.getTunnelRelayBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_PORT, Integer.toString(settings.getTunnelRelayPort())));
-        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_TOKEN, settings.getTunnelRelayToken()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_ENABLED, Boolean.toString(settings.isTunnelClientEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_SERVER, settings.getTunnelClientServer()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_TOKEN, settings.getTunnelClientToken()));

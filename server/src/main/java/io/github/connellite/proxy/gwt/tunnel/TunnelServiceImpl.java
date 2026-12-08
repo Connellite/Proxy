@@ -4,6 +4,7 @@ import io.github.connellite.proxy.client.rpc.AdminRpcException;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelTokenRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.tunnel.TunnelService;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.gwt.AdminRpcSupport;
@@ -14,13 +15,14 @@ import io.github.connellite.proxy.model.TunnelStation;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.TunnelAllowService;
 import io.github.connellite.proxy.service.TunnelIdentityService;
+import io.github.connellite.proxy.model.TunnelRelayToken;
 import io.github.connellite.proxy.service.TunnelPeerService;
+import io.github.connellite.proxy.service.TunnelRelayTokenService;
 import io.github.connellite.proxy.service.TunnelStationService;
 import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.tunnel.TunnelClientRuntime;
 import io.github.connellite.proxy.tunnel.TunnelFrames;
 import io.github.connellite.proxy.tunnel.TunnelRelayRuntime;
-import io.github.connellite.proxy.tunnel.TunnelToken;
 import io.github.connellite.proxy.util.HostPort;
 import io.github.connellite.proxy.util.LocalBindAddresses;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     private final SettingsService settingsService;
     private final TunnelIdentityService identityService;
     private final TunnelAllowService allowService;
+    private final TunnelRelayTokenService tokenService;
     private final TunnelStationService stationService;
     private final TunnelPeerService peerService;
     private final TunnelRelayRuntime relayRuntime;
@@ -46,7 +49,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
 
     @Override
     public TunnelPageGWTDTO getTunnelPage() {
-        AppSettings settings = identityService.ensureStation(identityService.ensureToken(settingsService.get()));
+        AppSettings settings = identityService.ensureStation(settingsService.get());
         return page(settings);
     }
 
@@ -60,7 +63,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
             if (host.isEmpty()) {
                 throw new IllegalArgumentException("Bind address is required");
             }
-            AppSettings settings = identityService.ensureStation(identityService.ensureToken(settingsService.get()));
+            AppSettings settings = identityService.ensureStation(settingsService.get());
             settings.setTunnelRelayEnabled(enabled);
             settings.setTunnelRelayBindHost(host);
             settings.setTunnelRelayPort(port);
@@ -72,14 +75,20 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     @Override
-    public void regenerateToken() throws AdminRpcException {
+    public void addToken(String description) throws AdminRpcException {
         try {
-            AppSettings settings = identityService.ensureStation(settingsService.get());
-            settings.setTunnelRelayToken(TunnelToken.generate());
-            settingsService.save(settings);
-            relayRuntime.replaceToken(settings.getTunnelRelayToken());
+            tokenService.add(description);
         } catch (RuntimeException ex) {
-            throw rpc.toRpcException("Failed to replace the relay token", ex);
+            throw rpc.toRpcException("Failed to add the relay token", ex);
+        }
+    }
+
+    @Override
+    public void deleteToken(long id) throws AdminRpcException {
+        try {
+            tokenService.delete(id);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to delete the relay token", ex);
         }
     }
 
@@ -185,8 +194,14 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
         dto.setRelayBindHost(settings.getTunnelRelayBindHost());
         dto.setRelayPort(settings.getTunnelRelayPort());
         dto.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(settings.getTunnelRelayBindHost())));
-        dto.setRelayToken(settings.getTunnelRelayToken());
         dto.setFingerprint(tlsService.leafFingerprint(settings));
+        for (TunnelRelayToken token : tokenService.tokens()) {
+            TunnelTokenRowGWTDTO row = new TunnelTokenRowGWTDTO();
+            row.setId(token.getId());
+            row.setToken(token.getToken());
+            row.setDescription(token.getDescription());
+            dto.getTokens().add(row);
+        }
         dto.setRelayRunning(relayRuntime.running());
         for (TunnelRelayAllow allow : allowService.allows()) {
             dto.getAllows().add(AdminRpcSupport.allowRow(allow.getId(), allow.getCidr()));

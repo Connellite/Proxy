@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.tunnel;
 
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -192,6 +193,7 @@ public final class TunnelLink {
                         ch.pipeline().addLast("ssl", ssl.newHandler(ch.alloc(), relayHost, relayPort));
                         ch.pipeline().addLast("frame", new LengthFieldBasedFrameDecoder(TunnelFrames.MAX_BODY, 0, 4, 0, 4));
                         ch.pipeline().addLast("tunnel", new ControlHandler());
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 });
         bootstrap.connect(relayHost, relayPort).addListener(future -> {
@@ -241,6 +243,7 @@ public final class TunnelLink {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.config().setAutoRead(false);
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                         accepted.add(ch);
                         locals.add(ch);
                         ch.closeFuture().addListener(closed -> locals.remove(ch));
@@ -292,6 +295,7 @@ public final class TunnelLink {
                         ch.pipeline().addLast("ssl", ssl.newHandler(ch.alloc(), relayHost, relayPort));
                         ch.pipeline().addLast("frame", new LengthFieldBasedFrameDecoder(TunnelFrames.MAX_BODY, 0, 4, 0, 4));
                         ch.pipeline().addLast("tunnel", new DataHandler(other));
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 });
         bootstrap.connect(relayHost, relayPort).addListener((ChannelFutureListener) future -> {
@@ -314,6 +318,7 @@ public final class TunnelLink {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.config().setAutoRead(false);
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 });
         bootstrap.connect(host, port).addListener((ChannelFutureListener) future -> {
@@ -382,7 +387,7 @@ public final class TunnelLink {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            ctx.close();
+            QuietCloseHandlerAdapter.handle(ctx, cause);
         }
     }
 
@@ -485,6 +490,8 @@ public final class TunnelLink {
                 ctx.pipeline().remove(this);
                 ctx.pipeline().addLast(new RelayHandler(other, null));
                 other.pipeline().addLast(new RelayHandler(ctx.channel(), null));
+                QuietCloseHandlerAdapter.installLast(ctx.pipeline());
+                QuietCloseHandlerAdapter.installLast(other.pipeline());
                 ctx.channel().config().setAutoRead(false);
                 other.config().setAutoRead(false);
                 ctx.channel().read();
@@ -501,7 +508,7 @@ public final class TunnelLink {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            ctx.close();
+            QuietCloseHandlerAdapter.handle(ctx, cause);
             other.close();
         }
     }

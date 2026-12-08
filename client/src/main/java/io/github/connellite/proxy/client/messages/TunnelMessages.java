@@ -118,8 +118,14 @@ public interface TunnelMessages extends Messages {
     @Key("settingsSaved")
     String settingsSaved();
 
-    @Key("tokenReplaced")
-    String tokenReplaced();
+    @Key("description")
+    String description();
+
+    @Key("tokenAdded")
+    String tokenAdded();
+
+    @Key("tokenDeleted")
+    String tokenDeleted();
 
     @Key("networkSaved")
     String networkSaved();

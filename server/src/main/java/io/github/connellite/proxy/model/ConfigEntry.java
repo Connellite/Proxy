@@ -127,7 +127,6 @@ public class ConfigEntry {
     public static final String TUNNEL_RELAY_ENABLED = "tunnel_relay_enabled";
     public static final String TUNNEL_RELAY_BIND_HOST = "tunnel_relay_bind_host";
     public static final String TUNNEL_RELAY_PORT = "tunnel_relay_port";
-    public static final String TUNNEL_RELAY_TOKEN = "tunnel_relay_token";
     public static final String TUNNEL_CLIENT_ENABLED = "tunnel_client_enabled";
     public static final String TUNNEL_CLIENT_SERVER = "tunnel_client_server";
     public static final String TUNNEL_CLIENT_TOKEN = "tunnel_client_token";

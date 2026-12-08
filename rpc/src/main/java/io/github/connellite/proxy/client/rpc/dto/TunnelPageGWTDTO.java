@@ -17,7 +17,7 @@ public class TunnelPageGWTDTO implements IsSerializable {
     private String relayBindHost;
     private int relayPort;
     private List<String> bindHostOptions = new ArrayList<>();
-    private String relayToken;
+    private List<TunnelTokenRowGWTDTO> tokens = new ArrayList<>();
     private String fingerprint;
     private boolean relayRunning;
     private List<RelayAllowRowGWTDTO> allows = new ArrayList<>();

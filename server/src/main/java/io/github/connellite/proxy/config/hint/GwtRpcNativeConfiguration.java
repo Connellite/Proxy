@@ -69,6 +69,7 @@ import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelTokenRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxiesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxyFormGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxyRowGWTDTO;
@@ -184,6 +185,7 @@ public class GwtRpcNativeConfiguration {
                 TunnelPageGWTDTO.class,
                 TunnelPeerRowGWTDTO.class,
                 TunnelStationRowGWTDTO.class,
+                TunnelTokenRowGWTDTO.class,
                 SitesPageGWTDTO.class,
                 SiteRowGWTDTO.class,
                 SiteHeaderRowGWTDTO.class,
