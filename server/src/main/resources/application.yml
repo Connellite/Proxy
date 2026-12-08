@@ -91,6 +91,15 @@ proxy:
     # Host key types, one file each in data-dir: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa.
     # ecdsa-sha2-nistp521 keeps ssh-hostkey.ser from earlier versions.
     host-keys: ssh-ed25519, ecdsa-sha2-nistp521, ssh-rsa
+  tunnel-relay:
+    enabled: false
+    bind-host: 0.0.0.0
+    port: 7000
+  tunnel-client:
+    enabled: false
+    server:
+    token:
+    fingerprint:
   http-auth-required: false
   https-auth-required: false
   socks-auth-required: false

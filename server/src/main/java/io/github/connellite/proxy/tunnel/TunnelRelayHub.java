@@ -1,0 +1,520 @@
+package io.github.connellite.proxy.tunnel;
+
+import io.github.connellite.proxy.proxy.RelayHandler;
+import io.github.connellite.proxy.util.AllowNetworks;
+import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.timeout.IdleState;
+import io.netty.handler.timeout.IdleStateEvent;
+import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.AttributeKey;
+import lombok.extern.slf4j.Slf4j;
+
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Relay for two stations that dial out. It remembers who is online and splices a data connection
+ * only after one station asks for the other's UUID.
+ */
+@Slf4j
+public final class TunnelRelayHub {
+
+    private static final AttributeKey<Control> CONTROL = AttributeKey.valueOf("tunnelControl");
+    private static final long STREAM_TIMEOUT_MS = 15_000L;
+
+    private final SslContext ssl;
+    private final TunnelEnds ends;
+    private final TunnelStationStore store;
+    private final Object lock = new Object();
+    private final Map<String, Control> controls = new ConcurrentHashMap<>();
+    private final Map<Long, Stream> streams = new ConcurrentHashMap<>();
+    private final Map<String, Set<Channel>> live = new ConcurrentHashMap<>();
+    private final AtomicLong streamIds = new AtomicLong();
+
+    private volatile String token;
+    private volatile AllowNetworks allows;
+    private EventLoopGroup bossGroup;
+    private EventLoopGroup workerGroup;
+    private Channel serverChannel;
+    private int port;
+
+    public TunnelRelayHub(SslContext ssl, String token, AllowNetworks allows, TunnelEnds ends, TunnelStationStore store) {
+        this.ssl = ssl;
+        this.token = token == null ? "" : token;
+        this.allows = allows == null ? AllowNetworks.everyone() : allows;
+        this.ends = ends;
+        this.store = store == null ? TunnelStationStore.NONE : store;
+    }
+
+    public synchronized void start(String bindHost, int bindPort) throws InterruptedException {
+        stop();
+        bossGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
+        workerGroup = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
+        serverChannel = new ServerBootstrap().group(bossGroup, workerGroup)
+                .channel(NioServerSocketChannel.class)
+                .childOption(ChannelOption.TCP_NODELAY, true)
+                .childHandler(new ChannelInitializer<SocketChannel>() {
+                    @Override
+                    protected void initChannel(SocketChannel ch) {
+                        ch.pipeline().addLast("allow", new AllowHandler());
+                        ch.pipeline().addLast("ssl", ssl.newHandler(ch.alloc()));
+                        ch.pipeline().addLast("frame", new LengthFieldBasedFrameDecoder(TunnelFrames.MAX_BODY, 0, 4, 0, 4));
+                        ch.pipeline().addLast("tunnel", new FrameHandler());
+                    }
+                })
+                .bind(new InetSocketAddress(bindHost, bindPort)).sync().channel();
+        port = ((InetSocketAddress) serverChannel.localAddress()).getPort();
+        log.info("SSH bridge relay listening on {}:{}", bindHost, port);
+    }
+
+    public synchronized void stop() {
+        if (serverChannel != null) {
+            serverChannel.close();
+            serverChannel = null;
+        }
+        List<Channel> open = new ArrayList<>();
+        for (Control control : controls.values()) {
+            open.add(control.channel);
+        }
+        controls.clear();
+        for (Stream stream : streams.values()) {
+            if (stream.visitor != null) {
+                open.add(stream.visitor);
+            }
+            if (stream.agent != null) {
+                open.add(stream.agent);
+            }
+        }
+        streams.clear();
+        for (Set<Channel> channels : live.values()) {
+            open.addAll(channels);
+        }
+        live.clear();
+        for (Channel channel : open) {
+            channel.close();
+        }
+        if (bossGroup != null) {
+            bossGroup.shutdownGracefully(0, 1, TimeUnit.SECONDS);
+            bossGroup = null;
+        }
+        if (workerGroup != null) {
+            workerGroup.shutdownGracefully(0, 1, TimeUnit.SECONDS);
+            workerGroup = null;
+        }
+    }
+
+    public int port() {
+        return port;
+    }
+
+    public void setAllows(AllowNetworks allows) {
+        this.allows = allows == null ? AllowNetworks.everyone() : allows;
+    }
+
+    public void setToken(String token) {
+        this.token = token == null ? "" : token;
+        List<Channel> open = new ArrayList<>();
+        for (Control control : controls.values()) {
+            open.add(control.channel);
+        }
+        controls.clear();
+        for (Channel channel : open) {
+            channel.close();
+        }
+    }
+
+    public Set<String> online() {
+        return Set.copyOf(controls.keySet());
+    }
+
+    public boolean online(String uuid) {
+        return controls.containsKey(uuid);
+    }
+
+    private void send(Channel channel, int type, byte[] body) {
+        if (channel == null || !channel.isActive()) {
+            return;
+        }
+        ByteBuf buf = channel.alloc().buffer();
+        TunnelFrames.encode(buf, type, body);
+        channel.writeAndFlush(buf);
+    }
+
+    private void onHello(Channel channel, ByteBuf body) {
+        String presented = TunnelFrames.readString(body);
+        String uuid = TunnelFrames.readString(body);
+        if (!TunnelFrames.tokenEquals(token, presented) || !TunnelFrames.isUuid(uuid)) {
+            send(channel, TunnelFrames.HELLO_FAIL, null);
+            channel.close();
+            return;
+        }
+        Control previous;
+        Control control = new Control(uuid, channel);
+        synchronized (lock) {
+            previous = controls.put(uuid, control);
+        }
+        channel.attr(CONTROL).set(control);
+        if (previous != null && previous.channel != channel) {
+            release(previous);
+            previous.channel.close();
+        }
+        try {
+            store.remember(uuid);
+        } catch (RuntimeException ex) {
+            log.debug("Tunnel station was not stored: {}", ex.toString());
+        }
+        channel.pipeline().addBefore("frame", "idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
+        channel.pipeline().addBefore("frame", "idleEvents", new IdleHandler());
+        send(channel, TunnelFrames.HELLO_OK, null);
+        notifyWatchers(uuid, true);
+    }
+
+    private void onWatch(Control control, ByteBuf body) {
+        List<String> uuids = TunnelFrames.readWatch(body);
+        control.watch.clear();
+        control.watch.addAll(uuids);
+        for (String uuid : uuids) {
+            send(control.channel, TunnelFrames.PEER, TunnelFrames.peer(uuid, controls.containsKey(uuid) && !uuid.equals(control.uuid)));
+        }
+    }
+
+    private void onConnect(Control visitor, ByteBuf body) {
+        String agentUuid = TunnelFrames.readString(body);
+        if (!TunnelFrames.isUuid(agentUuid) || agentUuid.equals(visitor.uuid)) {
+            visitor.channel.close();
+            return;
+        }
+        Control agent = controls.get(agentUuid);
+        if (agent == null) {
+            send(visitor.channel, TunnelFrames.CONNECT_OFFLINE, TunnelFrames.oneUuid(agentUuid));
+            return;
+        }
+        if (visitor.role == TunnelFrames.ROLE_VISITOR && agentUuid.equals(visitor.peer)) {
+            sendReady(visitor, agent);
+            return;
+        }
+        release(visitor);
+        release(agent);
+        visitor.role = TunnelFrames.ROLE_VISITOR;
+        visitor.peer = agentUuid;
+        agent.role = TunnelFrames.ROLE_AGENT;
+        agent.peer = visitor.uuid;
+        sendReady(visitor, agent);
+    }
+
+    private void sendReady(Control visitor, Control agent) {
+        send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(
+                TunnelFrames.ROLE_VISITOR, agent.uuid, ends.visitorHost(), ends.visitorPort()));
+        send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(
+                TunnelFrames.ROLE_AGENT, visitor.uuid, ends.agentHost(), ends.agentPort()));
+    }
+
+    private void onDisconnect(Control visitor, ByteBuf body) {
+        String agentUuid = TunnelFrames.readString(body);
+        if (visitor.role == TunnelFrames.ROLE_VISITOR && agentUuid.equals(visitor.peer)) {
+            release(visitor);
+        }
+    }
+
+    private void onOpenStream(Control visitor) {
+        if (visitor.role != TunnelFrames.ROLE_VISITOR || visitor.peer == null) {
+            return;
+        }
+        Control agent = controls.get(visitor.peer);
+        if (agent == null || agent.channel == null || !agent.channel.isActive()) {
+            return;
+        }
+        long id = streamIds.incrementAndGet();
+        Stream stream = new Stream(id, visitor.uuid, agent.uuid);
+        streams.put(id, stream);
+        stream.timeout = visitor.channel.eventLoop().schedule(() -> expire(id), STREAM_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        byte[] body = TunnelFrames.openStream(id, agent.uuid);
+        send(visitor.channel, TunnelFrames.OPEN_STREAM, body);
+        send(agent.channel, TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(id, visitor.uuid));
+    }
+
+    private void onStreamHello(Channel channel, ByteBuf body) {
+        String presented = TunnelFrames.readString(body);
+        String uuid = TunnelFrames.readString(body);
+        long id = body.readLong();
+        if (!TunnelFrames.tokenEquals(token, presented)) {
+            channel.close();
+            return;
+        }
+        Stream stream = streams.get(id);
+        if (stream == null) {
+            channel.close();
+            return;
+        }
+        boolean visitor = uuid.equals(stream.visitorUuid);
+        boolean agent = uuid.equals(stream.agentUuid);
+        if (!visitor && !agent) {
+            channel.close();
+            return;
+        }
+        if (visitor) {
+            stream.visitor = channel;
+        } else {
+            stream.agent = channel;
+        }
+        if (stream.visitor != null && stream.agent != null && !stream.spliced) {
+            stream.spliced = true;
+            if (stream.timeout != null) {
+                stream.timeout.cancel(false);
+            }
+            streams.remove(id);
+            track(stream.visitorUuid, stream.visitor);
+            track(stream.visitorUuid, stream.agent);
+            track(stream.agentUuid, stream.visitor);
+            track(stream.agentUuid, stream.agent);
+            splice(stream.visitor, stream.agent);
+        }
+    }
+
+    private void splice(Channel left, Channel right) {
+        byte[] ready = new byte[0];
+        send(left, TunnelFrames.STREAM_READY, ready);
+        send(right, TunnelFrames.STREAM_READY, ready);
+        arm(left, right);
+        arm(right, left);
+    }
+
+    private void arm(Channel channel, Channel other) {
+        channel.eventLoop().execute(() -> {
+            if (channel.pipeline().get("frame") != null) {
+                channel.pipeline().remove("frame");
+            }
+            if (channel.pipeline().get("tunnel") != null) {
+                channel.pipeline().remove("tunnel");
+            }
+            channel.pipeline().addLast(new RelayHandler(other, null));
+            channel.config().setAutoRead(false);
+            channel.read();
+        });
+    }
+
+    private void expire(long id) {
+        Stream stream = streams.remove(id);
+        if (stream == null || stream.spliced) {
+            return;
+        }
+        if (stream.visitor != null) {
+            stream.visitor.close();
+        }
+        if (stream.agent != null) {
+            stream.agent.close();
+        }
+    }
+
+    private void release(Control control) {
+        if (control.role == 0 || control.peer == null) {
+            control.role = 0;
+            control.peer = null;
+            return;
+        }
+        Control other = controls.get(control.peer);
+        int role = control.role;
+        control.role = 0;
+        control.peer = null;
+        closeStreams(control.uuid);
+        if (other == null) {
+            return;
+        }
+        if (role == TunnelFrames.ROLE_VISITOR && control.uuid.equals(other.peer)) {
+            other.role = 0;
+            other.peer = null;
+            send(other.channel, TunnelFrames.DISCONNECT, TunnelFrames.oneUuid(control.uuid));
+        } else if (role == TunnelFrames.ROLE_AGENT && control.uuid.equals(other.peer)) {
+            other.role = 0;
+            other.peer = null;
+            send(other.channel, TunnelFrames.PEER, TunnelFrames.peer(control.uuid, false));
+        }
+    }
+
+    private void track(String uuid, Channel channel) {
+        live.computeIfAbsent(uuid, key -> ConcurrentHashMap.newKeySet()).add(channel);
+        channel.closeFuture().addListener(future -> {
+            Set<Channel> channels = live.get(uuid);
+            if (channels != null) {
+                channels.remove(channel);
+            }
+        });
+    }
+
+    private void closeStreams(String uuid) {
+        Set<Channel> channels = live.remove(uuid);
+        if (channels != null) {
+            for (Channel channel : channels) {
+                channel.close();
+            }
+        }
+        for (Stream stream : new ArrayList<>(streams.values())) {
+            if (uuid.equals(stream.visitorUuid) || uuid.equals(stream.agentUuid)) {
+                streams.remove(stream.id);
+                if (stream.timeout != null) {
+                    stream.timeout.cancel(false);
+                }
+                if (stream.visitor != null) {
+                    stream.visitor.close();
+                }
+                if (stream.agent != null) {
+                    stream.agent.close();
+                }
+            }
+        }
+    }
+
+    private void notifyWatchers(String uuid, boolean online) {
+        byte[] body = TunnelFrames.peer(uuid, online);
+        for (Control control : controls.values()) {
+            if (control.watch.contains(uuid) && !uuid.equals(control.uuid)) {
+                send(control.channel, TunnelFrames.PEER, body);
+            }
+        }
+    }
+
+    private void controlClosed(Channel channel) {
+        Control control = channel.attr(CONTROL).get();
+        if (control == null) {
+            return;
+        }
+        Control current = controls.get(control.uuid);
+        if (current == null || current.channel != channel) {
+            return;
+        }
+        controls.remove(control.uuid, current);
+        release(current);
+        notifyWatchers(control.uuid, false);
+    }
+
+    private final class AllowHandler extends ChannelInboundHandlerAdapter {
+        @Override
+        public void channelActive(ChannelHandlerContext ctx) {
+            InetSocketAddress remote = (InetSocketAddress) ctx.channel().remoteAddress();
+            if (remote == null || remote.getAddress() == null || !allows.allows(remote.getAddress())) {
+                ctx.close();
+                return;
+            }
+            ctx.fireChannelActive();
+        }
+    }
+
+    private final class IdleHandler extends ChannelInboundHandlerAdapter {
+        @Override
+        public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
+            if (!(evt instanceof IdleStateEvent event)) {
+                return;
+            }
+            if (event.state() == IdleState.READER_IDLE) {
+                ctx.close();
+            } else if (event.state() == IdleState.WRITER_IDLE) {
+                send(ctx.channel(), TunnelFrames.PING, null);
+            }
+        }
+    }
+
+    private final class FrameHandler extends ChannelInboundHandlerAdapter {
+        private boolean controlReady;
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            ByteBuf buf = (ByteBuf) msg;
+            try {
+                if (!buf.isReadable()) {
+                    return;
+                }
+                int type = buf.readUnsignedByte();
+                if (!controlReady && type == TunnelFrames.STREAM_HELLO) {
+                    onStreamHello(ctx.channel(), buf);
+                    return;
+                }
+                if (!controlReady && type == TunnelFrames.HELLO) {
+                    controlReady = true;
+                    onHello(ctx.channel(), buf);
+                    return;
+                }
+                Control control = ctx.channel().attr(CONTROL).get();
+                if (control == null) {
+                    ctx.close();
+                    return;
+                }
+                switch (type) {
+                    case TunnelFrames.PING -> send(ctx.channel(), TunnelFrames.PONG, null);
+                    case TunnelFrames.PONG -> {
+                        // Reader idle resets because this frame was read.
+                    }
+                    case TunnelFrames.WATCH -> onWatch(control, buf);
+                    case TunnelFrames.CONNECT -> onConnect(control, buf);
+                    case TunnelFrames.DISCONNECT -> onDisconnect(control, buf);
+                    case TunnelFrames.OPEN_STREAM -> onOpenStream(control);
+                    default -> ctx.close();
+                }
+            } catch (RuntimeException ex) {
+                log.debug("Tunnel frame was dropped: {}", ex.toString());
+                ctx.close();
+            } finally {
+                buf.release();
+            }
+        }
+
+        @Override
+        public void channelInactive(ChannelHandlerContext ctx) {
+            controlClosed(ctx.channel());
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+            ctx.close();
+        }
+    }
+
+    private static final class Control {
+        private final String uuid;
+        private final Channel channel;
+        private final Set<String> watch = new LinkedHashSet<>();
+        private int role;
+        private String peer;
+
+        private Control(String uuid, Channel channel) {
+            this.uuid = uuid;
+            this.channel = channel;
+        }
+    }
+
+    private static final class Stream {
+        private final long id;
+        private final String visitorUuid;
+        private final String agentUuid;
+        private Channel visitor;
+        private Channel agent;
+        private boolean spliced;
+        private ScheduledFuture<?> timeout;
+
+        private Stream(long id, String visitorUuid, String agentUuid) {
+            this.id = id;
+            this.visitorUuid = visitorUuid;
+            this.agentUuid = agentUuid;
+        }
+    }
+}

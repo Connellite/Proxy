@@ -238,4 +238,26 @@ public class AppSettings {
 
     /** Title of the decoy home page. Empty uses the first Markdown heading, then Home. */
     private String decoyTitle;
+
+    private boolean tunnelRelayEnabled = false;
+
+    private String tunnelRelayBindHost = "0.0.0.0";
+
+    private int tunnelRelayPort = 7000;
+
+    /** Shared admission secret for stations. Empty until the Tunnel page is opened. */
+    private String tunnelRelayToken = "";
+
+    private boolean tunnelClientEnabled = false;
+
+    /** {@code host:port} of the relay. */
+    private String tunnelClientServer = "";
+
+    private String tunnelClientToken = "";
+
+    /** SHA-256 fingerprint of the relay certificate, colon-separated hex. */
+    private String tunnelClientFingerprint = "";
+
+    /** This installation's station code. Assigned once. */
+    private String tunnelStationUuid = "";
 }

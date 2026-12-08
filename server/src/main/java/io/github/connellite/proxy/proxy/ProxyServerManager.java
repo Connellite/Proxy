@@ -8,6 +8,8 @@ import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
 import io.github.connellite.proxy.tls.TlsService;
 import io.github.connellite.proxy.proxy.socks.SocksProxyServer;
 import io.github.connellite.proxy.proxy.ssh.SshProxyServer;
+import io.github.connellite.proxy.tunnel.TunnelClientRuntime;
+import io.github.connellite.proxy.tunnel.TunnelRelayRuntime;
 import io.github.connellite.proxy.decoy.DecoySite;
 import io.github.connellite.proxy.dns.server.DnsRuntime;
 import io.github.connellite.proxy.dns.relay.tcp.TcpRuntime;
@@ -49,6 +51,8 @@ public class ProxyServerManager implements ApplicationRunner {
     private final SiteRuntime siteRuntime;
     private final HttpProxyServerInstance httpServer;
     private final HttpsProxyServerInstance httpsServer;
+    private final TunnelRelayRuntime tunnelRelayRuntime;
+    private final TunnelClientRuntime tunnelClientRuntime;
 
     @Getter
     private volatile String lastError;
@@ -67,7 +71,9 @@ public class ProxyServerManager implements ApplicationRunner {
                               HttpRequestHeaderService requestHeaderService,
                               UserConnectionLog connectionLog,
                               ProxyAllowCatalog allowCatalog,
-                              DecoySite decoySite) {
+                              DecoySite decoySite,
+                              TunnelRelayRuntime tunnelRelayRuntime,
+                              TunnelClientRuntime tunnelClientRuntime) {
         this.settingsService = settingsService;
         this.metrics = metrics;
         this.tlsService = tlsService;
@@ -77,6 +83,8 @@ public class ProxyServerManager implements ApplicationRunner {
         this.tcpRuntime = tcpRuntime;
         this.siteRuntime = siteRuntime;
         this.allowCatalog = allowCatalog;
+        this.tunnelRelayRuntime = tunnelRelayRuntime;
+        this.tunnelClientRuntime = tunnelClientRuntime;
         this.httpServer = new HttpProxyServerInstance(
                 authService, metrics, properties, outboundConnector, requestHeaderService, connectionLog, allowCatalog, decoySite);
         this.httpsServer = new HttpsProxyServerInstance(
@@ -115,6 +123,12 @@ public class ProxyServerManager implements ApplicationRunner {
         startListener("DoT", true, errors, dnsRuntime::restartDot);
         startListener("DoQ", true, errors, dnsRuntime::restartDoq);
         startListener("HTTPS sites", true, errors, siteRuntime::restart);
+        startListener("SSH bridge relay", settings.isTunnelRelayEnabled(), errors, () ->
+                tunnelRelayRuntime.restart(settings)
+        );
+        startListener("SSH bridge client", settings.isTunnelClientEnabled(), errors, () ->
+                tunnelClientRuntime.restart(settings)
+        );
         if (errors.length() > 0) {
             lastError = errors.toString();
         }
@@ -169,6 +183,8 @@ public class ProxyServerManager implements ApplicationRunner {
         dnsRuntime.stop();
         tcpRuntime.stop();
         siteRuntime.stop();
+        tunnelRelayRuntime.stop();
+        tunnelClientRuntime.stop();
         metrics.resetActiveConnections();
     }
 }

@@ -1,0 +1,99 @@
+package io.github.connellite.proxy.client.messages;
+
+import com.google.gwt.i18n.client.LocalizableResource.DefaultLocale;
+import com.google.gwt.i18n.client.LocalizableResource.Key;
+import com.google.gwt.i18n.client.Messages;
+
+@DefaultLocale("en")
+public interface TunnelMessages extends Messages {
+
+    @Key("title")
+    String title();
+
+    @Key("hint")
+    String hint();
+
+    @Key("tabRelay")
+    String tabRelay();
+
+    @Key("tabConnection")
+    String tabConnection();
+
+    @Key("listener")
+    String listener();
+
+    @Key("access")
+    String access();
+
+    @Key("connection")
+    String connection();
+
+    @Key("relayEnabled")
+    String relayEnabled();
+
+    @Key("address")
+    String address();
+
+    @Key("port")
+    String port();
+
+    @Key("relayToken")
+    String relayToken();
+
+    @Key("newToken")
+    String newToken();
+
+    @Key("fingerprint")
+    String fingerprint();
+
+    @Key("noCertificate")
+    String noCertificate();
+
+    @Key("networks")
+    String networks();
+
+    @Key("networkHint")
+    String networkHint();
+
+    @Key("stations")
+    String stations();
+
+    @Key("code")
+    String code();
+
+    @Key("state")
+    String state();
+
+    @Key("online")
+    String online();
+
+    @Key("offline")
+    String offline();
+
+    @Key("connectToRelay")
+    String connectToRelay();
+
+    @Key("relayAddress")
+    String relayAddress();
+
+    @Key("thisStation")
+    String thisStation();
+
+    @Key("saved")
+    String saved();
+
+    @Key("whenBoth")
+    String whenBoth();
+
+    @Key("connect")
+    String connect();
+
+    @Key("peerCode")
+    String peerCode();
+
+    @Key("incoming")
+    String incoming(String uuid);
+
+    @Key("clientOffline")
+    String clientOffline();
+}

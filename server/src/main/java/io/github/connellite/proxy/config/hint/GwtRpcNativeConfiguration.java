@@ -28,6 +28,7 @@ import io.github.connellite.proxy.client.rpc.relay.RelayService;
 import io.github.connellite.proxy.client.rpc.requestheaders.HttpRequestHeadersService;
 import io.github.connellite.proxy.client.rpc.settings.SettingsService;
 import io.github.connellite.proxy.client.rpc.sftp.SftpService;
+import io.github.connellite.proxy.client.rpc.tunnel.TunnelService;
 import io.github.connellite.proxy.client.rpc.upstream.UpstreamService;
 import io.github.connellite.proxy.client.rpc.users.UsersService;
 import io.github.connellite.proxy.client.rpc.dto.AutoRefreshIntervalGWT;
@@ -65,6 +66,9 @@ import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshUserKeyRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxiesPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxyFormGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.UpstreamProxyRowGWTDTO;
@@ -82,6 +86,7 @@ import io.github.connellite.proxy.gwt.relay.RelayServiceImpl;
 import io.github.connellite.proxy.gwt.requestheaders.HttpRequestHeadersServiceImpl;
 import io.github.connellite.proxy.gwt.settings.SettingsServiceImpl;
 import io.github.connellite.proxy.gwt.sftp.SftpServiceImpl;
+import io.github.connellite.proxy.gwt.tunnel.TunnelServiceImpl;
 import io.github.connellite.proxy.gwt.upstream.UpstreamServiceImpl;
 import io.github.connellite.proxy.gwt.users.UsersServiceImpl;
 import org.springframework.aot.hint.ExecutableMode;
@@ -140,6 +145,8 @@ public class GwtRpcNativeConfiguration {
                 SftpServiceImpl.class,
                 RelayService.class,
                 RelayServiceImpl.class,
+                TunnelService.class,
+                TunnelServiceImpl.class,
                 FilesService.class,
                 FilesServiceImpl.class,
                 GwtRemoteServiceServlet.class,
@@ -174,6 +181,9 @@ public class GwtRpcNativeConfiguration {
                 RelayAllowRowGWTDTO.class,
                 RelayQueryRowGWTDTO.class,
                 RelayTcpSessionRowGWTDTO.class,
+                TunnelPageGWTDTO.class,
+                TunnelPeerRowGWTDTO.class,
+                TunnelStationRowGWTDTO.class,
                 SitesPageGWTDTO.class,
                 SiteRowGWTDTO.class,
                 SiteHeaderRowGWTDTO.class,
@@ -242,6 +252,8 @@ public class GwtRpcNativeConfiguration {
                 SftpServiceImpl.class,
                 RelayService.class,
                 RelayServiceImpl.class,
+                TunnelService.class,
+                TunnelServiceImpl.class,
                 FilesService.class,
                 FilesServiceImpl.class,
                 GwtRemoteServiceServlet.class

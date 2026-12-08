@@ -169,6 +169,13 @@ public class SettingsService {
         settings.setSshEnabled(properties.getSsh().isEnabled());
         settings.setSshBindHost(properties.getSsh().getBindHost());
         settings.setSshPort(properties.getSsh().getPort());
+        settings.setTunnelRelayEnabled(properties.getTunnelRelay().isEnabled());
+        settings.setTunnelRelayBindHost(properties.getTunnelRelay().getBindHost());
+        settings.setTunnelRelayPort(properties.getTunnelRelay().getPort());
+        settings.setTunnelClientEnabled(properties.getTunnelClient().isEnabled());
+        settings.setTunnelClientServer(StringUtils.trimToEmpty(properties.getTunnelClient().getServer()));
+        settings.setTunnelClientToken(StringUtils.trimToEmpty(properties.getTunnelClient().getToken()));
+        settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(properties.getTunnelClient().getFingerprint()));
         settings.setOutboundTtl(properties.getOutboundTtl());
         settings.setClientHelloSplitTunnelEnabled(properties.isClientHelloSplitTunnelEnabled());
         settings.setClientHelloSplitTunnelMode(properties.getClientHelloSplitTunnelMode());
@@ -279,6 +286,15 @@ public class SettingsService {
         settings.setBytesDownTotal(ParseUtils.parseLong(map.get(ConfigEntry.BYTES_DOWN_TOTAL), 0L));
         settings.setDecoyEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.DECOY_ENABLED), settings.isDecoyEnabled()));
         settings.setDecoyTitle(StringUtils.trimToNull(map.get(ConfigEntry.DECOY_TITLE)));
+        settings.setTunnelRelayEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.TUNNEL_RELAY_ENABLED), settings.isTunnelRelayEnabled()));
+        settings.setTunnelRelayBindHost(ParseUtils.parseString(map.get(ConfigEntry.TUNNEL_RELAY_BIND_HOST), settings.getTunnelRelayBindHost()));
+        settings.setTunnelRelayPort(ParseUtils.parseInt(map.get(ConfigEntry.TUNNEL_RELAY_PORT), settings.getTunnelRelayPort()));
+        settings.setTunnelRelayToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_RELAY_TOKEN)));
+        settings.setTunnelClientEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.TUNNEL_CLIENT_ENABLED), settings.isTunnelClientEnabled()));
+        settings.setTunnelClientServer(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_SERVER)));
+        settings.setTunnelClientToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_TOKEN)));
+        settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT)));
+        settings.setTunnelStationUuid(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_UUID)));
         return settings;
     }
 
@@ -376,6 +392,15 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.BYTES_DOWN_TOTAL, Long.toString(settings.getBytesDownTotal())));
         entries.add(new ConfigEntry(ConfigEntry.DECOY_ENABLED, Boolean.toString(settings.isDecoyEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.DECOY_TITLE, settings.getDecoyTitle()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_ENABLED, Boolean.toString(settings.isTunnelRelayEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_BIND_HOST, settings.getTunnelRelayBindHost()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_PORT, Integer.toString(settings.getTunnelRelayPort())));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_RELAY_TOKEN, settings.getTunnelRelayToken()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_ENABLED, Boolean.toString(settings.isTunnelClientEnabled())));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_SERVER, settings.getTunnelClientServer()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_TOKEN, settings.getTunnelClientToken()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT, settings.getTunnelClientFingerprint()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_UUID, settings.getTunnelStationUuid()));
         return entries;
     }
 

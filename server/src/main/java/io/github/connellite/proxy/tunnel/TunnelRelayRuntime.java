@@ -1,0 +1,94 @@
+package io.github.connellite.proxy.tunnel;
+
+import io.github.connellite.proxy.dto.AppSettings;
+import io.github.connellite.proxy.service.TunnelAllowCatalog;
+import io.github.connellite.proxy.service.TunnelStationService;
+import io.github.connellite.proxy.tls.TlsService;
+import io.netty.handler.ssl.SslContext;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.Set;
+
+@Component
+@RequiredArgsConstructor
+public class TunnelRelayRuntime {
+
+    private final TlsService tlsService;
+    private final TunnelAllowCatalog allowCatalog;
+    private final TunnelStationService stationService;
+    private final Object lock = new Object();
+    private TunnelRelayHub hub;
+
+    public void restart(AppSettings settings) {
+        synchronized (lock) {
+            stopUnlocked();
+            if (settings == null || !settings.isTunnelRelayEnabled()) {
+                return;
+            }
+            allowCatalog.reload();
+            SslContext ssl;
+            try {
+                ssl = tlsService.serverContext(settings);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex.getMessage() == null
+                        ? "Relay certificate is not configured" : ex.getMessage(), ex);
+            }
+            TunnelRelayHub next = new TunnelRelayHub(
+                    ssl,
+                    settings.getTunnelRelayToken(),
+                    allowCatalog.networks(),
+                    TunnelEnds.production(),
+                    stationService);
+            try {
+                next.start(settings.getTunnelRelayBindHost(), settings.getTunnelRelayPort());
+                hub = next;
+            } catch (RuntimeException ex) {
+                next.stop();
+                throw ex;
+            } catch (InterruptedException ex) {
+                next.stop();
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Tunnel relay start was interrupted");
+            }
+        }
+    }
+
+    public void stop() {
+        synchronized (lock) {
+            stopUnlocked();
+        }
+    }
+
+    private void stopUnlocked() {
+        TunnelRelayHub current = hub;
+        hub = null;
+        if (current != null) {
+            current.stop();
+        }
+    }
+
+    public void refreshAllows() {
+        allowCatalog.reload();
+        TunnelRelayHub current = hub;
+        if (current != null) {
+            current.setAllows(allowCatalog.networks());
+        }
+    }
+
+    public void replaceToken(String token) {
+        TunnelRelayHub current = hub;
+        if (current != null) {
+            current.setToken(token);
+        }
+    }
+
+    public Set<String> online() {
+        TunnelRelayHub current = hub;
+        return current == null ? Set.of() : current.online();
+    }
+
+    public boolean running() {
+        return hub != null;
+    }
+}

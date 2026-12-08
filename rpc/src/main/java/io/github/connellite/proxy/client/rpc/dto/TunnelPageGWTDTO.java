@@ -1,0 +1,34 @@
+package io.github.connellite.proxy.client.rpc.dto;
+
+import com.google.gwt.user.client.rpc.IsSerializable;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Getter
+@Setter
+@NoArgsConstructor
+public class TunnelPageGWTDTO implements IsSerializable {
+
+    private boolean relayEnabled;
+    private String relayBindHost;
+    private int relayPort;
+    private List<String> bindHostOptions = new ArrayList<>();
+    private String relayToken;
+    private String fingerprint;
+    private boolean relayRunning;
+    private List<RelayAllowRowGWTDTO> allows = new ArrayList<>();
+    private List<TunnelStationRowGWTDTO> stations = new ArrayList<>();
+
+    private String stationUuid;
+    private boolean clientEnabled;
+    private String clientServer;
+    private String clientToken;
+    private String clientFingerprint;
+    private boolean clientConnected;
+    private String incomingPeer;
+    private List<TunnelPeerRowGWTDTO> peers = new ArrayList<>();
+}

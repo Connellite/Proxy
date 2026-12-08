@@ -37,6 +37,9 @@ public interface ShellMessages extends Messages {
     @Key("navDnsRelay")
     String navDnsRelay();
 
+    @Key("navTunnel")
+    String navTunnel();
+
     @Key("logout")
     String logout();
 

@@ -20,6 +20,8 @@ import io.github.connellite.proxy.client.rpc.settings.SettingsService;
 import io.github.connellite.proxy.client.rpc.settings.SettingsServiceAsync;
 import io.github.connellite.proxy.client.rpc.sftp.SftpService;
 import io.github.connellite.proxy.client.rpc.sftp.SftpServiceAsync;
+import io.github.connellite.proxy.client.rpc.tunnel.TunnelService;
+import io.github.connellite.proxy.client.rpc.tunnel.TunnelServiceAsync;
 import io.github.connellite.proxy.client.rpc.upstream.UpstreamService;
 import io.github.connellite.proxy.client.rpc.upstream.UpstreamServiceAsync;
 import io.github.connellite.proxy.client.rpc.users.UsersService;
@@ -41,6 +43,7 @@ public class ProxyAdminApp implements EntryPoint {
         EncryptionServiceAsync encryption = GWT.create(EncryptionService.class);
         SftpServiceAsync sftp = GWT.create(SftpService.class);
         RelayServiceAsync relay = GWT.create(RelayService.class);
+        TunnelServiceAsync tunnel = GWT.create(TunnelService.class);
         FilesServiceAsync files = GWT.create(FilesService.class);
         ((ServiceDefTarget) dashboard).setRpcRequestBuilder(requests);
         ((ServiceDefTarget) users).setRpcRequestBuilder(requests);
@@ -51,8 +54,9 @@ public class ProxyAdminApp implements EntryPoint {
         ((ServiceDefTarget) encryption).setRpcRequestBuilder(requests);
         ((ServiceDefTarget) sftp).setRpcRequestBuilder(requests);
         ((ServiceDefTarget) relay).setRpcRequestBuilder(requests);
+        ((ServiceDefTarget) tunnel).setRpcRequestBuilder(requests);
         ((ServiceDefTarget) files).setRpcRequestBuilder(requests);
-        AppShell shell = new AppShell(dashboard, users, settings, upstream, requestHeaders, decoy, encryption, sftp, relay, files);
+        AppShell shell = new AppShell(dashboard, users, settings, upstream, requestHeaders, decoy, encryption, sftp, relay, tunnel, files);
         RootPanel.get().add(shell);
         shell.showDashboard();
     }

@@ -124,6 +124,15 @@ public class ConfigEntry {
     public static final String DECOY_ENABLED = "decoy_enabled";
     /** Title of the decoy home page. Empty uses the first Markdown heading, then Home. */
     public static final String DECOY_TITLE = "decoy_title";
+    public static final String TUNNEL_RELAY_ENABLED = "tunnel_relay_enabled";
+    public static final String TUNNEL_RELAY_BIND_HOST = "tunnel_relay_bind_host";
+    public static final String TUNNEL_RELAY_PORT = "tunnel_relay_port";
+    public static final String TUNNEL_RELAY_TOKEN = "tunnel_relay_token";
+    public static final String TUNNEL_CLIENT_ENABLED = "tunnel_client_enabled";
+    public static final String TUNNEL_CLIENT_SERVER = "tunnel_client_server";
+    public static final String TUNNEL_CLIENT_TOKEN = "tunnel_client_token";
+    public static final String TUNNEL_CLIENT_FINGERPRINT = "tunnel_client_fingerprint";
+    public static final String TUNNEL_STATION_UUID = "tunnel_station_uuid";
 
     @Id
     @Column(name = "CFG_KEY", nullable = false, length = 256)

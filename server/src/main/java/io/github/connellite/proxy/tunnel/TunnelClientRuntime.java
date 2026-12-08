@@ -1,0 +1,117 @@
+package io.github.connellite.proxy.tunnel;
+
+import io.github.connellite.proxy.dto.AppSettings;
+import io.github.connellite.proxy.model.TunnelPeer;
+import io.github.connellite.proxy.service.TunnelIdentityService;
+import io.github.connellite.proxy.service.TunnelPeerService;
+import io.github.connellite.proxy.util.HostPort;
+import io.netty.handler.ssl.SslContext;
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+public class TunnelClientRuntime {
+
+    private final TunnelPeerService peerService;
+    private final TunnelIdentityService identityService;
+    private final Object lock = new Object();
+    private TunnelLink link;
+
+    public void restart(AppSettings settings) {
+        synchronized (lock) {
+            stop();
+            if (settings == null || !settings.isTunnelClientEnabled()) {
+                return;
+            }
+            settings = identityService.ensureStation(settings);
+            if (StringUtils.isBlank(settings.getTunnelClientFingerprint())) {
+                throw new IllegalArgumentException("Relay fingerprint is required");
+            }
+            HostPort server = HostPort.parse(settings.getTunnelClientServer(), 7000);
+            try {
+                SslContext ssl = TunnelLink.clientSsl(settings.getTunnelClientFingerprint());
+                TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid());
+                applyPeers(next);
+                next.start(server.host(), server.port());
+                link = next;
+            } catch (RuntimeException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex.getMessage() == null ? "Tunnel client did not start" : ex.getMessage(), ex);
+            }
+        }
+    }
+
+    public void stop() {
+        TunnelLink current = link;
+        link = null;
+        if (current != null) {
+            current.close();
+        }
+    }
+
+    public void reloadPeers() {
+        TunnelLink current = link;
+        if (current != null) {
+            applyPeers(current);
+        }
+    }
+
+    public void connect(String uuid) {
+        TunnelLink current = link;
+        if (current == null || !current.running()) {
+            throw new IllegalStateException("This station is not connected to the relay");
+        }
+        current.requestConnect(uuid);
+    }
+
+    public void disconnect() {
+        TunnelLink current = link;
+        if (current != null) {
+            current.requestDisconnect();
+        }
+    }
+
+    public Status status() {
+        TunnelLink current = link;
+        if (current == null) {
+            return new Status(false, 0, "", "", false, 0);
+        }
+        return new Status(current.helloOk(), current.role(), current.activePeer(), current.incomingPeer(),
+                current.listening(), current.localPort());
+    }
+
+    private void applyPeers(TunnelLink current) {
+        List<TunnelPeer> peers = peerService.list();
+        List<String> watch = new ArrayList<>();
+        String auto = "";
+        for (TunnelPeer peer : peers) {
+            watch.add(peer.getPeerUuid());
+            if (peer.isAutoConnect()) {
+                auto = peer.getPeerUuid();
+            }
+        }
+        current.watch(watch);
+        current.setAutoPeer(auto);
+        if (!auto.isEmpty() && !auto.equals(current.activePeer())) {
+            current.requestConnect(auto);
+        }
+    }
+
+    public record Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening,
+                         int localPort) {
+            public Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening, int localPort) {
+                this.connected = connected;
+                this.role = role;
+                this.activePeer = activePeer == null ? "" : activePeer;
+                this.incomingPeer = incomingPeer == null ? "" : incomingPeer;
+                this.listening = listening;
+                this.localPort = localPort;
+            }
+        }
+}

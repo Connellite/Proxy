@@ -21,6 +21,7 @@ public final class AppMessages {
     public static final RequestHeadersMessages REQUEST_HEADERS_MESSAGES = GWT.create(RequestHeadersMessages.class);
     public static final DecoyMessages DECOY = GWT.create(DecoyMessages.class);
     public static final RelayMessages RELAY = GWT.create(RelayMessages.class);
+    public static final TunnelMessages TUNNEL = GWT.create(TunnelMessages.class);
     public static final SitesMessages SITES = GWT.create(SitesMessages.class);
 
     private AppMessages() {

@@ -45,6 +45,15 @@ java -jar server/target/proxy-*.jar
 | SOCKS5 | SOCKS5 | 1080 | user/password when auth on |
 | SOCKS4 | SOCKS4 | 1080 | only when SOCKS auth is **off** |
 
+## SSH bridge
+
+A station behind NAT dials the relay on the static host. On one station, save the other station's code. That station listens on `127.0.0.1:2222`. The other station opens its own sshd at `127.0.0.1:22`. The relay only introduces them.
+
+1. On the Tomcat admin, open Tunnel → Relay. Turn the relay on (`0.0.0.0:7000`), copy the token and the certificate fingerprint. Add a network if the relay should not accept every address.
+2. On each native build, open Tunnel → Connection. The station code is already there. Enter the relay address, token and fingerprint, and turn the connection on.
+3. On the station you ssh from, add the other station's code. Turn on "When both are online", or press Connect.
+4. `ssh -p 2222 user@127.0.0.1`
+
 ## Active connections
 
 Open inbound client TCP channels after accept (not “users”). Released on channel close; reset on listener restart. See docs.
