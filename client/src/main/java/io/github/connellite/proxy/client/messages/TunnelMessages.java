@@ -115,6 +115,9 @@ public interface TunnelMessages extends Messages {
     @Key("clientOffline")
     String clientOffline();
 
+    @Key("clientRefused")
+    String clientRefused();
+
     @Key("settingsSaved")
     String settingsSaved();
 

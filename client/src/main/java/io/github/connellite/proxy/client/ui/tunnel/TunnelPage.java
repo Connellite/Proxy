@@ -318,7 +318,13 @@ public class TunnelPage extends Composite {
         listenPort.setIntValue(page.getListenPort() > 0 ? page.getListenPort() : 2222);
         sshdHost.setText(page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost());
         sshdPort.setIntValue(page.getSshdPort() > 0 ? page.getSshdPort() : 22);
-        clientState.setText(page.isClientConnected() ? text.online() : text.clientOffline());
+        if (page.isClientConnected()) {
+            clientState.setText(text.online());
+        } else if (page.isClientRefused()) {
+            clientState.setText(text.clientRefused());
+        } else {
+            clientState.setText(text.clientOffline());
+        }
         if (page.getIncomingPeer() == null || page.getIncomingPeer().isEmpty()) {
             incoming.setText("");
             incoming.setVisible(false);

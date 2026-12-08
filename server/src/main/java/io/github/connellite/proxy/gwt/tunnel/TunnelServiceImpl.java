@@ -224,6 +224,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
         dto.setSshdPort(settings.getTunnelClientSshdPort());
         TunnelClientRuntime.Status status = clientRuntime.status();
         dto.setClientConnected(status.connected());
+        dto.setClientRefused(status.refused());
         dto.setIncomingPeer(status.incomingPeer());
         for (TunnelPeer peer : peerService.list()) {
             TunnelPeerRowGWTDTO row = new TunnelPeerRowGWTDTO();

@@ -85,10 +85,10 @@ public class TunnelClientRuntime {
     public Status status() {
         TunnelLink current = link;
         if (current == null) {
-            return new Status(false, 0, "", "", false, 0);
+            return new Status(false, 0, "", "", false, 0, false);
         }
         return new Status(current.helloOk(), current.role(), current.activePeer(), current.incomingPeer(),
-                current.listening(), current.localPort());
+                current.listening(), current.localPort(), current.helloFailed());
     }
 
     private void applyPeers(TunnelLink current) {
@@ -109,14 +109,16 @@ public class TunnelClientRuntime {
     }
 
     public record Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening,
-                         int localPort) {
-            public Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening, int localPort) {
+                         int localPort, boolean refused) {
+            public Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening,
+                          int localPort, boolean refused) {
                 this.connected = connected;
                 this.role = role;
                 this.activePeer = activePeer == null ? "" : activePeer;
                 this.incomingPeer = incomingPeer == null ? "" : incomingPeer;
                 this.listening = listening;
                 this.localPort = localPort;
+                this.refused = refused;
             }
         }
 }
