@@ -2,8 +2,8 @@ package io.github.connellite.proxy.service;
 
 import io.github.connellite.proxy.model.TunnelRelayToken;
 import io.github.connellite.proxy.repository.TunnelRelayTokenRepository;
-import io.github.connellite.proxy.tunnel.TunnelRelayRuntime;
-import io.github.connellite.proxy.tunnel.TunnelToken;
+import io.github.connellite.proxy.tunnel.relay.TunnelRelayRuntime;
+import io.github.connellite.proxy.tunnel.relay.TunnelToken;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;

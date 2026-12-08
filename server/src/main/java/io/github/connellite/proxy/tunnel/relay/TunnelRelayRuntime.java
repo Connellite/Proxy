@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.tunnel;
+package io.github.connellite.proxy.tunnel.relay;
 
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.model.TunnelRelayToken;

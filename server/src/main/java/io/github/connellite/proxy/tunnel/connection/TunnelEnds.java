@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.tunnel;
+package io.github.connellite.proxy.tunnel.connection;
 
 /**
  * Where this station listens for {@code ssh}, and where it dials its own sshd.

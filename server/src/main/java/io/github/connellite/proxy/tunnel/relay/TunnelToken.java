@@ -1,4 +1,4 @@
-package io.github.connellite.proxy.tunnel;
+package io.github.connellite.proxy.tunnel.relay;
 
 import lombok.experimental.UtilityClass;
 

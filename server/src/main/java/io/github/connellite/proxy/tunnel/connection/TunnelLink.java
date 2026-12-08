@@ -1,4 +1,7 @@
-package io.github.connellite.proxy.tunnel;
+package io.github.connellite.proxy.tunnel.connection;
+
+import io.github.connellite.proxy.tunnel.TunnelFingerprint;
+import io.github.connellite.proxy.tunnel.TunnelFrames;
 
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;

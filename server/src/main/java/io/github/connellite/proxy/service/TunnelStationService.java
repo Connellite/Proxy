@@ -2,7 +2,7 @@ package io.github.connellite.proxy.service;
 
 import io.github.connellite.proxy.model.TunnelStation;
 import io.github.connellite.proxy.repository.TunnelStationRepository;
-import io.github.connellite.proxy.tunnel.TunnelStationStore;
+import io.github.connellite.proxy.tunnel.relay.TunnelStationStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
