@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -319,15 +320,26 @@ public final class TunnelRelayHub {
     }
 
     private void splice(Channel left, Channel right) {
-        byte[] ready = new byte[0];
-        send(left, TunnelFrames.STREAM_READY, ready);
-        send(right, TunnelFrames.STREAM_READY, ready);
-        arm(left, right);
-        arm(right, left);
+        AtomicInteger pending = new AtomicInteger(2);
+        Runnable ready = () -> {
+            if (pending.decrementAndGet() != 0) {
+                return;
+            }
+            byte[] body = new byte[0];
+            send(left, TunnelFrames.STREAM_READY, body);
+            send(right, TunnelFrames.STREAM_READY, body);
+            readRaw(left);
+            readRaw(right);
+        };
+        // Drop the frame decoder before STREAM_READY. Otherwise a fast peer can push raw SSH
+        // bytes into the decoder, which treats them as a length and closes the bridge.
+        disarm(left, right, ready);
+        disarm(right, left, ready);
     }
 
-    private void arm(Channel channel, Channel other) {
-        channel.eventLoop().execute(() -> {
+    private void disarm(Channel channel, Channel other, Runnable done) {
+        Runnable task = () -> {
+            channel.config().setAutoRead(false);
             if (channel.pipeline().get("frame") != null) {
                 channel.pipeline().remove("frame");
             }
@@ -336,9 +348,26 @@ public final class TunnelRelayHub {
             }
             channel.pipeline().addLast(new RelayHandler(other, null));
             QuietCloseHandlerAdapter.installLast(channel.pipeline());
-            channel.config().setAutoRead(false);
-            channel.read();
-        });
+            done.run();
+        };
+        if (channel.eventLoop().inEventLoop()) {
+            task.run();
+        } else {
+            channel.eventLoop().execute(task);
+        }
+    }
+
+    private void readRaw(Channel channel) {
+        Runnable task = () -> {
+            if (channel.isActive()) {
+                channel.read();
+            }
+        };
+        if (channel.eventLoop().inEventLoop()) {
+            task.run();
+        } else {
+            channel.eventLoop().execute(task);
+        }
     }
 
     private void expire(long id) {
