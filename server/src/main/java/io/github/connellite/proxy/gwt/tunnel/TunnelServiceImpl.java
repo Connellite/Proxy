@@ -102,16 +102,27 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     @Override
-    public void saveClient(boolean enabled, String server, String token, String fingerprint) throws AdminRpcException {
+    public void saveClient(boolean enabled, String server, String token, String fingerprint,
+                           String listenHost, int listenPort, String sshdHost, int sshdPort) throws AdminRpcException {
         try {
             if (enabled) {
                 HostPort.parse(server, 7000);
+            }
+            if (listenPort < 1 || listenPort > 65535 || sshdPort < 1 || sshdPort > 65535) {
+                throw new IllegalArgumentException("Port must be between 1 and 65535");
+            }
+            if (StringUtils.isBlank(listenHost) || StringUtils.isBlank(sshdHost)) {
+                throw new IllegalArgumentException("Host is required");
             }
             AppSettings settings = identityService.ensureStation(settingsService.get());
             settings.setTunnelClientEnabled(enabled);
             settings.setTunnelClientServer(StringUtils.trimToEmpty(server));
             settings.setTunnelClientToken(StringUtils.trimToEmpty(token));
             settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(fingerprint));
+            settings.setTunnelClientListenHost(listenHost.trim());
+            settings.setTunnelClientListenPort(listenPort);
+            settings.setTunnelClientSshdHost(sshdHost.trim());
+            settings.setTunnelClientSshdPort(sshdPort);
             settingsService.save(settings);
             clientRuntime.restart(settings);
         } catch (RuntimeException ex) {
@@ -192,6 +203,10 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
         dto.setClientServer(settings.getTunnelClientServer());
         dto.setClientToken(settings.getTunnelClientToken());
         dto.setClientFingerprint(settings.getTunnelClientFingerprint());
+        dto.setListenHost(settings.getTunnelClientListenHost());
+        dto.setListenPort(settings.getTunnelClientListenPort());
+        dto.setSshdHost(settings.getTunnelClientSshdHost());
+        dto.setSshdPort(settings.getTunnelClientSshdPort());
         TunnelClientRuntime.Status status = clientRuntime.status();
         dto.setClientConnected(status.connected());
         dto.setIncomingPeer(status.incomingPeer());
@@ -200,15 +215,16 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
             row.setId(peer.getId());
             row.setUuid(peer.getPeerUuid());
             row.setAutoConnect(peer.isAutoConnect());
-            row.setState(peerState(peer, status));
+            row.setState(peerState(peer, status, settings.getTunnelClientListenHost()));
             dto.getPeers().add(row);
         }
         return dto;
     }
 
-    private static String peerState(TunnelPeer peer, TunnelClientRuntime.Status status) {
+    private static String peerState(TunnelPeer peer, TunnelClientRuntime.Status status, String listenHost) {
         if (peer.getPeerUuid().equals(status.activePeer()) && status.listening()) {
-            return "connected, ssh -p " + status.localPort() + " user@127.0.0.1";
+            String host = StringUtils.isBlank(listenHost) ? "127.0.0.1" : listenHost.trim();
+            return "connected, ssh -p " + status.localPort() + " user@" + host;
         }
         if (peer.getPeerUuid().equals(status.activePeer()) || peer.isAutoConnect()) {
             return "waiting";

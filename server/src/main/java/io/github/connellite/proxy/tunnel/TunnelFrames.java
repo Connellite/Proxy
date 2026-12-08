@@ -84,13 +84,11 @@ public final class TunnelFrames {
         }
     }
 
-    public static byte[] connectOk(int role, String uuid, String host, int port) {
+    public static byte[] connectOk(int role, String uuid) {
         ByteBuf buf = Unpooled.buffer();
         try {
             buf.writeByte(role);
             putString(buf, uuid);
-            putString(buf, host);
-            buf.writeInt(port);
             return copy(buf);
         } finally {
             buf.release();

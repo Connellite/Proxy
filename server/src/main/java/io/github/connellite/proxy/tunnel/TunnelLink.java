@@ -41,6 +41,8 @@ public final class TunnelLink {
     private final SslContext ssl;
     private final String token;
     private final String uuid;
+    private final String listenHost;
+    private final int listenPort;
     private final EventLoopGroup group;
     private final Queue<Channel> accepted = new ArrayDeque<>();
     private final Set<Channel> locals = ConcurrentHashMap.newKeySet();
@@ -63,10 +65,15 @@ public final class TunnelLink {
     private Channel control;
     private Channel localServer;
 
-    public TunnelLink(SslContext ssl, String token, String uuid) {
+    public TunnelLink(SslContext ssl, String token, String uuid, TunnelEnds ends) {
+        TunnelEnds local = ends == null ? TunnelEnds.production() : ends;
         this.ssl = ssl;
         this.token = token == null ? "" : token;
         this.uuid = uuid;
+        this.listenHost = local.visitorHost();
+        this.listenPort = local.visitorPort();
+        this.dialHost = local.agentHost();
+        this.dialPort = local.agentPort();
         this.group = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
     }
 
@@ -411,21 +418,17 @@ public final class TunnelLink {
     private void onConnectOk(ByteBuf buf) {
         int assigned = buf.readUnsignedByte();
         String peer = TunnelFrames.readString(buf);
-        String host = TunnelFrames.readString(buf);
-        int port = buf.readInt();
         role = assigned;
         if (assigned == TunnelFrames.ROLE_VISITOR) {
             incomingPeer = "";
             activePeer = peer;
             bridged = true;
-            bindLocal(host, port);
+            bindLocal(listenHost, listenPort);
         } else if (assigned == TunnelFrames.ROLE_AGENT) {
             closeLocal();
             activePeer = "";
             bridged = false;
             incomingPeer = peer;
-            dialHost = host;
-            dialPort = port;
         }
     }
 

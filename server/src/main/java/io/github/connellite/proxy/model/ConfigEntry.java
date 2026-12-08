@@ -132,6 +132,10 @@ public class ConfigEntry {
     public static final String TUNNEL_CLIENT_SERVER = "tunnel_client_server";
     public static final String TUNNEL_CLIENT_TOKEN = "tunnel_client_token";
     public static final String TUNNEL_CLIENT_FINGERPRINT = "tunnel_client_fingerprint";
+    public static final String TUNNEL_CLIENT_LISTEN_HOST = "tunnel_client_listen_host";
+    public static final String TUNNEL_CLIENT_LISTEN_PORT = "tunnel_client_listen_port";
+    public static final String TUNNEL_CLIENT_SSHD_HOST = "tunnel_client_sshd_host";
+    public static final String TUNNEL_CLIENT_SSHD_PORT = "tunnel_client_sshd_port";
     public static final String TUNNEL_STATION_UUID = "tunnel_station_uuid";
 
     @Id

@@ -76,6 +76,24 @@ public interface TunnelMessages extends Messages {
     @Key("relayAddress")
     String relayAddress();
 
+    @Key("localHost")
+    String localHost();
+
+    @Key("localPort")
+    String localPort();
+
+    @Key("localHint")
+    String localHint();
+
+    @Key("sshdHost")
+    String sshdHost();
+
+    @Key("sshdPort")
+    String sshdPort();
+
+    @Key("sshdHint")
+    String sshdHint();
+
     @Key("thisStation")
     String thisStation();
 
@@ -92,7 +110,7 @@ public interface TunnelMessages extends Messages {
     String peerCode();
 
     @Key("incoming")
-    String incoming(String uuid);
+    String incoming(String uuid, String host, int port);
 
     @Key("clientOffline")
     String clientOffline();

@@ -35,7 +35,12 @@ public class TunnelClientRuntime {
             HostPort server = HostPort.parse(settings.getTunnelClientServer(), 7000);
             try {
                 SslContext ssl = TunnelLink.clientSsl(settings.getTunnelClientFingerprint());
-                TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid());
+                TunnelEnds ends = new TunnelEnds(
+                        StringUtils.defaultIfBlank(settings.getTunnelClientListenHost(), "127.0.0.1"),
+                        settings.getTunnelClientListenPort(),
+                        StringUtils.defaultIfBlank(settings.getTunnelClientSshdHost(), "127.0.0.1"),
+                        settings.getTunnelClientSshdPort());
+                TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid(), ends);
                 applyPeers(next);
                 next.start(server.host(), server.port());
                 link = next;

@@ -47,12 +47,12 @@ java -jar server/target/proxy-*.jar
 
 ## SSH bridge
 
-A station behind NAT dials the relay on the static host. On one station, save the other station's code. That station listens on `127.0.0.1:2222`. The other station opens its own sshd at `127.0.0.1:22`. The relay only introduces them.
+A station behind NAT dials the relay on the static host. On one station, save the other station's code. That station listens on the local host and port from its Connection tab (default `127.0.0.1:2222`). The other station dials the sshd host and port from its own Connection tab (default `127.0.0.1:22`). The relay only introduces them.
 
 1. On the Tomcat admin, open Tunnel → Relay. Turn the relay on (`0.0.0.0:7000`), copy the token and the certificate fingerprint. Add a network if the relay should not accept every address.
-2. On each native build, open Tunnel → Connection. The station code is already there. Enter the relay address, token and fingerprint, and turn the connection on.
+2. On each native build, open Tunnel → Connection. The station code is already there. Enter the relay address, token and fingerprint, and the local address and sshd address. Turn the connection on.
 3. On the station you ssh from, add the other station's code. Turn on "When both are online", or press Connect.
-4. `ssh -p 2222 user@127.0.0.1`
+4. `ssh -p <local port> user@<local host>`
 
 ## Active connections
 

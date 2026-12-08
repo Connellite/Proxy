@@ -56,6 +56,10 @@ public class TunnelPage extends Composite {
     private final TextBox clientServer = new TextBox();
     private final TextBox clientToken = new TextBox();
     private final TextBox clientFingerprint = new TextBox();
+    private final TextBox listenHost = new TextBox();
+    private final PlainIntegerBox listenPort = new PlainIntegerBox();
+    private final TextBox sshdHost = new TextBox();
+    private final PlainIntegerBox sshdPort = new PlainIntegerBox();
     private final Label clientState = new Label();
     private final Label incoming = new Label();
     private final FlowPanel peerHost = new FlowPanel();
@@ -67,6 +71,10 @@ public class TunnelPage extends Composite {
         this.shell = shell;
         relayPort.setMin(1);
         relayPort.setMax(65535);
+        listenPort.setMin(1);
+        listenPort.setMax(65535);
+        sshdPort.setMin(1);
+        sshdPort.setMax(65535);
         certificateHint.setStyleName("field-hint");
         clientState.setStyleName("hint");
         incoming.setStyleName("hint");
@@ -203,12 +211,24 @@ public class TunnelPage extends Composite {
         box.add(Forms.field(text.relayAddress(), clientServer));
         box.add(Forms.field(text.relayToken(), clientToken));
         box.add(Forms.field(text.fingerprint(), clientFingerprint));
+        box.add(Forms.twoCol(
+                Forms.field(text.localHost(), listenHost, text.localHint()),
+                Forms.field(text.localPort(), listenPort)));
+        box.add(Forms.twoCol(
+                Forms.field(text.sshdHost(), sshdHost, text.sshdHint()),
+                Forms.field(text.sshdPort(), sshdPort)));
         Button save = new Button(AppMessages.COMMON.save());
         save.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
+                Integer local = listenPort.getIntValue();
+                Integer ssh = sshdPort.getIntValue();
+                if (local == null || ssh == null) {
+                    return;
+                }
                 shell.getTunnel().saveClient(clientEnabled.getValue(), clientServer.getText(),
-                        clientToken.getText(), clientFingerprint.getText(), reload(text.settingsSaved()));
+                        clientToken.getText(), clientFingerprint.getText(),
+                        listenHost.getText(), local, sshdHost.getText(), ssh, reload(text.settingsSaved()));
             }
         });
         box.add(Forms.formActions(save));
@@ -282,12 +302,18 @@ public class TunnelPage extends Composite {
         clientServer.setText(page.getClientServer() == null ? "" : page.getClientServer());
         clientToken.setText(page.getClientToken() == null ? "" : page.getClientToken());
         clientFingerprint.setText(page.getClientFingerprint() == null ? "" : page.getClientFingerprint());
+        listenHost.setText(page.getListenHost() == null || page.getListenHost().isEmpty() ? "127.0.0.1" : page.getListenHost());
+        listenPort.setIntValue(page.getListenPort() > 0 ? page.getListenPort() : 2222);
+        sshdHost.setText(page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost());
+        sshdPort.setIntValue(page.getSshdPort() > 0 ? page.getSshdPort() : 22);
         clientState.setText(page.isClientConnected() ? text.online() : text.clientOffline());
         if (page.getIncomingPeer() == null || page.getIncomingPeer().isEmpty()) {
             incoming.setText("");
             incoming.setVisible(false);
         } else {
-            incoming.setText(text.incoming(page.getIncomingPeer()));
+            incoming.setText(text.incoming(page.getIncomingPeer(),
+                    page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost(),
+                    page.getSshdPort() > 0 ? page.getSshdPort() : 22));
             incoming.setVisible(true);
         }
         renderPeers(page.getPeers());

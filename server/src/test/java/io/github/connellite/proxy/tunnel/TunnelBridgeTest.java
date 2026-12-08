@@ -80,9 +80,9 @@ class TunnelBridgeTest {
     @Test
     void wrongTokenDoesNotStoreTheStation() throws Exception {
         Seen seen = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), TunnelEnds.production(), seen);
+        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), seen);
         hub.start("127.0.0.1", 0);
-        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR);
+        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, TunnelEnds.production());
         links.add(visitor);
         visitor.start("127.0.0.1", hub.port());
         await(visitor::helloFailed);
@@ -92,8 +92,7 @@ class TunnelBridgeTest {
     @Test
     void networkFilterDropsTheConnectionBeforeHello() throws Exception {
         Seen blocked = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("10.0.0.0/8")),
-                TunnelEnds.production(), blocked);
+        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("10.0.0.0/8")), blocked);
         hub.start("127.0.0.1", 0);
         TunnelLink visitor = link(VISITOR);
         visitor.start("127.0.0.1", hub.port());
@@ -103,8 +102,7 @@ class TunnelBridgeTest {
         hub.stop();
 
         Seen allowed = new Seen();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("127.0.0.1/32")),
-                TunnelEnds.production(), allowed);
+        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.parseAll(List.of("127.0.0.1/32")), allowed);
         hub.start("127.0.0.1", 0);
         TunnelLink second = link(VISITOR);
         second.start("127.0.0.1", hub.port());
@@ -113,7 +111,7 @@ class TunnelBridgeTest {
 
         Seen open = new Seen();
         hub.stop();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), TunnelEnds.production(), open);
+        hub = new TunnelRelayHub(serverSsl, TOKEN, AllowNetworks.everyone(), open);
         hub.start("127.0.0.1", 0);
         TunnelLink third = link(AGENT);
         third.start("127.0.0.1", hub.port());
@@ -200,8 +198,7 @@ class TunnelBridgeTest {
         Thread accepter = new Thread(this::acceptSshd, "tunnel-sshd");
         accepter.setDaemon(true);
         accepter.start();
-        hub = new TunnelRelayHub(serverSsl, TOKEN, allows,
-                new TunnelEnds("127.0.0.1", 0, "127.0.0.1", sshd.getLocalPort()), new Seen());
+        hub = new TunnelRelayHub(serverSsl, TOKEN, allows, new Seen());
         hub.start("127.0.0.1", 0);
     }
 
@@ -248,7 +245,8 @@ class TunnelBridgeTest {
     }
 
     private TunnelLink link(String uuid) {
-        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid);
+        int dial = sshd == null ? 22 : sshd.getLocalPort();
+        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid, new TunnelEnds("127.0.0.1", 0, "127.0.0.1", dial));
         links.add(link);
         return link;
     }

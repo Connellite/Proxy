@@ -38,7 +38,6 @@ public class TunnelRelayRuntime {
                     ssl,
                     settings.getTunnelRelayToken(),
                     allowCatalog.networks(),
-                    TunnelEnds.production(),
                     stationService);
             try {
                 next.start(settings.getTunnelRelayBindHost(), settings.getTunnelRelayPort());

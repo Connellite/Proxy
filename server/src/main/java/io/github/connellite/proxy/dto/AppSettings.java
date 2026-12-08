@@ -258,6 +258,16 @@ public class AppSettings {
     /** SHA-256 fingerprint of the relay certificate, colon-separated hex. */
     private String tunnelClientFingerprint = "";
 
+    /** Where this station accepts {@code ssh} when it asks for a bridge. */
+    private String tunnelClientListenHost = "127.0.0.1";
+
+    private int tunnelClientListenPort = 2222;
+
+    /** Where this station dials sshd when another station connects to it. */
+    private String tunnelClientSshdHost = "127.0.0.1";
+
+    private int tunnelClientSshdPort = 22;
+
     /** This installation's station code. Assigned once. */
     private String tunnelStationUuid = "";
 }

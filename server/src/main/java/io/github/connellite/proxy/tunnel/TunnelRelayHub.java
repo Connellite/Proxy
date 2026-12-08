@@ -44,7 +44,6 @@ public final class TunnelRelayHub {
     private static final long STREAM_TIMEOUT_MS = 15_000L;
 
     private final SslContext ssl;
-    private final TunnelEnds ends;
     private final TunnelStationStore store;
     private final Object lock = new Object();
     private final Map<String, Control> controls = new ConcurrentHashMap<>();
@@ -59,11 +58,10 @@ public final class TunnelRelayHub {
     private Channel serverChannel;
     private int port;
 
-    public TunnelRelayHub(SslContext ssl, String token, AllowNetworks allows, TunnelEnds ends, TunnelStationStore store) {
+    public TunnelRelayHub(SslContext ssl, String token, AllowNetworks allows, TunnelStationStore store) {
         this.ssl = ssl;
         this.token = token == null ? "" : token;
         this.allows = allows == null ? AllowNetworks.everyone() : allows;
-        this.ends = ends;
         this.store = store == null ? TunnelStationStore.NONE : store;
     }
 
@@ -224,10 +222,8 @@ public final class TunnelRelayHub {
     }
 
     private void sendReady(Control visitor, Control agent) {
-        send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(
-                TunnelFrames.ROLE_VISITOR, agent.uuid, ends.visitorHost(), ends.visitorPort()));
-        send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(
-                TunnelFrames.ROLE_AGENT, visitor.uuid, ends.agentHost(), ends.agentPort()));
+        send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_VISITOR, agent.uuid));
+        send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_AGENT, visitor.uuid));
     }
 
     private void onDisconnect(Control visitor, ByteBuf body) {

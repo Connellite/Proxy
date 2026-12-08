@@ -28,6 +28,10 @@ public class TunnelPageGWTDTO implements IsSerializable {
     private String clientServer;
     private String clientToken;
     private String clientFingerprint;
+    private String listenHost;
+    private int listenPort;
+    private String sshdHost;
+    private int sshdPort;
     private boolean clientConnected;
     private String incomingPeer;
     private List<TunnelPeerRowGWTDTO> peers = new ArrayList<>();
