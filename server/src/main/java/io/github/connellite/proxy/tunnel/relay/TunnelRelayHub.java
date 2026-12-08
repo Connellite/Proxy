@@ -195,7 +195,9 @@ public final class TunnelRelayHub {
         String presented = TunnelFrames.readString(body);
         String uuid = TunnelFrames.readString(body);
         String admitted = admit(presented);
-        if (admitted == null || !TunnelFrames.isUuid(uuid)) {
+        boolean isUuid = TunnelFrames.isUuid(uuid);
+        if (admitted == null || !isUuid) {
+            log.info("SSH bridge hello rejected, tokenAccepted={}, uuidOk={}", admitted != null, isUuid);
             send(channel, TunnelFrames.HELLO_FAIL, null);
             channel.close();
             return;
@@ -207,9 +209,11 @@ public final class TunnelRelayHub {
         }
         channel.attr(CONTROL).set(control);
         if (previous != null && previous.channel != channel) {
+            log.info("SSH bridge station {} replaced its previous session", uuid);
             release(previous);
             previous.channel.close();
         }
+        log.info("SSH bridge station online {}", uuid);
         try {
             store.remember(uuid);
         } catch (RuntimeException ex) {
@@ -238,6 +242,7 @@ public final class TunnelRelayHub {
         }
         Control agent = controls.get(agentUuid);
         if (agent == null) {
+            log.info("SSH bridge {} asked for {}, peer offline", visitor.uuid, agentUuid);
             send(visitor.channel, TunnelFrames.CONNECT_OFFLINE, TunnelFrames.oneUuid(agentUuid));
             return;
         }
@@ -255,6 +260,7 @@ public final class TunnelRelayHub {
     }
 
     private void sendReady(Control visitor, Control agent) {
+        log.info("SSH bridge {} listens, {} dials its sshd", visitor.uuid, agent.uuid);
         send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_VISITOR, agent.uuid));
         send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_AGENT, visitor.uuid));
     }
@@ -262,6 +268,7 @@ public final class TunnelRelayHub {
     private void onDisconnect(Control visitor, ByteBuf body) {
         String agentUuid = TunnelFrames.readString(body);
         if (visitor.role == TunnelFrames.ROLE_VISITOR && agentUuid.equals(visitor.peer)) {
+            log.info("SSH bridge {} disconnected from {}", visitor.uuid, agentUuid);
             release(visitor);
         }
     }
@@ -464,6 +471,7 @@ public final class TunnelRelayHub {
         controls.remove(control.uuid, current);
         release(current);
         notifyWatchers(control.uuid, false);
+        log.info("SSH bridge station offline {}", control.uuid);
     }
 
     private final class AllowHandler extends ChannelInboundHandlerAdapter {
@@ -471,6 +479,7 @@ public final class TunnelRelayHub {
         public void channelActive(ChannelHandlerContext ctx) {
             InetSocketAddress remote = (InetSocketAddress) ctx.channel().remoteAddress();
             if (remote == null || remote.getAddress() == null || !allows.allows(remote.getAddress())) {
+                log.info("SSH bridge relay dropped {}, not in the allow list", remote);
                 ctx.close();
                 return;
             }

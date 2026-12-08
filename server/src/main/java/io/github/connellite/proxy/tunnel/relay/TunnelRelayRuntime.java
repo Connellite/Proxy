@@ -8,12 +8,14 @@ import io.github.connellite.proxy.service.TunnelStationService;
 import io.github.connellite.proxy.tls.TlsService;
 import io.netty.handler.ssl.SslContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TunnelRelayRuntime {
@@ -29,6 +31,7 @@ public class TunnelRelayRuntime {
         synchronized (lock) {
             stopUnlocked();
             if (settings == null || !settings.isTunnelRelayEnabled()) {
+                log.info("SSH bridge relay disabled");
                 return;
             }
             allowCatalog.reload();
@@ -83,7 +86,9 @@ public class TunnelRelayRuntime {
     public void refreshTokens() {
         TunnelRelayHub current = hub;
         if (current != null) {
-            current.setTokens(tokenValues());
+            List<String> tokens = tokenValues();
+            current.setTokens(tokens);
+            log.info("SSH bridge relay tokens updated, count={}", tokens.size());
         }
     }
 
@@ -91,6 +96,7 @@ public class TunnelRelayRuntime {
         TunnelRelayHub current = hub;
         if (current != null) {
             current.removeToken(token);
+            log.info("SSH bridge relay token removed");
         }
     }
 

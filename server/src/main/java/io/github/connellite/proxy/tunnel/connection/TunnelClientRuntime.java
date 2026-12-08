@@ -7,12 +7,14 @@ import io.github.connellite.proxy.service.TunnelPeerService;
 import io.github.connellite.proxy.util.HostPort;
 import io.netty.handler.ssl.SslContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TunnelClientRuntime {
@@ -26,6 +28,7 @@ public class TunnelClientRuntime {
         synchronized (lock) {
             stop();
             if (settings == null || !settings.isTunnelClientEnabled()) {
+                log.info("SSH bridge client disabled");
                 return;
             }
             settings = identityService.ensureStation(settings);
@@ -44,6 +47,7 @@ public class TunnelClientRuntime {
                 applyPeers(next);
                 next.start(server.host(), server.port());
                 link = next;
+                log.info("SSH bridge client dialing {}:{}", server.host(), server.port());
             } catch (RuntimeException ex) {
                 throw ex;
             } catch (Exception ex) {
@@ -72,12 +76,14 @@ public class TunnelClientRuntime {
         if (current == null || !current.running()) {
             throw new IllegalStateException("This station is not connected to the relay");
         }
+        log.info("SSH bridge connect requested for {}", uuid);
         current.requestConnect(uuid);
     }
 
     public void disconnect() {
         TunnelLink current = link;
         if (current != null) {
+            log.info("SSH bridge disconnect requested");
             current.requestDisconnect();
         }
     }

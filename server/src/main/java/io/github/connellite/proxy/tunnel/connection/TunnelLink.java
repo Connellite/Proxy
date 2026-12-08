@@ -27,11 +27,7 @@ import io.netty.handler.ssl.SslContextBuilder;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Queue;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -262,11 +258,12 @@ public final class TunnelLink {
         bootstrap.bind(host, port).addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
                 listening = false;
-                log.debug("Tunnel local port did not open: {}", future.cause() == null ? "" : future.cause().toString());
+                log.warn("SSH bridge listen failed on {}:{}: {}", host, port, Objects.toString(future.cause(), ""));
                 return;
             }
             localServer = future.channel();
             listening = true;
+            log.info("SSH bridge ssh listening on {}:{}", host, localPort());
         });
     }
 
@@ -326,8 +323,10 @@ public final class TunnelLink {
                 });
         bootstrap.connect(host, port).addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
+                log.warn("SSH bridge could not dial sshd {}:{}: {}", host, port, Objects.toString(future.cause(), ""));
                 return;
             }
+            log.info("SSH bridge dialed sshd {}:{}", host, port);
             openData(streamId, future.channel());
         });
     }
@@ -348,10 +347,14 @@ public final class TunnelLink {
                 }
                 int type = buf.readUnsignedByte();
                 switch (type) {
-                    case TunnelFrames.HELLO_OK -> onHelloOk();
+                    case TunnelFrames.HELLO_OK -> {
+                        log.info("SSH bridge client online");
+                        onHelloOk();
+                    }
                     case TunnelFrames.HELLO_FAIL -> {
                         helloFailed = true;
                         helloOk = false;
+                        log.info("SSH bridge client rejected by the relay");
                         ctx.close();
                     }
                     case TunnelFrames.PING -> send(TunnelFrames.PONG, null);
@@ -377,6 +380,9 @@ public final class TunnelLink {
         @Override
         public void channelInactive(ChannelHandlerContext ctx) {
             if (control == ctx.channel()) {
+                if (helloOk) {
+                    log.info("SSH bridge client disconnected");
+                }
                 control = null;
                 helloOk = false;
                 bridged = false;
@@ -428,11 +434,13 @@ public final class TunnelLink {
         String peer = TunnelFrames.readString(buf);
         role = assigned;
         if (assigned == TunnelFrames.ROLE_VISITOR) {
+            log.info("SSH bridge this station listens for {}", peer);
             incomingPeer = "";
             activePeer = peer;
             bridged = true;
             bindLocal(listenHost, listenPort);
         } else if (assigned == TunnelFrames.ROLE_AGENT) {
+            log.info("SSH bridge this station dials sshd for {}", peer);
             closeLocal();
             activePeer = "";
             bridged = false;
@@ -443,6 +451,7 @@ public final class TunnelLink {
     private void onOffline(ByteBuf buf) {
         String peer = TunnelFrames.readString(buf);
         if (peer.equals(activePeer) || peer.equals(autoPeer)) {
+            log.info("SSH bridge peer {} is offline", peer);
             bridged = false;
             if (peer.equals(activePeer)) {
                 activePeer = "";
