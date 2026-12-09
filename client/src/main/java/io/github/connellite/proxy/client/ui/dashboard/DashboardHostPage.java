@@ -8,7 +8,6 @@ import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.ListBox;
-import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.DashboardMessages;
 import io.github.connellite.proxy.client.rpc.dto.DashboardHostGWTDTO;
@@ -27,7 +26,7 @@ public class DashboardHostPage extends Composite {
     private final MetricGauge ram = new MetricGauge();
     private final MetricGauge swap = new MetricGauge();
     private final MetricGauge storage = new MetricGauge();
-    private final TextBox inodes = new TextBox();
+    private final Label inodes = new Label();
     private final MetricGauge network = new MetricGauge();
     private final ListBox adapters = new ListBox();
     private boolean fillingAdapters;
@@ -52,9 +51,8 @@ public class DashboardHostPage extends Composite {
         FlowPanel storageCell = new FlowPanel();
         storageCell.setStyleName("gauge");
         storageCell.add(storage);
-        inodes.setReadOnly(true);
         inodes.setVisible(false);
-        inodes.setStyleName("gauge-select");
+        inodes.setStyleName("gauge-caption muted");
         storageCell.add(inodes);
         gauges.add(storageCell);
         FlowPanel networkCell = new FlowPanel();
