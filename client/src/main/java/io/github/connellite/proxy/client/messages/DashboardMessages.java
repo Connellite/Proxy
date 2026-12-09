@@ -143,6 +143,9 @@ public interface DashboardMessages extends Messages {
     @Key("hostStorage")
     String hostStorage(String used, String total);
 
+    @Key("hostInodes")
+    String hostInodes(String percent);
+
     @Key("hostNetwork")
     String hostNetwork(String rate);
 

@@ -93,7 +93,7 @@ public class MetricGauge extends Composite {
         }
     }
 
-    private static String percentText(double percent) {
+    static String percentText(double percent) {
         long scaled = Math.round(percent * 10.0);
         long whole = scaled / 10;
         long frac = Math.abs(scaled % 10);

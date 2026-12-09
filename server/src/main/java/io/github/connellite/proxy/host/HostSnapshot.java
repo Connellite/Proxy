@@ -20,6 +20,8 @@ public final class HostSnapshot {
     private long swapTotal;
     private long diskUsed;
     private long diskTotal;
+    // Free inodes as a percent of the volume total. Below zero means unavailable.
+    private double inodesFreePercent = -1;
     private double networkPercent;
     private long networkBytesPerSecond;
     private String selectedNetworkInterface = "";
@@ -63,6 +65,10 @@ public final class HostSnapshot {
 
     void setDiskTotal(long diskTotal) {
         this.diskTotal = diskTotal;
+    }
+
+    void setInodesFreePercent(double inodesFreePercent) {
+        this.inodesFreePercent = inodesFreePercent;
     }
 
     void setNetworkPercent(double networkPercent) {

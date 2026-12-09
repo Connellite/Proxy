@@ -136,6 +136,7 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         dto.setSwapTotal(snapshot.getSwapTotal());
         dto.setDiskUsed(snapshot.getDiskUsed());
         dto.setDiskTotal(snapshot.getDiskTotal());
+        dto.setInodesFreePercent(snapshot.getInodesFreePercent());
         dto.setProcessUptimeMillis(snapshot.getProcessUptimeMillis());
         dto.setOsUptimeSeconds(snapshot.getOsUptimeSeconds());
         dto.setLoad1(snapshot.getLoad1());
@@ -164,5 +165,10 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
     @Override
     public boolean isNativeImage() {
         return RuntimeEnvironment.isNativeImage();
+    }
+
+    @Override
+    public boolean isLinux() {
+        return RuntimeEnvironment.isLinux();
     }
 }

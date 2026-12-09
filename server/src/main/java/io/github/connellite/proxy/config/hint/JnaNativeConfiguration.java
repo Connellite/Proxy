@@ -151,7 +151,7 @@ public class JnaNativeConfiguration {
         };
         scanner.setResourceLoader(new DefaultResourceLoader(loader));
         scanner.addIncludeFilter(new AssignableTypeFilter(Library.class));
-        for (String root : new String[] {"com.sun.jna", "oshi.jna"}) {
+        for (String root : new String[] {"com.sun.jna", "oshi.jna", "io.github.connellite.proxy.util.jna"}) {
             for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
                 String name = candidate.getBeanClassName();
                 if (name == null) {
@@ -184,7 +184,8 @@ public class JnaNativeConfiguration {
         scanner.addIncludeFilter(new AssignableTypeFilter(Structure.class));
         scanner.addIncludeFilter(new AssignableTypeFilter(IntegerType.class));
         scanner.addIncludeFilter(new AssignableTypeFilter(PointerType.class));
-        String[] roots = {"com.sun.jna", "oshi.jna", "oshi.driver", "oshi.software", "oshi.hardware"};
+        String[] roots = {"com.sun.jna", "oshi.jna", "oshi.driver", "oshi.software", "oshi.hardware",
+                "io.github.connellite.proxy.util.jna"};
         for (String root : roots) {
             for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
                 String name = candidate.getBeanClassName();
