@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.tunnel;
 
-import io.github.connellite.proxy.tunnel.connection.TunnelEnds;
+import io.github.connellite.proxy.tunnel.connection.ForwardBinding;
 import io.github.connellite.proxy.tunnel.connection.TunnelLink;
 import io.github.connellite.proxy.tunnel.relay.TunnelRelayHub;
 import io.github.connellite.proxy.tunnel.relay.TunnelStationStore;
@@ -86,7 +86,7 @@ class TunnelBridgeTest {
         Seen seen = new Seen();
         hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.everyone(), seen);
         hub.start("127.0.0.1", 0);
-        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, TunnelEnds.production());
+        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, List.of(), AllowNetworks.nobody());
         links.add(visitor);
         visitor.start("127.0.0.1", hub.port());
         await(visitor::helloFailed);
@@ -129,7 +129,7 @@ class TunnelBridgeTest {
         hub = new TunnelRelayHub(serverSsl, List.of(TOKEN, otherToken), AllowNetworks.everyone(), new Seen());
         hub.start("127.0.0.1", 0);
         TunnelLink first = link(AGENT);
-        TunnelLink second = new TunnelLink(clientSsl, otherToken, VISITOR, TunnelEnds.production());
+        TunnelLink second = new TunnelLink(clientSsl, otherToken, VISITOR, List.of(), AllowNetworks.nobody());
         links.add(second);
         first.start("127.0.0.1", hub.port());
         second.start("127.0.0.1", hub.port());
@@ -214,6 +214,78 @@ class TunnelBridgeTest {
         held.close();
     }
 
+    @Test
+    void twoListenersReachTwoStubs() throws Exception {
+        startHub(AllowNetworks.everyone());
+        ServerSocket first = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        ServerSocket second = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        Thread one = new Thread(() -> acceptFixed(first, new byte[] {'O', 'N', 'E'}), "tunnel-one");
+        Thread two = new Thread(() -> acceptFixed(second, new byte[] {'T', 'W', 'O'}), "tunnel-two");
+        one.setDaemon(true);
+        two.setDaemon(true);
+        one.start();
+        two.start();
+        try {
+            TunnelLink agent = open(AGENT, List.of(), AllowNetworks.listed(List.of("127.0.0.1/32")));
+            List<ForwardBinding> forwards = List.of(
+                    new ForwardBinding("one", "127.0.0.1", 0, "127.0.0.1", first.getLocalPort()),
+                    new ForwardBinding("two", "127.0.0.1", 0, "127.0.0.1", second.getLocalPort()));
+            TunnelLink visitor = open(VISITOR, forwards, AllowNetworks.nobody());
+            agent.start("127.0.0.1", hub.port());
+            visitor.start("127.0.0.1", hub.port());
+            await(() -> agent.helloOk() && visitor.helloOk());
+            visitor.watch(List.of(AGENT));
+            visitor.requestConnect(AGENT);
+            await(() -> visitor.localPort(0) > 0 && visitor.localPort(1) > 0);
+            assertEcho(visitor.localPort(0), "x", "ONE");
+            assertEcho(visitor.localPort(1), "y", "TWO");
+        } finally {
+            first.close();
+            second.close();
+        }
+    }
+
+    @Test
+    void targetOutsideTheDialAllowListIsNotDialed() throws Exception {
+        startHub(AllowNetworks.everyone());
+        ServerSocket secret = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        AtomicInteger hits = new AtomicInteger();
+        Thread accepter = new Thread(() -> {
+            try {
+                while (!secret.isClosed()) {
+                    Socket socket = secret.accept();
+                    hits.incrementAndGet();
+                    socket.close();
+                }
+            } catch (Exception ignored) {
+                // Closed when the test ends.
+            }
+        }, "tunnel-secret");
+        accepter.setDaemon(true);
+        accepter.start();
+        try {
+            TunnelLink agent = open(AGENT, List.of(), AllowNetworks.listed(List.of("10.0.0.0/8")));
+            TunnelLink visitor = open(VISITOR, List.of(
+                    new ForwardBinding("secret", "127.0.0.1", 0, "127.0.0.1", secret.getLocalPort())),
+                    AllowNetworks.nobody());
+            agent.start("127.0.0.1", hub.port());
+            visitor.start("127.0.0.1", hub.port());
+            await(() -> agent.helloOk() && visitor.helloOk());
+            visitor.watch(List.of(AGENT));
+            visitor.requestConnect(AGENT);
+            await(() -> visitor.localPort(0) > 0);
+            try (Socket socket = new Socket("127.0.0.1", visitor.localPort(0))) {
+                socket.setSoTimeout(1000);
+                socket.getOutputStream().write('p');
+                socket.getOutputStream().flush();
+                Thread.sleep(400);
+            }
+            assertThat(hits.get()).isZero();
+        } finally {
+            secret.close();
+        }
+    }
+
     private void startHub(AllowNetworks allows) throws Exception {
         sshd = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
         Thread accepter = new Thread(this::acceptSshd, "tunnel-sshd");
@@ -267,9 +339,42 @@ class TunnelBridgeTest {
 
     private TunnelLink link(String uuid) {
         int dial = sshd == null ? 22 : sshd.getLocalPort();
-        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid, new TunnelEnds("127.0.0.1", 0, "127.0.0.1", dial));
+        return open(uuid, List.of(new ForwardBinding("SSH", "127.0.0.1", 0, "127.0.0.1", dial)),
+                AllowNetworks.listed(List.of("127.0.0.1/32")));
+    }
+
+    private TunnelLink open(String uuid, List<ForwardBinding> forwards, AllowNetworks dial) {
+        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid, forwards, dial);
         links.add(link);
         return link;
+    }
+
+    private static void acceptFixed(ServerSocket socket, byte[] reply) {
+        try {
+            while (!socket.isClosed()) {
+                Socket client = socket.accept();
+                Thread copy = new Thread(() -> {
+                    try {
+                        InputStream in = client.getInputStream();
+                        OutputStream out = client.getOutputStream();
+                        if (in.read() < 0) {
+                            return;
+                        }
+                        out.write(reply);
+                        out.flush();
+                        while (in.read() >= 0) {
+                            // Drain until the bridge closes this socket.
+                        }
+                    } catch (Exception ignored) {
+                        // The socket is closed when the test ends.
+                    }
+                }, "tunnel-fixed");
+                copy.setDaemon(true);
+                copy.start();
+            }
+        } catch (Exception ignored) {
+            // The socket is closed when the test ends.
+        }
     }
 
     private void assertEcho(int port, String outbound, String inbound) throws Exception {

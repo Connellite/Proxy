@@ -176,10 +176,6 @@ public class SettingsService {
         settings.setTunnelClientServer(StringUtils.trimToEmpty(properties.getTunnelClient().getServer()));
         settings.setTunnelClientToken(StringUtils.trimToEmpty(properties.getTunnelClient().getToken()));
         settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(properties.getTunnelClient().getFingerprint()));
-        settings.setTunnelClientListenHost(StringUtils.defaultIfBlank(properties.getTunnelClient().getListenHost(), "127.0.0.1"));
-        settings.setTunnelClientListenPort(properties.getTunnelClient().getListenPort());
-        settings.setTunnelClientSshdHost(StringUtils.defaultIfBlank(properties.getTunnelClient().getSshdHost(), "127.0.0.1"));
-        settings.setTunnelClientSshdPort(properties.getTunnelClient().getSshdPort());
         settings.setOutboundTtl(properties.getOutboundTtl());
         settings.setClientHelloSplitTunnelEnabled(properties.isClientHelloSplitTunnelEnabled());
         settings.setClientHelloSplitTunnelMode(properties.getClientHelloSplitTunnelMode());
@@ -297,10 +293,6 @@ public class SettingsService {
         settings.setTunnelClientServer(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_SERVER)));
         settings.setTunnelClientToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_TOKEN)));
         settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT)));
-        settings.setTunnelClientListenHost(ParseUtils.parseString(map.get(ConfigEntry.TUNNEL_CLIENT_LISTEN_HOST), settings.getTunnelClientListenHost()));
-        settings.setTunnelClientListenPort(ParseUtils.parseInt(map.get(ConfigEntry.TUNNEL_CLIENT_LISTEN_PORT), settings.getTunnelClientListenPort()));
-        settings.setTunnelClientSshdHost(ParseUtils.parseString(map.get(ConfigEntry.TUNNEL_CLIENT_SSHD_HOST), settings.getTunnelClientSshdHost()));
-        settings.setTunnelClientSshdPort(ParseUtils.parseInt(map.get(ConfigEntry.TUNNEL_CLIENT_SSHD_PORT), settings.getTunnelClientSshdPort()));
         settings.setTunnelStationUuid(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_UUID)));
         return settings;
     }
@@ -406,10 +398,6 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_SERVER, settings.getTunnelClientServer()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_TOKEN, settings.getTunnelClientToken()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT, settings.getTunnelClientFingerprint()));
-        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_LISTEN_HOST, settings.getTunnelClientListenHost()));
-        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_LISTEN_PORT, Integer.toString(settings.getTunnelClientListenPort())));
-        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_SSHD_HOST, settings.getTunnelClientSshdHost()));
-        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_SSHD_PORT, Integer.toString(settings.getTunnelClientSshdPort())));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_UUID, settings.getTunnelStationUuid()));
         return entries;
     }

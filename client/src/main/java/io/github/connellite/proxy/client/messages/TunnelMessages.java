@@ -82,17 +82,44 @@ public interface TunnelMessages extends Messages {
     @Key("localPort")
     String localPort();
 
-    @Key("localHint")
-    String localHint();
+    @Key("forwards")
+    String forwards();
 
-    @Key("sshdHost")
-    String sshdHost();
+    @Key("forwardHint")
+    String forwardHint();
 
-    @Key("sshdPort")
-    String sshdPort();
+    @Key("label")
+    String label();
 
-    @Key("sshdHint")
-    String sshdHint();
+    @Key("targetHost")
+    String targetHost();
+
+    @Key("targetPort")
+    String targetPort();
+
+    @Key("target")
+    String target();
+
+    @Key("how")
+    String how();
+
+    @Key("forwardSaved")
+    String forwardSaved();
+
+    @Key("forwardDeleted")
+    String forwardDeleted();
+
+    @Key("dialAllow")
+    String dialAllow();
+
+    @Key("dialAllowHint")
+    String dialAllowHint();
+
+    @Key("dialSaved")
+    String dialSaved();
+
+    @Key("dialDeleted")
+    String dialDeleted();
 
     @Key("thisStation")
     String thisStation();
@@ -110,7 +137,7 @@ public interface TunnelMessages extends Messages {
     String peerCode();
 
     @Key("incoming")
-    String incoming(String uuid, String host, int port);
+    String incoming(String uuid);
 
     @Key("clientOffline")
     String clientOffline();

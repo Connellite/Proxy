@@ -17,8 +17,16 @@ public interface TunnelServiceAsync {
 
     void deleteAllow(long id, AsyncCallback<Void> callback);
 
-    void saveClient(boolean enabled, String server, String token, String fingerprint,
-                    String listenHost, int listenPort, String sshdHost, int sshdPort, AsyncCallback<Void> callback);
+    void saveClient(boolean enabled, String server, String token, String fingerprint, AsyncCallback<Void> callback);
+
+    void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort,
+                     AsyncCallback<Void> callback);
+
+    void deleteForward(long id, AsyncCallback<Void> callback);
+
+    void saveDialAllow(String cidr, AsyncCallback<Void> callback);
+
+    void deleteDialAllow(long id, AsyncCallback<Void> callback);
 
     void savePeer(String uuid, boolean autoConnect, AsyncCallback<Void> callback);
 

@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.gwt.tunnel;
 
 import io.github.connellite.proxy.client.rpc.AdminRpcException;
+import io.github.connellite.proxy.client.rpc.dto.TunnelForwardRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
@@ -9,11 +10,15 @@ import io.github.connellite.proxy.client.rpc.tunnel.TunnelService;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.gwt.AdminRpcSupport;
 import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
+import io.github.connellite.proxy.model.TunnelDialAllow;
+import io.github.connellite.proxy.model.TunnelForward;
 import io.github.connellite.proxy.model.TunnelPeer;
 import io.github.connellite.proxy.model.TunnelRelayAllow;
 import io.github.connellite.proxy.model.TunnelStation;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.TunnelAllowService;
+import io.github.connellite.proxy.service.TunnelDialAllowService;
+import io.github.connellite.proxy.service.TunnelForwardService;
 import io.github.connellite.proxy.service.TunnelIdentityService;
 import io.github.connellite.proxy.model.TunnelRelayToken;
 import io.github.connellite.proxy.service.TunnelPeerService;
@@ -30,6 +35,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @Component
@@ -39,6 +45,8 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     private final SettingsService settingsService;
     private final TunnelIdentityService identityService;
     private final TunnelAllowService allowService;
+    private final TunnelForwardService forwardService;
+    private final TunnelDialAllowService dialAllowService;
     private final TunnelRelayTokenService tokenService;
     private final TunnelStationService stationService;
     private final TunnelPeerService peerService;
@@ -111,31 +119,57 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     @Override
-    public void saveClient(boolean enabled, String server, String token, String fingerprint,
-                           String listenHost, int listenPort, String sshdHost, int sshdPort) throws AdminRpcException {
+    public void saveClient(boolean enabled, String server, String token, String fingerprint) throws AdminRpcException {
         try {
             if (enabled) {
                 HostPort.parse(server, 7000);
-            }
-            if (listenPort < 1 || listenPort > 65535 || sshdPort < 1 || sshdPort > 65535) {
-                throw new IllegalArgumentException("Port must be between 1 and 65535");
-            }
-            if (StringUtils.isBlank(listenHost) || StringUtils.isBlank(sshdHost)) {
-                throw new IllegalArgumentException("Host is required");
             }
             AppSettings settings = identityService.ensureStation(settingsService.get());
             settings.setTunnelClientEnabled(enabled);
             settings.setTunnelClientServer(StringUtils.trimToEmpty(server));
             settings.setTunnelClientToken(StringUtils.trimToEmpty(token));
             settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(fingerprint));
-            settings.setTunnelClientListenHost(listenHost.trim());
-            settings.setTunnelClientListenPort(listenPort);
-            settings.setTunnelClientSshdHost(sshdHost.trim());
-            settings.setTunnelClientSshdPort(sshdPort);
             settingsService.save(settings);
             clientRuntime.restart(settings);
         } catch (RuntimeException ex) {
             throw rpc.toRpcException("Failed to save the connection", ex);
+        }
+    }
+
+    @Override
+    public void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort)
+            throws AdminRpcException {
+        try {
+            forwardService.save(label, listenHost, listenPort, targetHost, targetPort);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to save the forward", ex);
+        }
+    }
+
+    @Override
+    public void deleteForward(long id) throws AdminRpcException {
+        try {
+            forwardService.delete(id);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to delete the forward", ex);
+        }
+    }
+
+    @Override
+    public void saveDialAllow(String cidr) throws AdminRpcException {
+        try {
+            dialAllowService.save(cidr);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to save the dial network", ex);
+        }
+    }
+
+    @Override
+    public void deleteDialAllow(long id) throws AdminRpcException {
+        try {
+            dialAllowService.delete(id);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to delete the dial network", ex);
         }
     }
 
@@ -218,29 +252,62 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
         dto.setClientServer(settings.getTunnelClientServer());
         dto.setClientToken(settings.getTunnelClientToken());
         dto.setClientFingerprint(settings.getTunnelClientFingerprint());
-        dto.setListenHost(settings.getTunnelClientListenHost());
-        dto.setListenPort(settings.getTunnelClientListenPort());
-        dto.setSshdHost(settings.getTunnelClientSshdHost());
-        dto.setSshdPort(settings.getTunnelClientSshdPort());
         TunnelClientRuntime.Status status = clientRuntime.status();
         dto.setClientConnected(status.connected());
         dto.setClientRefused(status.refused());
         dto.setIncomingPeer(status.incomingPeer());
+        for (TunnelForward forward : forwardService.forwards()) {
+            TunnelForwardRowGWTDTO row = new TunnelForwardRowGWTDTO();
+            row.setId(forward.getId());
+            row.setLabel(forward.getLabel());
+            row.setListenHost(forward.getListenHost());
+            row.setListenPort(forward.getListenPort());
+            row.setTargetHost(forward.getTargetHost());
+            row.setTargetPort(forward.getTargetPort());
+            row.setConnect(connectText(forward, status.listening()));
+            dto.getForwards().add(row);
+        }
+        for (TunnelDialAllow allow : dialAllowService.allows()) {
+            dto.getDialAllows().add(AdminRpcSupport.allowRow(allow.getId(), allow.getCidr()));
+        }
         for (TunnelPeer peer : peerService.list()) {
             TunnelPeerRowGWTDTO row = new TunnelPeerRowGWTDTO();
             row.setId(peer.getId());
             row.setUuid(peer.getPeerUuid());
             row.setAutoConnect(peer.isAutoConnect());
-            row.setState(peerState(peer, status, settings.getTunnelClientListenHost()));
+            row.setState(peerState(peer, status, dto.getForwards()));
             dto.getPeers().add(row);
         }
         return dto;
     }
 
-    private static String peerState(TunnelPeer peer, TunnelClientRuntime.Status status, String listenHost) {
+    static String connectText(TunnelForward forward, boolean listening) {
+        if (!listening || forward == null) {
+            return "";
+        }
+        String host = forward.getListenHost() == null ? "" : forward.getListenHost();
+        if (forward.getLabel() != null && forward.getLabel().equalsIgnoreCase("SSH")) {
+            return "ssh -p " + forward.getListenPort() + " user@" + host;
+        }
+        return host + ":" + forward.getListenPort();
+    }
+
+    private static String peerState(TunnelPeer peer, TunnelClientRuntime.Status status, List<TunnelForwardRowGWTDTO> forwards) {
         if (peer.getPeerUuid().equals(status.activePeer()) && status.listening()) {
-            String host = StringUtils.isBlank(listenHost) ? "127.0.0.1" : listenHost.trim();
-            return "connected, ssh -p " + status.localPort() + " user@" + host;
+            StringBuilder how = new StringBuilder();
+            if (forwards != null) {
+                for (TunnelForwardRowGWTDTO forward : forwards) {
+                    String connect = forward.getConnect();
+                    if (connect == null || connect.isEmpty()) {
+                        continue;
+                    }
+                    if (how.length() > 0) {
+                        how.append("; ");
+                    }
+                    how.append(connect);
+                }
+            }
+            return how.length() == 0 ? "connected" : "connected, " + how;
         }
         if (peer.getPeerUuid().equals(status.activePeer()) || peer.isAutoConnect()) {
             return "waiting";

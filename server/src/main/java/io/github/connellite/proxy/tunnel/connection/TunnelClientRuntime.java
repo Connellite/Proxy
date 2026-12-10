@@ -2,6 +2,8 @@ package io.github.connellite.proxy.tunnel.connection;
 
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.model.TunnelPeer;
+import io.github.connellite.proxy.service.TunnelDialAllowCatalog;
+import io.github.connellite.proxy.service.TunnelForwardCatalog;
 import io.github.connellite.proxy.service.TunnelIdentityService;
 import io.github.connellite.proxy.service.TunnelPeerService;
 import io.github.connellite.proxy.util.HostPort;
@@ -21,6 +23,8 @@ public class TunnelClientRuntime {
 
     private final TunnelPeerService peerService;
     private final TunnelIdentityService identityService;
+    private final TunnelForwardCatalog forwardCatalog;
+    private final TunnelDialAllowCatalog dialAllowCatalog;
     private final Object lock = new Object();
     private TunnelLink link;
 
@@ -38,12 +42,10 @@ public class TunnelClientRuntime {
             HostPort server = HostPort.parse(settings.getTunnelClientServer(), 7000);
             try {
                 SslContext ssl = TunnelLink.clientSsl(settings.getTunnelClientFingerprint());
-                TunnelEnds ends = new TunnelEnds(
-                        StringUtils.defaultIfBlank(settings.getTunnelClientListenHost(), "127.0.0.1"),
-                        settings.getTunnelClientListenPort(),
-                        StringUtils.defaultIfBlank(settings.getTunnelClientSshdHost(), "127.0.0.1"),
-                        settings.getTunnelClientSshdPort());
-                TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid(), ends);
+                forwardCatalog.reload();
+                dialAllowCatalog.reload();
+                TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid(),
+                        forwardCatalog.forwards(), dialAllowCatalog.networks());
                 applyPeers(next);
                 next.start(server.host(), server.port());
                 link = next;
@@ -61,6 +63,26 @@ public class TunnelClientRuntime {
         link = null;
         if (current != null) {
             current.close();
+        }
+    }
+
+    public void refreshForwards() {
+        synchronized (lock) {
+            forwardCatalog.reload();
+            TunnelLink current = link;
+            if (current != null) {
+                current.setForwards(forwardCatalog.forwards());
+            }
+        }
+    }
+
+    public void refreshDialAllow() {
+        synchronized (lock) {
+            dialAllowCatalog.reload();
+            TunnelLink current = link;
+            if (current != null) {
+                current.setDialAllow(dialAllowCatalog.networks());
+            }
         }
     }
 

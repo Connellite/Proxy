@@ -260,7 +260,7 @@ public final class TunnelRelayHub {
     }
 
     private void sendReady(Control visitor, Control agent) {
-        log.info("SSH bridge {} listens, {} dials its sshd", visitor.uuid, agent.uuid);
+        log.info("SSH bridge {} listens, {} dials", visitor.uuid, agent.uuid);
         send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_VISITOR, agent.uuid));
         send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_AGENT, visitor.uuid));
     }
@@ -273,7 +273,8 @@ public final class TunnelRelayHub {
         }
     }
 
-    private void onOpenStream(Control visitor) {
+    private void onOpenStream(Control visitor, ByteBuf body) {
+        TunnelFrames.OpenStream request = TunnelFrames.readOpenStream(body);
         if (visitor.role != TunnelFrames.ROLE_VISITOR || visitor.peer == null) {
             return;
         }
@@ -285,9 +286,9 @@ public final class TunnelRelayHub {
         Stream stream = new Stream(id, visitor.uuid, agent.uuid);
         streams.put(id, stream);
         stream.timeout = visitor.channel.eventLoop().schedule(() -> expire(id), STREAM_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        byte[] body = TunnelFrames.openStream(id, agent.uuid);
-        send(visitor.channel, TunnelFrames.OPEN_STREAM, body);
-        send(agent.channel, TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(id, visitor.uuid));
+        send(visitor.channel, TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(id, request.mark(), "", 0));
+        send(agent.channel, TunnelFrames.OPEN_STREAM,
+                TunnelFrames.openStream(id, 0, request.host(), request.port()));
     }
 
     private void onStreamHello(Channel channel, ByteBuf body) {
@@ -534,7 +535,7 @@ public final class TunnelRelayHub {
                     case TunnelFrames.WATCH -> onWatch(control, buf);
                     case TunnelFrames.CONNECT -> onConnect(control, buf);
                     case TunnelFrames.DISCONNECT -> onDisconnect(control, buf);
-                    case TunnelFrames.OPEN_STREAM -> onOpenStream(control);
+                    case TunnelFrames.OPEN_STREAM -> onOpenStream(control, buf);
                     default -> ctx.close();
                 }
             } catch (RuntimeException ex) {

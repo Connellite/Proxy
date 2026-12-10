@@ -5,6 +5,7 @@ import io.github.connellite.proxy.tunnel.TunnelFrames;
 
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
+import io.github.connellite.proxy.util.AllowNetworks;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
@@ -26,14 +27,18 @@ import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import lombok.extern.slf4j.Slf4j;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerArray;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * One station. It dials the relay, and either listens on the local ssh port or dials the local sshd,
- * depending on which side asked for the bridge.
+ * One station. It dials the relay. The side that asked for the bridge listens on each forward.
+ * The other side dials the named target only when the address is on its dial allow list.
  */
 @Slf4j
 public final class TunnelLink {
@@ -41,12 +46,13 @@ public final class TunnelLink {
     private final SslContext ssl;
     private final String token;
     private final String uuid;
-    private final String listenHost;
-    private final int listenPort;
     private final EventLoopGroup group;
-    private final Queue<Channel> accepted = new ArrayDeque<>();
+    private final Map<Long, Channel> pending = new ConcurrentHashMap<>();
     private final Set<Channel> locals = ConcurrentHashMap.newKeySet();
+    private final List<Channel> servers = new ArrayList<>();
     private final List<String> watched = new ArrayList<>();
+    private final AtomicLong marks = new AtomicLong();
+    private final AtomicInteger generation = new AtomicInteger();
 
     private volatile boolean running;
     private volatile boolean helloOk;
@@ -59,21 +65,18 @@ public final class TunnelLink {
     private volatile String autoPeer = "";
     private volatile String relayHost = "";
     private volatile int relayPort;
-    private volatile String dialHost = "127.0.0.1";
-    private volatile int dialPort = 22;
+    private volatile List<ForwardBinding> forwards = List.of();
+    private volatile AllowNetworks dialAllow = AllowNetworks.nobody();
+    private volatile AtomicIntegerArray boundPorts = new AtomicIntegerArray(0);
     private long backoffMs = 1000L;
     private Channel control;
-    private Channel localServer;
 
-    public TunnelLink(SslContext ssl, String token, String uuid, TunnelEnds ends) {
-        TunnelEnds local = ends == null ? TunnelEnds.production() : ends;
+    public TunnelLink(SslContext ssl, String token, String uuid, List<ForwardBinding> forwards, AllowNetworks dialAllow) {
         this.ssl = ssl;
         this.token = token == null ? "" : token;
         this.uuid = uuid;
-        this.listenHost = local.visitorHost();
-        this.listenPort = local.visitorPort();
-        this.dialHost = local.agentHost();
-        this.dialPort = local.agentPort();
+        this.forwards = forwards == null ? List.of() : List.copyOf(forwards);
+        this.dialAllow = dialAllow == null ? AllowNetworks.nobody() : dialAllow;
         this.group = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
     }
 
@@ -119,6 +122,17 @@ public final class TunnelLink {
         autoPeer = uuid == null ? "" : uuid;
     }
 
+    public void setForwards(List<ForwardBinding> rows) {
+        forwards = rows == null ? List.of() : List.copyOf(rows);
+        if (role == TunnelFrames.ROLE_VISITOR) {
+            bindAll();
+        }
+    }
+
+    public void setDialAllow(AllowNetworks allow) {
+        dialAllow = allow == null ? AllowNetworks.nobody() : allow;
+    }
+
     public void requestConnect(String peer) {
         if (peer == null || peer.isEmpty()) {
             return;
@@ -150,11 +164,15 @@ public final class TunnelLink {
     }
 
     public int localPort() {
-        Channel server = localServer;
-        if (server == null || !(server.localAddress() instanceof InetSocketAddress address)) {
+        return localPort(0);
+    }
+
+    public int localPort(int index) {
+        AtomicIntegerArray ports = boundPorts;
+        if (index < 0 || index >= ports.length()) {
             return 0;
         }
-        return address.getPort();
+        return ports.get(index);
     }
 
     public String activePeer() {
@@ -232,8 +250,17 @@ public final class TunnelLink {
         }
     }
 
-    private void bindLocal(String host, int port) {
-        closeLocal();
+    private void bindAll() {
+        int ticket = closeLocal();
+        List<ForwardBinding> rows = forwards;
+        AtomicIntegerArray ports = new AtomicIntegerArray(rows.size());
+        boundPorts = ports;
+        for (int i = 0; i < rows.size(); i++) {
+            bindOne(ticket, ports, i, rows.get(i));
+        }
+    }
+
+    private void bindOne(int ticket, AtomicIntegerArray ports, int index, ForwardBinding forward) {
         ServerBootstrap bootstrap = new ServerBootstrap().group(group)
                 .channel(NioServerSocketChannel.class)
                 .childOption(ChannelOption.AUTO_READ, false)
@@ -243,45 +270,66 @@ public final class TunnelLink {
                     protected void initChannel(SocketChannel ch) {
                         ch.config().setAutoRead(false);
                         QuietCloseHandlerAdapter.installLast(ch.pipeline());
-                        accepted.add(ch);
+                        long mark = marks.incrementAndGet();
+                        pending.put(mark, ch);
                         locals.add(ch);
-                        ch.closeFuture().addListener(closed -> locals.remove(ch));
-                        send(TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(0, ""));
+                        ch.closeFuture().addListener(closed -> {
+                            locals.remove(ch);
+                            pending.remove(mark, ch);
+                        });
+                        send(TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(
+                                0, mark, forward.targetHost(), forward.targetPort()));
                         ch.eventLoop().schedule(() -> {
-                            if (accepted.contains(ch)) {
-                                accepted.remove(ch);
+                            if (pending.remove(mark, ch)) {
                                 ch.close();
                             }
                         }, 15, TimeUnit.SECONDS);
                     }
                 });
-        bootstrap.bind(host, port).addListener((ChannelFutureListener) future -> {
-            if (!future.isSuccess()) {
-                listening = false;
-                log.warn("SSH bridge listen failed on {}:{}: {}", host, port, Objects.toString(future.cause(), ""));
+        bootstrap.bind(forward.listenHost(), forward.listenPort()).addListener((ChannelFutureListener) future -> {
+            if (ticket != generation.get()) {
+                if (future.isSuccess()) {
+                    future.channel().close();
+                }
                 return;
             }
-            localServer = future.channel();
+            if (!future.isSuccess()) {
+                log.warn("SSH bridge listen failed on {}:{}: {}", forward.listenHost(), forward.listenPort(),
+                        Objects.toString(future.cause(), ""));
+                return;
+            }
+            InetSocketAddress address = (InetSocketAddress) future.channel().localAddress();
+            ports.set(index, address.getPort());
+            synchronized (servers) {
+                servers.add(future.channel());
+            }
             listening = true;
-            log.info("SSH bridge ssh listening on {}:{}", host, localPort());
+            log.info("SSH bridge listening on {}:{} for {}:{}", forward.listenHost(), address.getPort(),
+                    forward.targetHost(), forward.targetPort());
         });
     }
 
-    private void closeLocal() {
+    private int closeLocal() {
+        int ticket = generation.incrementAndGet();
         listening = false;
-        Channel server = localServer;
-        localServer = null;
-        if (server != null) {
+        boundPorts = new AtomicIntegerArray(0);
+        List<Channel> open;
+        synchronized (servers) {
+            open = new ArrayList<>(servers);
+            servers.clear();
+        }
+        for (Channel server : open) {
             server.close();
         }
-        Channel pending;
-        while ((pending = accepted.poll()) != null) {
-            pending.close();
+        for (Channel channel : pending.values()) {
+            channel.close();
         }
+        pending.clear();
         for (Channel local : locals) {
             local.close();
         }
         locals.clear();
+        return ticket;
     }
 
     private void openData(long streamId, Channel other) {
@@ -323,10 +371,10 @@ public final class TunnelLink {
                 });
         bootstrap.connect(host, port).addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
-                log.warn("SSH bridge could not dial sshd {}:{}: {}", host, port, Objects.toString(future.cause(), ""));
+                log.warn("SSH bridge could not dial {}:{}: {}", host, port, Objects.toString(future.cause(), ""));
                 return;
             }
-            log.info("SSH bridge dialed sshd {}:{}", host, port);
+            log.info("SSH bridge dialed {}:{}", host, port);
             openData(streamId, future.channel());
         });
     }
@@ -438,9 +486,9 @@ public final class TunnelLink {
             incomingPeer = "";
             activePeer = peer;
             bridged = true;
-            bindLocal(listenHost, listenPort);
+            bindAll();
         } else if (assigned == TunnelFrames.ROLE_AGENT) {
-            log.info("SSH bridge this station dials sshd for {}", peer);
+            log.info("SSH bridge this station dials for {}", peer);
             closeLocal();
             activePeer = "";
             bridged = false;
@@ -462,20 +510,45 @@ public final class TunnelLink {
     }
 
     private void onOpenStream(ByteBuf buf) {
-        long id = buf.readLong();
-        TunnelFrames.readString(buf);
-        if (id <= 0) {
+        TunnelFrames.OpenStream request = TunnelFrames.readOpenStream(buf);
+        if (request.id() <= 0) {
             return;
         }
         if (role == TunnelFrames.ROLE_VISITOR) {
-            Channel local = accepted.poll();
+            Channel local = pending.remove(request.mark());
             if (local == null) {
                 return;
             }
-            openData(id, local);
+            openData(request.id(), local);
         } else if (role == TunnelFrames.ROLE_AGENT) {
-            dialAgent(id, dialHost, dialPort);
+            if (!dialAllowed(request.host(), request.port())) {
+                log.info("SSH bridge refused to dial {}:{}: address is not allowed", request.host(), request.port());
+                return;
+            }
+            dialAgent(request.id(), request.host(), request.port());
         }
+    }
+
+    private boolean dialAllowed(String host, int port) {
+        if (host == null || host.isBlank() || port < 1 || port > 65535) {
+            return false;
+        }
+        AllowNetworks allow = dialAllow;
+        InetAddress[] addresses;
+        try {
+            addresses = InetAddress.getAllByName(host);
+        } catch (Exception ex) {
+            return false;
+        }
+        if (addresses.length == 0) {
+            return false;
+        }
+        for (InetAddress address : addresses) {
+            if (!allow.allows(address)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static final class DataHandler extends ChannelInboundHandlerAdapter {

@@ -95,15 +95,29 @@ public final class TunnelFrames {
         }
     }
 
-    public static byte[] openStream(long id, String uuid) {
+    /** {@code OPEN_STREAM}: stream id, listener socket mark, target host, target port. */
+    public static byte[] openStream(long id, long mark, String host, int port) {
         ByteBuf buf = Unpooled.buffer();
         try {
             buf.writeLong(id);
-            putString(buf, uuid == null ? "" : uuid);
+            buf.writeLong(mark);
+            putString(buf, host == null ? "" : host);
+            buf.writeShort(port);
             return copy(buf);
         } finally {
             buf.release();
         }
+    }
+
+    public static OpenStream readOpenStream(ByteBuf buf) {
+        long id = buf.readLong();
+        long mark = buf.readLong();
+        String host = readString(buf);
+        int port = buf.readUnsignedShort();
+        return new OpenStream(id, mark, host, port);
+    }
+
+    public record OpenStream(long id, long mark, String host, int port) {
     }
 
     public static byte[] streamHello(String token, String uuid, long id) {

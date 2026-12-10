@@ -66,6 +66,7 @@ import io.github.connellite.proxy.client.rpc.dto.SshAuthModeGWT;
 import io.github.connellite.proxy.client.rpc.dto.SshIssuedKeyGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SshUserKeyRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TlsStatusGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelForwardRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
@@ -182,6 +183,7 @@ public class GwtRpcNativeConfiguration {
                 RelayAllowRowGWTDTO.class,
                 RelayQueryRowGWTDTO.class,
                 RelayTcpSessionRowGWTDTO.class,
+                TunnelForwardRowGWTDTO.class,
                 TunnelPageGWTDTO.class,
                 TunnelPeerRowGWTDTO.class,
                 TunnelStationRowGWTDTO.class,

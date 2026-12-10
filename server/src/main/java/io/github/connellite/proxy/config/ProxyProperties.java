@@ -100,10 +100,6 @@ public class ProxyProperties {
         private String server = "";
         private String token = "";
         private String fingerprint = "";
-        private String listenHost = "127.0.0.1";
-        private int listenPort = 2222;
-        private String sshdHost = "127.0.0.1";
-        private int sshdPort = 22;
     }
 
     /** TLS defaults: certificate/private-key paths (or paste PEM in the UI). */

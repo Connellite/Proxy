@@ -100,10 +100,6 @@ proxy:
     server:
     token:
     fingerprint:
-    listen-host: 127.0.0.1
-    listen-port: 2222
-    sshd-host: 127.0.0.1
-    sshd-port: 22
   http-auth-required: false
   https-auth-required: false
   socks-auth-required: false

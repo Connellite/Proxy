@@ -18,6 +18,7 @@ import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.TunnelMessages;
 import io.github.connellite.proxy.client.rpc.dto.RelayAllowRowGWTDTO;
+import io.github.connellite.proxy.client.rpc.dto.TunnelForwardRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelPeerRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.TunnelStationRowGWTDTO;
@@ -62,11 +63,19 @@ public class TunnelPage extends Composite {
     private final TextBox clientServer = new TextBox();
     private final TextBox clientToken = new TextBox();
     private final TextBox clientFingerprint = new TextBox();
-    private final TextBox listenHost = new TextBox();
-    private final PlainIntegerBox listenPort = new PlainIntegerBox();
-    private final TextBox sshdHost = new TextBox();
-    private final PlainIntegerBox sshdPort = new PlainIntegerBox();
+    private final FlowPanel forwardHost = new FlowPanel();
+    private final TextBox forwardLabel = new TextBox();
+    private final TextBox forwardListenHost = new TextBox();
+    private final PlainIntegerBox forwardListenPort = new PlainIntegerBox();
+    private final TextBox forwardTargetHost = new TextBox();
+    private final PlainIntegerBox forwardTargetPort = new PlainIntegerBox();
+    private final FlowPanel dialHost = new FlowPanel();
+    private final TextBox dialInput = new TextBox();
     private final Label clientState = new Label();
+    private FlexTable forwardTable;
+    private final List<Long> forwardIds = new ArrayList<Long>();
+    private FlexTable dialTable;
+    private final List<Long> dialIds = new ArrayList<Long>();
     private final Label incoming = new Label();
     private final FlowPanel peerHost = new FlowPanel();
     private final TextBox peerUuid = new TextBox();
@@ -78,10 +87,12 @@ public class TunnelPage extends Composite {
         this.shell = shell;
         relayPort.setMin(1);
         relayPort.setMax(65535);
-        listenPort.setMin(1);
-        listenPort.setMax(65535);
-        sshdPort.setMin(1);
-        sshdPort.setMax(65535);
+        forwardListenPort.setMin(1);
+        forwardListenPort.setMax(65535);
+        forwardTargetPort.setMin(1);
+        forwardTargetPort.setMax(65535);
+        forwardLabel.setMaxLength(256);
+        forwardListenHost.setText("127.0.0.1");
         certificateHint.setStyleName("field-hint");
         clientState.setStyleName("hint");
         incoming.setStyleName("hint");
@@ -131,6 +142,8 @@ public class TunnelPage extends Composite {
         relayPanel.add(stationPanel());
         connectionPanel.add(identityPanel());
         connectionPanel.add(clientPanel());
+        connectionPanel.add(forwardsPanel());
+        connectionPanel.add(dialPanel());
         connectionPanel.add(peersPanel());
         root.add(relayPanel);
         root.add(connectionPanel);
@@ -239,29 +252,92 @@ public class TunnelPage extends Composite {
         box.add(Forms.field(text.relayAddress(), clientServer));
         box.add(Forms.field(text.relayToken(), clientToken));
         box.add(Forms.field(text.fingerprint(), clientFingerprint));
-        box.add(Forms.twoCol(
-                Forms.field(text.localHost(), listenHost, text.localHint()),
-                Forms.field(text.localPort(), listenPort)));
-        box.add(Forms.twoCol(
-                Forms.field(text.sshdHost(), sshdHost, text.sshdHint()),
-                Forms.field(text.sshdPort(), sshdPort)));
         Button save = new Button(AppMessages.COMMON.save());
         save.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                Integer local = listenPort.getIntValue();
-                Integer ssh = sshdPort.getIntValue();
-                if (local == null || ssh == null) {
-                    return;
-                }
                 shell.getTunnel().saveClient(clientEnabled.getValue(), clientServer.getText(),
-                        clientToken.getText(), clientFingerprint.getText(),
-                        listenHost.getText(), local, sshdHost.getText(), ssh, reload(text.settingsSaved()));
+                        clientToken.getText(), clientFingerprint.getText(), reload(text.settingsSaved()));
             }
         });
         box.add(Forms.formActions(save));
         box.add(clientState);
         box.add(incoming);
+        return box;
+    }
+
+    private FlowPanel forwardsPanel() {
+        FlowPanel box = panel(text.forwards());
+        Label hint = new Label(text.forwardHint());
+        hint.setStyleName("field-hint");
+        box.add(hint);
+        box.add(forwardHost);
+        box.add(Forms.field(text.label(), forwardLabel));
+        box.add(Forms.twoCol(
+                Forms.field(text.localHost(), forwardListenHost),
+                Forms.field(text.localPort(), forwardListenPort)));
+        box.add(Forms.twoCol(
+                Forms.field(text.targetHost(), forwardTargetHost),
+                Forms.field(text.targetPort(), forwardTargetPort)));
+        Button add = new Button(AppMessages.COMMON.add());
+        add.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                Integer local = forwardListenPort.getIntValue();
+                Integer target = forwardTargetPort.getIntValue();
+                if (local == null || target == null) {
+                    return;
+                }
+                shell.getTunnel().saveForward(forwardLabel.getText(), forwardListenHost.getText(), local,
+                        forwardTargetHost.getText(), target, new AsyncCallback<Void>() {
+                            @Override
+                            public void onFailure(Throwable caught) {
+                                Rpc.showFailure(caught);
+                            }
+
+                            @Override
+                            public void onSuccess(Void result) {
+                                forwardLabel.setText("");
+                                forwardTargetHost.setText("");
+                                forwardTargetPort.setText("");
+                                shell.showFlash(text.forwardSaved(), true);
+                                load();
+                            }
+                        });
+            }
+        });
+        box.add(Forms.formActions(add));
+        return box;
+    }
+
+    private FlowPanel dialPanel() {
+        FlowPanel box = panel(text.dialAllow());
+        Label hint = new Label(text.dialAllowHint());
+        hint.setStyleName("field-hint");
+        box.add(hint);
+        box.add(dialHost);
+        dialInput.setWidth("100%");
+        box.add(dialInput);
+        Button add = new Button(AppMessages.COMMON.add());
+        add.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                shell.getTunnel().saveDialAllow(dialInput.getText(), new AsyncCallback<Void>() {
+                    @Override
+                    public void onFailure(Throwable caught) {
+                        Rpc.showFailure(caught);
+                    }
+
+                    @Override
+                    public void onSuccess(Void result) {
+                        dialInput.setText("");
+                        shell.showFlash(text.dialSaved(), true);
+                        load();
+                    }
+                });
+            }
+        });
+        box.add(Forms.formActions(add));
         return box;
     }
 
@@ -349,16 +425,14 @@ public class TunnelPage extends Composite {
         clientServer.setText(page.getClientServer() == null ? "" : page.getClientServer());
         clientToken.setText(page.getClientToken() == null ? "" : page.getClientToken());
         clientFingerprint.setText(page.getClientFingerprint() == null ? "" : page.getClientFingerprint());
-        listenHost.setText(page.getListenHost() == null || page.getListenHost().isEmpty() ? "127.0.0.1" : page.getListenHost());
-        listenPort.setIntValue(page.getListenPort() > 0 ? page.getListenPort() : 2222);
-        sshdHost.setText(page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost());
-        sshdPort.setIntValue(page.getSshdPort() > 0 ? page.getSshdPort() : 22);
         applyLive(page);
         rendering = false;
     }
 
     private void applyLive(TunnelPageGWTDTO page) {
         applyClientStatus(page);
+        applyForwards(page.getForwards());
+        applyDialAllows(page.getDialAllows());
         applyStations(page.getStations());
         applyPeers(page.getPeers());
     }
@@ -375,9 +449,7 @@ public class TunnelPage extends Composite {
             incoming.setText("");
             incoming.setVisible(false);
         } else {
-            incoming.setText(text.incoming(page.getIncomingPeer(),
-                    page.getSshdHost() == null || page.getSshdHost().isEmpty() ? "127.0.0.1" : page.getSshdHost(),
-                    page.getSshdPort() > 0 ? page.getSshdPort() : 22));
+            incoming.setText(text.incoming(page.getIncomingPeer()));
             incoming.setVisible(true);
         }
     }
@@ -435,6 +507,141 @@ public class TunnelPage extends Composite {
         }
         CellCopy.install(table);
         allowHost.add(table);
+    }
+
+    private void applyForwards(List<TunnelForwardRowGWTDTO> rows) {
+        if (sameForwards(rows)) {
+            int row = 1;
+            for (TunnelForwardRowGWTDTO forward : rows) {
+                forwardTable.setText(row, 3, forward.getConnect() == null ? "" : forward.getConnect());
+                row++;
+            }
+            return;
+        }
+        renderForwards(rows);
+    }
+
+    private void renderForwards(List<TunnelForwardRowGWTDTO> rows) {
+        forwardHost.clear();
+        forwardTable = null;
+        forwardIds.clear();
+        if (rows == null || rows.isEmpty()) {
+            forwardHost.setStyleName("");
+            return;
+        }
+        forwardHost.setStyleName("table-wrap");
+        FlexTable table = new FlexTable();
+        forwardTable = table;
+        table.setStyleName("users-table");
+        Tables.header(table, text.label(), text.localHost(), text.target(), text.how(), "");
+        int row = 1;
+        for (final TunnelForwardRowGWTDTO forward : rows) {
+            forwardIds.add(forward.getId());
+            table.setText(row, 0, forward.getLabel() == null ? "" : forward.getLabel());
+            table.setText(row, 1, endpoint(forward.getListenHost(), forward.getListenPort()));
+            table.setText(row, 2, endpoint(forward.getTargetHost(), forward.getTargetPort()));
+            table.setText(row, 3, forward.getConnect() == null ? "" : forward.getConnect());
+            Button remove = new Button(AppMessages.COMMON.delete());
+            remove.addClickHandler(new ClickHandler() {
+                @Override
+                public void onClick(ClickEvent event) {
+                    shell.getTunnel().deleteForward(forward.getId(), reload(text.forwardDeleted()));
+                }
+            });
+            table.setWidget(row, 4, remove);
+            row++;
+        }
+        CellCopy.install(table);
+        forwardHost.add(table);
+    }
+
+    private boolean sameForwards(List<TunnelForwardRowGWTDTO> rows) {
+        int count = rows == null ? 0 : rows.size();
+        if (forwardTable == null || forwardIds.size() != count) {
+            return count == 0 && forwardTable == null;
+        }
+        if (forwardTable.getRowCount() - 1 != count) {
+            return false;
+        }
+        for (int i = 0; i < count; i++) {
+            TunnelForwardRowGWTDTO forward = rows.get(i);
+            if (forward.getId() == null || !forward.getId().equals(forwardIds.get(i))) {
+                return false;
+            }
+            if (!endpoint(forward.getListenHost(), forward.getListenPort()).equals(forwardTable.getText(i + 1, 1))) {
+                return false;
+            }
+            if (!endpoint(forward.getTargetHost(), forward.getTargetPort()).equals(forwardTable.getText(i + 1, 2))) {
+                return false;
+            }
+            String label = forward.getLabel() == null ? "" : forward.getLabel();
+            if (!label.equals(forwardTable.getText(i + 1, 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void applyDialAllows(List<RelayAllowRowGWTDTO> rows) {
+        if (sameDial(rows)) {
+            return;
+        }
+        renderDial(rows);
+    }
+
+    private void renderDial(List<RelayAllowRowGWTDTO> rows) {
+        dialHost.clear();
+        dialTable = null;
+        dialIds.clear();
+        if (rows == null || rows.isEmpty()) {
+            dialHost.setStyleName("");
+            return;
+        }
+        dialHost.setStyleName("table-wrap");
+        FlexTable table = new FlexTable();
+        dialTable = table;
+        table.setStyleName("users-table");
+        Tables.header(table, text.dialAllow(), "");
+        int row = 1;
+        for (final RelayAllowRowGWTDTO allow : rows) {
+            dialIds.add(allow.getId());
+            table.setText(row, 0, allow.getCidr());
+            Button remove = new Button(AppMessages.COMMON.delete());
+            remove.addClickHandler(new ClickHandler() {
+                @Override
+                public void onClick(ClickEvent event) {
+                    shell.getTunnel().deleteDialAllow(allow.getId(), reload(text.dialDeleted()));
+                }
+            });
+            table.setWidget(row, 1, remove);
+            row++;
+        }
+        CellCopy.install(table);
+        dialHost.add(table);
+    }
+
+    private boolean sameDial(List<RelayAllowRowGWTDTO> rows) {
+        int count = rows == null ? 0 : rows.size();
+        if (dialTable == null || dialIds.size() != count) {
+            return count == 0 && dialTable == null;
+        }
+        if (dialTable.getRowCount() - 1 != count) {
+            return false;
+        }
+        for (int i = 0; i < count; i++) {
+            RelayAllowRowGWTDTO allow = rows.get(i);
+            if (allow.getId() == null || !allow.getId().equals(dialIds.get(i))) {
+                return false;
+            }
+            if (allow.getCidr() == null || !allow.getCidr().equals(dialTable.getText(i + 1, 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String endpoint(String host, int port) {
+        return (host == null ? "" : host) + ":" + port;
     }
 
     private void applyStations(List<TunnelStationRowGWTDTO> rows) {

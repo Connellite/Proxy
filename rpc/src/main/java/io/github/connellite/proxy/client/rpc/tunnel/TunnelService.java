@@ -20,8 +20,16 @@ public interface TunnelService extends RemoteService {
 
     void deleteAllow(long id) throws AdminRpcException;
 
-    void saveClient(boolean enabled, String server, String token, String fingerprint,
-                    String listenHost, int listenPort, String sshdHost, int sshdPort) throws AdminRpcException;
+    void saveClient(boolean enabled, String server, String token, String fingerprint) throws AdminRpcException;
+
+    void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort)
+            throws AdminRpcException;
+
+    void deleteForward(long id) throws AdminRpcException;
+
+    void saveDialAllow(String cidr) throws AdminRpcException;
+
+    void deleteDialAllow(long id) throws AdminRpcException;
 
     void savePeer(String uuid, boolean autoConnect) throws AdminRpcException;
 
