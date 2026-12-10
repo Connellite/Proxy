@@ -45,8 +45,8 @@ public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttp
             response.headers().set(HttpHeaderNames.CONTENT_TYPE, answer.contentType());
         }
         response.headers().set(HttpHeaderNames.CONTENT_LENGTH, representation.length);
-        if (status == HttpResponseStatus.METHOD_NOT_ALLOWED) {
-            response.headers().set(HttpHeaderNames.ALLOW, "GET, HEAD");
+        if (status == HttpResponseStatus.METHOD_NOT_ALLOWED || HttpMethod.OPTIONS.equals(request.method())) {
+            response.headers().set(HttpHeaderNames.ALLOW, "GET, HEAD, OPTIONS");
         }
         if (HttpUtil.isKeepAlive(request)) {
             response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);

@@ -41,6 +41,19 @@ class DecoyCatalogTest {
         assertThat(connect.status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
         assertThat(connect.body()).isEmpty();
         assertThat(catalog.answer(HttpMethod.POST, "/").status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
+        DecoyAnswer options = catalog.answer(HttpMethod.OPTIONS, "/");
+        assertThat(options.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(options.body()).isEmpty();
+        assertThat(options.contentType()).isNull();
+        DecoyAnswer optionsStar = catalog.answer(HttpMethod.OPTIONS, "*");
+        assertThat(optionsStar.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(optionsStar.body()).isEmpty();
+        DecoyAnswer optionsIcon = catalog.answer(HttpMethod.OPTIONS, "/favicon.png");
+        assertThat(optionsIcon.status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(optionsIcon.body()).isEmpty();
+        DecoyAnswer optionsMissing = catalog.answer(HttpMethod.OPTIONS, "/missing");
+        assertThat(optionsMissing.status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
+        assertThat(text(optionsMissing)).contains("<title>Not found</title>");
         assertThat(catalog.answer(HttpMethod.HEAD, "/").status()).isEqualTo(HttpResponseStatus.OK);
         assertThat(text(catalog.answer(HttpMethod.HEAD, "/"))).contains("<title>Site</title>");
 
@@ -69,6 +82,9 @@ class DecoyCatalogTest {
         assertThat(image.status()).isEqualTo(HttpResponseStatus.OK);
         assertThat(image.contentType()).isEqualTo("image/png");
         assertThat(image.body()).containsExactly(7, 6);
+        assertThat(catalog.answer(HttpMethod.OPTIONS, "/malt.png").status()).isEqualTo(HttpResponseStatus.OK);
+        assertThat(catalog.answer(HttpMethod.OPTIONS, "/malt.png").body()).isEmpty();
+        assertThat(catalog.answer(HttpMethod.OPTIONS, "/nope.png").status()).isEqualTo(HttpResponseStatus.NOT_FOUND);
     }
 
     @Test
