@@ -1,6 +1,8 @@
 package io.github.connellite.proxy.util.jna;
 
 import io.github.connellite.proxy.util.RuntimeEnvironment;
+import io.github.connellite.proxy.util.jna.binding.LinuxLibC;
+import io.github.connellite.proxy.util.jna.cstruct.Statvfs;
 import lombok.experimental.UtilityClass;
 
 import java.nio.file.Path;

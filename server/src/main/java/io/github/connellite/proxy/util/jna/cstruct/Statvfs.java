@@ -1,9 +1,9 @@
-package io.github.connellite.proxy.util.jna;
+package io.github.connellite.proxy.util.jna.cstruct;
 
 import com.sun.jna.Structure;
 
 /**
- * Linux {@code struct statvfs} for LP64 (x86_64 and aarch64). Only {@link #f_ffree} is read.
+ * Linux {@code struct statvfs} for LP64 (x86_64 and aarch64).
  */
 @Structure.FieldOrder({
         "f_bsize",

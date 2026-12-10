@@ -1,7 +1,8 @@
-package io.github.connellite.proxy.util.jna;
+package io.github.connellite.proxy.util.jna.binding;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;
+import io.github.connellite.proxy.util.jna.cstruct.Statvfs;
 import lombok.experimental.UtilityClass;
 
 /**
