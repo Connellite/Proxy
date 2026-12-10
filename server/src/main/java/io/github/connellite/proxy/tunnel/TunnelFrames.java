@@ -33,6 +33,8 @@ public final class TunnelFrames {
     public static final int OPEN_STREAM = 12;
     public static final int STREAM_HELLO = 13;
     public static final int STREAM_READY = 14;
+    public static final int STATION_PASSWORD = 15;
+    public static final int CONNECT_DENIED = 16;
 
     public static final int ROLE_VISITOR = 1;
     public static final int ROLE_AGENT = 2;
@@ -45,8 +47,27 @@ public final class TunnelFrames {
         return buffer;
     }
 
-    public static byte[] hello(String token, String uuid) {
-        return strings(token, uuid);
+    public static byte[] hello(String token, String uuid, String password) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            putString(buf, token);
+            putString(buf, uuid);
+            putString(buf, password == null ? "" : password);
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static byte[] connect(String uuid, String password) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            putString(buf, uuid);
+            putString(buf, password == null ? "" : password);
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
     }
 
     public static byte[] oneUuid(String uuid) {
@@ -178,17 +199,6 @@ public final class TunnelFrames {
             return true;
         } catch (IllegalArgumentException ex) {
             return false;
-        }
-    }
-
-    private static byte[] strings(String first, String second) {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            putString(buf, first);
-            putString(buf, second);
-            return copy(buf);
-        } finally {
-            buf.release();
         }
     }
 

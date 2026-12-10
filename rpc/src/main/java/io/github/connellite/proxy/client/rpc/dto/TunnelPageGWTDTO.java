@@ -24,6 +24,7 @@ public class TunnelPageGWTDTO implements IsSerializable {
     private List<TunnelStationRowGWTDTO> stations = new ArrayList<>();
 
     private String stationUuid;
+    private String stationPassword;
     private boolean clientEnabled;
     private String clientServer;
     private String clientToken;

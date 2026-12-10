@@ -136,6 +136,24 @@ public interface TunnelMessages extends Messages {
     @Key("peerCode")
     String peerCode();
 
+    @Key("password")
+    String password();
+
+    @Key("show")
+    String show();
+
+    @Key("hide")
+    String hide();
+
+    @Key("newPassword")
+    String newPassword();
+
+    @Key("change")
+    String change();
+
+    @Key("passwordChanged")
+    String passwordChanged();
+
     @Key("incoming")
     String incoming(String uuid);
 

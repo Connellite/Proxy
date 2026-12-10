@@ -31,7 +31,11 @@ public interface TunnelService extends RemoteService {
 
     void deleteDialAllow(long id) throws AdminRpcException;
 
-    void savePeer(String uuid, boolean autoConnect) throws AdminRpcException;
+    void changeStationPassword(String password) throws AdminRpcException;
+
+    void savePeer(String uuid, String password, boolean autoConnect) throws AdminRpcException;
+
+    void setPeerAuto(String uuid, boolean autoConnect) throws AdminRpcException;
 
     void deletePeer(long id) throws AdminRpcException;
 

@@ -67,16 +67,21 @@ public final class TunnelLink {
     private volatile int relayPort;
     private volatile List<ForwardBinding> forwards = List.of();
     private volatile AllowNetworks dialAllow = AllowNetworks.nobody();
+    private volatile String stationPassword = "";
+    private volatile Map<String, String> peerPasswords = Map.of();
+    private volatile String deniedPeer = "";
     private volatile AtomicIntegerArray boundPorts = new AtomicIntegerArray(0);
     private long backoffMs = 1000L;
     private Channel control;
 
-    public TunnelLink(SslContext ssl, String token, String uuid, List<ForwardBinding> forwards, AllowNetworks dialAllow) {
+    public TunnelLink(SslContext ssl, String token, String uuid, List<ForwardBinding> forwards, AllowNetworks dialAllow,
+                      String stationPassword) {
         this.ssl = ssl;
         this.token = token == null ? "" : token;
         this.uuid = uuid;
         this.forwards = forwards == null ? List.of() : List.copyOf(forwards);
         this.dialAllow = dialAllow == null ? AllowNetworks.nobody() : dialAllow;
+        this.stationPassword = stationPassword == null ? "" : stationPassword;
         this.group = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
     }
 
@@ -133,11 +138,28 @@ public final class TunnelLink {
         dialAllow = allow == null ? AllowNetworks.nobody() : allow;
     }
 
+    public void setPeerPasswords(Map<String, String> passwords) {
+        peerPasswords = passwords == null ? Map.of() : Map.copyOf(passwords);
+    }
+
+    public void setStationPassword(String password) {
+        stationPassword = password == null ? "" : password;
+        if (helloOk) {
+            send(TunnelFrames.STATION_PASSWORD, TunnelFrames.oneUuid(stationPassword));
+        }
+    }
+
     public void requestConnect(String peer) {
+        String stored = peer == null ? null : peerPasswords.get(peer);
+        requestConnect(peer, stored == null ? "" : stored);
+    }
+
+    public void requestConnect(String peer, String password) {
         if (peer == null || peer.isEmpty()) {
             return;
         }
-        send(TunnelFrames.CONNECT, TunnelFrames.oneUuid(peer));
+        deniedPeer = "";
+        send(TunnelFrames.CONNECT, TunnelFrames.connect(peer, password));
     }
 
     public void requestDisconnect() {
@@ -181,6 +203,10 @@ public final class TunnelLink {
 
     public String incomingPeer() {
         return incomingPeer == null ? "" : incomingPeer;
+    }
+
+    public String deniedPeer() {
+        return deniedPeer == null ? "" : deniedPeer;
     }
 
     public int role() {
@@ -383,7 +409,7 @@ public final class TunnelLink {
         @Override
         public void channelActive(ChannelHandlerContext ctx) {
             control = ctx.channel();
-            send(TunnelFrames.HELLO, TunnelFrames.hello(token, uuid));
+            send(TunnelFrames.HELLO, TunnelFrames.hello(token, uuid, stationPassword));
         }
 
         @Override
@@ -410,6 +436,7 @@ public final class TunnelLink {
                     case TunnelFrames.PEER -> onPeer(buf);
                     case TunnelFrames.CONNECT_OK -> onConnectOk(buf);
                     case TunnelFrames.CONNECT_OFFLINE -> onOffline(buf);
+                    case TunnelFrames.CONNECT_DENIED -> onDenied(buf);
                     case TunnelFrames.DISCONNECT -> {
                         incomingPeer = "";
                         role = 0;
@@ -480,6 +507,7 @@ public final class TunnelLink {
     private void onConnectOk(ByteBuf buf) {
         int assigned = buf.readUnsignedByte();
         String peer = TunnelFrames.readString(buf);
+        deniedPeer = "";
         role = assigned;
         if (assigned == TunnelFrames.ROLE_VISITOR) {
             log.info("SSH bridge this station listens for {}", peer);
@@ -493,6 +521,18 @@ public final class TunnelLink {
             activePeer = "";
             bridged = false;
             incomingPeer = peer;
+        }
+    }
+
+    private void onDenied(ByteBuf buf) {
+        String peer = TunnelFrames.readString(buf);
+        log.info("SSH bridge password rejected for {}", peer);
+        deniedPeer = peer;
+        if (peer.equals(activePeer)) {
+            bridged = false;
+            role = 0;
+            activePeer = "";
+            closeLocal();
         }
     }
 

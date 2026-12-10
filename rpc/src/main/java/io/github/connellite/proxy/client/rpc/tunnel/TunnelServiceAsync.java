@@ -28,7 +28,11 @@ public interface TunnelServiceAsync {
 
     void deleteDialAllow(long id, AsyncCallback<Void> callback);
 
-    void savePeer(String uuid, boolean autoConnect, AsyncCallback<Void> callback);
+    void changeStationPassword(String password, AsyncCallback<Void> callback);
+
+    void savePeer(String uuid, String password, boolean autoConnect, AsyncCallback<Void> callback);
+
+    void setPeerAuto(String uuid, boolean autoConnect, AsyncCallback<Void> callback);
 
     void deletePeer(long id, AsyncCallback<Void> callback);
 

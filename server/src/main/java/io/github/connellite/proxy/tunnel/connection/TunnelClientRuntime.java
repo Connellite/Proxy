@@ -14,7 +14,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -45,7 +47,7 @@ public class TunnelClientRuntime {
                 forwardCatalog.reload();
                 dialAllowCatalog.reload();
                 TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid(),
-                        forwardCatalog.forwards(), dialAllowCatalog.networks());
+                        forwardCatalog.forwards(), dialAllowCatalog.networks(), settings.getTunnelStationPassword());
                 applyPeers(next);
                 next.start(server.host(), server.port());
                 link = next;
@@ -93,13 +95,23 @@ public class TunnelClientRuntime {
         }
     }
 
+    public void updatePassword(String password) {
+        synchronized (lock) {
+            TunnelLink current = link;
+            if (current != null) {
+                log.info("SSH bridge station password updated");
+                current.setStationPassword(password);
+            }
+        }
+    }
+
     public void connect(String uuid) {
         TunnelLink current = link;
         if (current == null || !current.running()) {
             throw new IllegalStateException("This station is not connected to the relay");
         }
         log.info("SSH bridge connect requested for {}", uuid);
-        current.requestConnect(uuid);
+        current.requestConnect(uuid, passwordOf(uuid));
     }
 
     public void disconnect() {
@@ -113,22 +125,25 @@ public class TunnelClientRuntime {
     public Status status() {
         TunnelLink current = link;
         if (current == null) {
-            return new Status(false, 0, "", "", false, 0, false);
+            return new Status(false, 0, "", "", false, 0, false, "");
         }
         return new Status(current.helloOk(), current.role(), current.activePeer(), current.incomingPeer(),
-                current.listening(), current.localPort(), current.helloFailed());
+                current.listening(), current.localPort(), current.helloFailed(), current.deniedPeer());
     }
 
     private void applyPeers(TunnelLink current) {
         List<TunnelPeer> peers = peerService.list();
         List<String> watch = new ArrayList<>();
+        Map<String, String> passwords = new HashMap<>();
         String auto = "";
         for (TunnelPeer peer : peers) {
             watch.add(peer.getPeerUuid());
+            passwords.put(peer.getPeerUuid(), peer.getPassword() == null ? "" : peer.getPassword());
             if (peer.isAutoConnect()) {
                 auto = peer.getPeerUuid();
             }
         }
+        current.setPeerPasswords(passwords);
         current.watch(watch);
         current.setAutoPeer(auto);
         if (!auto.isEmpty() && !auto.equals(current.activePeer())) {
@@ -136,10 +151,19 @@ public class TunnelClientRuntime {
         }
     }
 
+    private String passwordOf(String uuid) {
+        for (TunnelPeer peer : peerService.list()) {
+            if (uuid.equals(peer.getPeerUuid())) {
+                return peer.getPassword() == null ? "" : peer.getPassword();
+            }
+        }
+        return "";
+    }
+
     public record Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening,
-                         int localPort, boolean refused) {
+                         int localPort, boolean refused, String deniedPeer) {
             public Status(boolean connected, int role, String activePeer, String incomingPeer, boolean listening,
-                          int localPort, boolean refused) {
+                          int localPort, boolean refused, String deniedPeer) {
                 this.connected = connected;
                 this.role = role;
                 this.activePeer = activePeer == null ? "" : activePeer;
@@ -147,6 +171,7 @@ public class TunnelClientRuntime {
                 this.listening = listening;
                 this.localPort = localPort;
                 this.refused = refused;
+                this.deniedPeer = deniedPeer == null ? "" : deniedPeer;
             }
         }
 }

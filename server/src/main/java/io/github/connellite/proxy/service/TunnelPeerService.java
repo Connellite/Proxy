@@ -21,10 +21,11 @@ public class TunnelPeerService {
     }
 
     @Transactional
-    public void save(String uuid, boolean autoConnect) {
+    public void save(String uuid, String password, boolean autoConnect) {
         if (!TunnelFrames.isUuid(uuid)) {
             throw new IllegalArgumentException("Station code must be a UUID");
         }
+        password = requirePassword(password);
         if (autoConnect) {
             for (TunnelPeer other : repository.findByAutoConnectTrue()) {
                 if (!uuid.equals(other.getPeerUuid())) {
@@ -35,8 +36,35 @@ public class TunnelPeerService {
         }
         TunnelPeer row = repository.findByPeerUuid(uuid).orElseGet(TunnelPeer::new);
         row.setPeerUuid(uuid);
+        row.setPassword(password);
         row.setAutoConnect(autoConnect);
         repository.save(row);
+    }
+
+    @Transactional
+    public void setAutoConnect(String uuid, boolean autoConnect) {
+        if (!TunnelFrames.isUuid(uuid)) {
+            throw new IllegalArgumentException("Station code must be a UUID");
+        }
+        TunnelPeer row = repository.findByPeerUuid(uuid).orElseThrow(() -> new IllegalArgumentException("Connection not found"));
+        if (autoConnect) {
+            for (TunnelPeer other : repository.findByAutoConnectTrue()) {
+                if (!uuid.equals(other.getPeerUuid())) {
+                    other.setAutoConnect(false);
+                    repository.save(other);
+                }
+            }
+        }
+        row.setAutoConnect(autoConnect);
+        repository.save(row);
+    }
+
+    public static String requirePassword(String raw) {
+        String password = raw == null ? "" : raw.trim();
+        if (password.isEmpty() || password.length() > 128) {
+            throw new IllegalArgumentException("Password must be between 1 and 128 characters");
+        }
+        return password;
     }
 
     @Transactional

@@ -132,6 +132,7 @@ public class ConfigEntry {
     public static final String TUNNEL_CLIENT_TOKEN = "tunnel_client_token";
     public static final String TUNNEL_CLIENT_FINGERPRINT = "tunnel_client_fingerprint";
     public static final String TUNNEL_STATION_UUID = "tunnel_station_uuid";
+    public static final String TUNNEL_STATION_PASSWORD = "tunnel_station_password";
 
     @Id
     @Column(name = "CFG_KEY", nullable = false, length = 256)

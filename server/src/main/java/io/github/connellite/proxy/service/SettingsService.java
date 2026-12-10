@@ -294,6 +294,7 @@ public class SettingsService {
         settings.setTunnelClientToken(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_TOKEN)));
         settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT)));
         settings.setTunnelStationUuid(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_UUID)));
+        settings.setTunnelStationPassword(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_PASSWORD)));
         return settings;
     }
 
@@ -399,6 +400,7 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_TOKEN, settings.getTunnelClientToken()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT, settings.getTunnelClientFingerprint()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_UUID, settings.getTunnelStationUuid()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_PASSWORD, settings.getTunnelStationPassword()));
         return entries;
     }
 

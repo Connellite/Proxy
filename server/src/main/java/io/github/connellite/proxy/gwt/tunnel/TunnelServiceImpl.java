@@ -174,12 +174,35 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     @Override
-    public void savePeer(String uuid, boolean autoConnect) throws AdminRpcException {
+    public void changeStationPassword(String password) throws AdminRpcException {
+        try {
+            String next = TunnelPeerService.requirePassword(password);
+            AppSettings settings = identityService.ensureStation(settingsService.get());
+            settings.setTunnelStationPassword(next);
+            settingsService.save(settings);
+            clientRuntime.updatePassword(next);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to change the station password", ex);
+        }
+    }
+
+    @Override
+    public void savePeer(String uuid, String password, boolean autoConnect) throws AdminRpcException {
         try {
             if (!TunnelFrames.isUuid(StringUtils.trimToEmpty(uuid))) {
                 throw new IllegalArgumentException("Station code must be a UUID");
             }
-            peerService.save(uuid.trim(), autoConnect);
+            peerService.save(uuid.trim(), password, autoConnect);
+            clientRuntime.reloadPeers();
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to save the connection", ex);
+        }
+    }
+
+    @Override
+    public void setPeerAuto(String uuid, boolean autoConnect) throws AdminRpcException {
+        try {
+            peerService.setAutoConnect(StringUtils.trimToEmpty(uuid), autoConnect);
             clientRuntime.reloadPeers();
         } catch (RuntimeException ex) {
             throw rpc.toRpcException("Failed to save the connection", ex);
@@ -248,6 +271,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
             dto.getStations().add(row);
         }
         dto.setStationUuid(settings.getTunnelStationUuid());
+        dto.setStationPassword(settings.getTunnelStationPassword());
         dto.setClientEnabled(settings.isTunnelClientEnabled());
         dto.setClientServer(settings.getTunnelClientServer());
         dto.setClientToken(settings.getTunnelClientToken());
@@ -293,6 +317,9 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     private static String peerState(TunnelPeer peer, TunnelClientRuntime.Status status, List<TunnelForwardRowGWTDTO> forwards) {
+        if (peer.getPeerUuid().equals(status.deniedPeer())) {
+            return "wrong password";
+        }
         if (peer.getPeerUuid().equals(status.activePeer()) && status.listening()) {
             StringBuilder how = new StringBuilder();
             if (forwards != null) {
@@ -307,7 +334,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
                     how.append(connect);
                 }
             }
-            return how.length() == 0 ? "connected" : "connected, " + how;
+            return how.isEmpty() ? "connected" : "connected, " + how;
         }
         if (peer.getPeerUuid().equals(status.activePeer()) || peer.isAutoConnect()) {
             return "waiting";

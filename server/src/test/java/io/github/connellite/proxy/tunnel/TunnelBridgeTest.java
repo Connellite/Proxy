@@ -20,6 +20,7 @@ import java.net.Socket;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TunnelBridgeTest {
 
     private static final String TOKEN = "relay-token";
+    private static final String PASSWORD = "secret";
     private static final String AGENT = UUID.randomUUID().toString();
     private static final String VISITOR = UUID.randomUUID().toString();
     private static final String OTHER = UUID.randomUUID().toString();
@@ -76,7 +78,7 @@ class TunnelBridgeTest {
         visitor.start("127.0.0.1", hub.port());
         await(() -> agent.helloOk() && visitor.helloOk());
         visitor.watch(List.of(AGENT));
-        visitor.requestConnect(AGENT);
+        visitor.requestConnect(AGENT, PASSWORD);
         await(visitor::listening);
         assertEcho(visitor.localPort(), "ping", "pong");
     }
@@ -86,7 +88,7 @@ class TunnelBridgeTest {
         Seen seen = new Seen();
         hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.everyone(), seen);
         hub.start("127.0.0.1", 0);
-        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, List.of(), AllowNetworks.nobody());
+        TunnelLink visitor = new TunnelLink(clientSsl, "nope", VISITOR, List.of(), AllowNetworks.nobody(), PASSWORD);
         links.add(visitor);
         visitor.start("127.0.0.1", hub.port());
         await(visitor::helloFailed);
@@ -129,7 +131,7 @@ class TunnelBridgeTest {
         hub = new TunnelRelayHub(serverSsl, List.of(TOKEN, otherToken), AllowNetworks.everyone(), new Seen());
         hub.start("127.0.0.1", 0);
         TunnelLink first = link(AGENT);
-        TunnelLink second = new TunnelLink(clientSsl, otherToken, VISITOR, List.of(), AllowNetworks.nobody());
+        TunnelLink second = new TunnelLink(clientSsl, otherToken, VISITOR, List.of(), AllowNetworks.nobody(), PASSWORD);
         links.add(second);
         first.start("127.0.0.1", hub.port());
         second.start("127.0.0.1", hub.port());
@@ -147,7 +149,7 @@ class TunnelBridgeTest {
         visitor.start("127.0.0.1", hub.port());
         await(visitor::helloOk);
         visitor.watch(List.of(AGENT));
-        visitor.requestConnect(AGENT);
+        visitor.requestConnect(AGENT, PASSWORD);
         Thread.sleep(300);
         assertThat(visitor.listening()).isFalse();
     }
@@ -156,6 +158,7 @@ class TunnelBridgeTest {
     void autoConnectsWhenTheOtherStationComesOnlineAndAgainAfterReconnect() throws Exception {
         startHub(AllowNetworks.everyone());
         TunnelLink visitor = link(VISITOR);
+        visitor.setPeerPasswords(Map.of(AGENT, PASSWORD));
         visitor.watch(List.of(AGENT));
         visitor.setAutoPeer(AGENT);
         visitor.start("127.0.0.1", hub.port());
@@ -199,7 +202,7 @@ class TunnelBridgeTest {
         visitor.start("127.0.0.1", hub.port());
         await(() -> other.helloOk() && visitor.helloOk() && second.helloOk());
         visitor.watch(List.of(AGENT, OTHER));
-        visitor.requestConnect(AGENT);
+        visitor.requestConnect(AGENT, PASSWORD);
         await(visitor::listening);
         Socket held = new Socket("127.0.0.1", visitor.localPort());
         held.setSoTimeout(5000);
@@ -207,7 +210,7 @@ class TunnelBridgeTest {
         held.getOutputStream().flush();
         await(() -> inbound.contains((byte) 'A'));
         int closed = eofs.get();
-        visitor.requestConnect(OTHER);
+        visitor.requestConnect(OTHER, PASSWORD);
         await(() -> OTHER.equals(visitor.activePeer()) && visitor.listening() && eofs.get() > closed);
         writeByte(visitor.localPort(), (byte) 'B');
         await(() -> inbound.contains((byte) 'B'));
@@ -235,7 +238,7 @@ class TunnelBridgeTest {
             visitor.start("127.0.0.1", hub.port());
             await(() -> agent.helloOk() && visitor.helloOk());
             visitor.watch(List.of(AGENT));
-            visitor.requestConnect(AGENT);
+            visitor.requestConnect(AGENT, PASSWORD);
             await(() -> visitor.localPort(0) > 0 && visitor.localPort(1) > 0);
             assertEcho(visitor.localPort(0), "x", "ONE");
             assertEcho(visitor.localPort(1), "y", "TWO");
@@ -272,7 +275,7 @@ class TunnelBridgeTest {
             visitor.start("127.0.0.1", hub.port());
             await(() -> agent.helloOk() && visitor.helloOk());
             visitor.watch(List.of(AGENT));
-            visitor.requestConnect(AGENT);
+            visitor.requestConnect(AGENT, PASSWORD);
             await(() -> visitor.localPort(0) > 0);
             try (Socket socket = new Socket("127.0.0.1", visitor.localPort(0))) {
                 socket.setSoTimeout(1000);
@@ -284,6 +287,36 @@ class TunnelBridgeTest {
         } finally {
             secret.close();
         }
+    }
+
+    @Test
+    void wrongPasswordDoesNotListen() throws Exception {
+        startHub(AllowNetworks.everyone());
+        TunnelLink agent = link(AGENT);
+        TunnelLink visitor = link(VISITOR);
+        agent.start("127.0.0.1", hub.port());
+        visitor.start("127.0.0.1", hub.port());
+        await(() -> agent.helloOk() && visitor.helloOk());
+        visitor.watch(List.of(AGENT));
+        visitor.requestConnect(AGENT, "nope");
+        await(() -> AGENT.equals(visitor.deniedPeer()));
+        assertThat(visitor.listening()).isFalse();
+    }
+
+    @Test
+    void changedPasswordIsAcceptedByTheNextConnect() throws Exception {
+        startHub(AllowNetworks.everyone());
+        TunnelLink agent = link(AGENT);
+        TunnelLink visitor = link(VISITOR);
+        agent.start("127.0.0.1", hub.port());
+        visitor.start("127.0.0.1", hub.port());
+        await(() -> agent.helloOk() && visitor.helloOk());
+        agent.setStationPassword("next");
+        Thread.sleep(100);
+        visitor.watch(List.of(AGENT));
+        visitor.requestConnect(AGENT, "next");
+        await(visitor::listening);
+        assertEcho(visitor.localPort(), "ping", "pong");
     }
 
     private void startHub(AllowNetworks allows) throws Exception {
@@ -344,7 +377,7 @@ class TunnelBridgeTest {
     }
 
     private TunnelLink open(String uuid, List<ForwardBinding> forwards, AllowNetworks dial) {
-        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid, forwards, dial);
+        TunnelLink link = new TunnelLink(clientSsl, TOKEN, uuid, forwards, dial, PASSWORD);
         links.add(link);
         return link;
     }

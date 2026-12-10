@@ -194,6 +194,7 @@ public final class TunnelRelayHub {
     private void onHello(Channel channel, ByteBuf body) {
         String presented = TunnelFrames.readString(body);
         String uuid = TunnelFrames.readString(body);
+        String password = TunnelFrames.readString(body);
         String admitted = admit(presented);
         boolean isUuid = TunnelFrames.isUuid(uuid);
         if (admitted == null || !isUuid) {
@@ -203,7 +204,7 @@ public final class TunnelRelayHub {
             return;
         }
         Control previous;
-        Control control = new Control(uuid, channel, admitted);
+        Control control = new Control(uuid, channel, admitted, password);
         synchronized (lock) {
             previous = controls.put(uuid, control);
         }
@@ -236,6 +237,7 @@ public final class TunnelRelayHub {
 
     private void onConnect(Control visitor, ByteBuf body) {
         String agentUuid = TunnelFrames.readString(body);
+        String password = TunnelFrames.readString(body);
         if (!TunnelFrames.isUuid(agentUuid) || agentUuid.equals(visitor.uuid)) {
             visitor.channel.close();
             return;
@@ -244,6 +246,11 @@ public final class TunnelRelayHub {
         if (agent == null) {
             log.info("SSH bridge {} asked for {}, peer offline", visitor.uuid, agentUuid);
             send(visitor.channel, TunnelFrames.CONNECT_OFFLINE, TunnelFrames.oneUuid(agentUuid));
+            return;
+        }
+        if (!passwordAccepted(agent, password)) {
+            log.info("SSH bridge {} password rejected for {}", visitor.uuid, agentUuid);
+            send(visitor.channel, TunnelFrames.CONNECT_DENIED, TunnelFrames.oneUuid(agentUuid));
             return;
         }
         if (visitor.role == TunnelFrames.ROLE_VISITOR && agentUuid.equals(visitor.peer)) {
@@ -263,6 +270,22 @@ public final class TunnelRelayHub {
         log.info("SSH bridge {} listens, {} dials", visitor.uuid, agent.uuid);
         send(visitor.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_VISITOR, agent.uuid));
         send(agent.channel, TunnelFrames.CONNECT_OK, TunnelFrames.connectOk(TunnelFrames.ROLE_AGENT, visitor.uuid));
+    }
+
+    private void onStationPassword(Control control, ByteBuf body) {
+        String password = TunnelFrames.readString(body);
+        if (password.isEmpty() || password.length() > 128) {
+            return;
+        }
+        control.password = password;
+        log.info("SSH bridge station {} updated its password", control.uuid);
+    }
+
+    private static boolean passwordAccepted(Control agent, String password) {
+        if (password == null || password.isEmpty() || agent.password == null || agent.password.isEmpty()) {
+            return false;
+        }
+        return TunnelFrames.tokenEquals(agent.password, password);
     }
 
     private void onDisconnect(Control visitor, ByteBuf body) {
@@ -534,6 +557,7 @@ public final class TunnelRelayHub {
                     }
                     case TunnelFrames.WATCH -> onWatch(control, buf);
                     case TunnelFrames.CONNECT -> onConnect(control, buf);
+                    case TunnelFrames.STATION_PASSWORD -> onStationPassword(control, buf);
                     case TunnelFrames.DISCONNECT -> onDisconnect(control, buf);
                     case TunnelFrames.OPEN_STREAM -> onOpenStream(control, buf);
                     default -> ctx.close();
@@ -564,11 +588,13 @@ public final class TunnelRelayHub {
         private final Set<String> watch = new LinkedHashSet<>();
         private int role;
         private String peer;
+        private volatile String password;
 
-        private Control(String uuid, Channel channel, String admitted) {
+        private Control(String uuid, Channel channel, String admitted, String password) {
             this.uuid = uuid;
             this.channel = channel;
             this.admitted = admitted;
+            this.password = password == null ? "" : password;
         }
     }
 

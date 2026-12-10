@@ -47,6 +47,10 @@ public class TunnelPeer {
     @Column(name = "PEER_UUID", nullable = false, length = 36)
     private String peerUuid;
 
+    /** Password of the remote station. Empty does not connect. */
+    @Column(name = "PASSWORD", length = 128)
+    private String password = "";
+
     @Column(name = "AUTO_CONNECT", nullable = false)
     @ColumnDefault("'F'")
 #if SPRING_BOOT_3

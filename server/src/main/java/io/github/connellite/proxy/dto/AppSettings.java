@@ -257,4 +257,7 @@ public class AppSettings {
 
     /** This installation's station code. Assigned once. */
     private String tunnelStationUuid = "";
+
+    /** Password another station must present to connect here. Assigned once, then changeable. */
+    private String tunnelStationPassword = "";
 }

@@ -13,6 +13,7 @@ import com.google.gwt.user.client.ui.FlexTable;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
+import com.google.gwt.user.client.ui.PasswordTextBox;
 import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.TunnelMessages;
@@ -39,6 +40,11 @@ class TunnelConnectionPage extends Composite {
     private final TunnelMessages text = AppMessages.TUNNEL;
 
     private final HTML stationCode = new HTML();
+    private final HTML stationPasswordHtml = new HTML();
+    private final Button showPassword = new Button(text.show());
+    private final PasswordTextBox newPassword = new PasswordTextBox();
+    private String stationPassword = "";
+    private boolean passwordShown;
     private final CheckBox clientEnabled = Forms.checkbox(text.connectToRelay());
     private final TextBox clientServer = new TextBox();
     private final TextBox clientToken = new TextBox();
@@ -59,6 +65,7 @@ class TunnelConnectionPage extends Composite {
     private final Label incoming = new Label();
     private final FlowPanel peerHost = new FlowPanel();
     private final TextBox peerUuid = new TextBox();
+    private final PasswordTextBox peerPassword = new PasswordTextBox();
     private final CheckBox peerAuto = Forms.checkbox(text.whenBoth());
     private FlexTable peerTable;
     private boolean rendering;
@@ -83,11 +90,14 @@ class TunnelConnectionPage extends Composite {
         root.add(peersPanel());
         initWidget(root);
         CellCopy.installCode(stationCode);
+        CellCopy.installCode(stationPasswordHtml);
     }
 
     void render(TunnelPageGWTDTO page) {
         rendering = true;
         code(stationCode, page.getStationUuid());
+        stationPassword = page.getStationPassword() == null ? "" : page.getStationPassword();
+        paintPassword();
         clientEnabled.setValue(page.isClientEnabled());
         clientServer.setText(page.getClientServer() == null ? "" : page.getClientServer());
         clientToken.setText(page.getClientToken() == null ? "" : page.getClientToken());
@@ -106,7 +116,54 @@ class TunnelConnectionPage extends Composite {
     private FlowPanel identityPanel() {
         FlowPanel box = panel(text.thisStation());
         box.add(stationCode);
+        FlowPanel secret = new FlowPanel();
+        secret.add(stationPasswordHtml);
+        showPassword.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                passwordShown = !passwordShown;
+                paintPassword();
+            }
+        });
+        secret.add(showPassword);
+        box.add(Forms.field(text.password(), secret));
+        newPassword.setMaxLength(128);
+        box.add(Forms.field(text.newPassword(), newPassword));
+        Button change = new Button(text.change());
+        change.addClickHandler(new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                shell.getTunnel().changeStationPassword(newPassword.getText(), new AsyncCallback<Void>() {
+                    @Override
+                    public void onFailure(Throwable caught) {
+                        Rpc.showFailure(caught);
+                    }
+
+                    @Override
+                    public void onSuccess(Void result) {
+                        newPassword.setText("");
+                        shell.showFlash(text.passwordChanged(), true);
+                        tunnel.load();
+                    }
+                });
+            }
+        });
+        box.add(Forms.formActions(change));
         return box;
+    }
+
+    private void paintPassword() {
+        code(stationPasswordHtml, passwordShown ? stationPassword : mask(stationPassword));
+        showPassword.setText(passwordShown ? text.hide() : text.show());
+    }
+
+    private static String mask(String password) {
+        StringBuilder stars = new StringBuilder();
+        int length = password == null ? 0 : password.length();
+        for (int i = 0; i < length; i++) {
+            stars.append('*');
+        }
+        return stars.toString();
     }
 
     private FlowPanel clientPanel() {
@@ -208,12 +265,14 @@ class TunnelConnectionPage extends Composite {
         FlowPanel box = panel(text.saved());
         box.add(peerHost);
         box.add(Forms.field(text.peerCode(), peerUuid));
+        peerPassword.setMaxLength(128);
+        box.add(Forms.field(text.password(), peerPassword));
         box.add(peerAuto);
         Button add = new Button(AppMessages.COMMON.add());
         add.addClickHandler(new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
-                shell.getTunnel().savePeer(peerUuid.getText(), peerAuto.getValue(), new AsyncCallback<Void>() {
+                shell.getTunnel().savePeer(peerUuid.getText(), peerPassword.getText(), peerAuto.getValue(), new AsyncCallback<Void>() {
                     @Override
                     public void onFailure(Throwable caught) {
                         Rpc.showFailure(caught);
@@ -222,6 +281,7 @@ class TunnelConnectionPage extends Composite {
                     @Override
                     public void onSuccess(Void result) {
                         peerUuid.setText("");
+                        peerPassword.setText("");
                         peerAuto.setValue(false);
                         shell.showFlash(text.peerSaved(), true);
                         tunnel.load();
@@ -422,7 +482,7 @@ class TunnelConnectionPage extends Composite {
                     if (rendering) {
                         return;
                     }
-                    shell.getTunnel().savePeer(peer.getUuid(), event.getValue(), tunnel.reload(text.peerSaved()));
+                    shell.getTunnel().setPeerAuto(peer.getUuid(), event.getValue(), tunnel.reload(text.peerSaved()));
                 }
             });
             table.setWidget(row, 1, auto);
