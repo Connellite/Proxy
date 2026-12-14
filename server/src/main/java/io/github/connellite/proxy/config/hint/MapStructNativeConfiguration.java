@@ -1,13 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
 #if SPRING_BOOT_3
-import io.github.connellite.proxy.mapper.AppSettingsMapper;
-import io.github.connellite.proxy.mapper.DirectorySettingsMapper;
-import io.github.connellite.proxy.mapper.PasswordChangeFormMapper;
-import io.github.connellite.proxy.mapper.ProxyGroupMapper;
-import io.github.connellite.proxy.mapper.ProxyUserFormMapper;
-import io.github.connellite.proxy.mapper.TlsStatusMapper;
-import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -21,16 +14,6 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 @ImportRuntimeHints(MapStructNativeConfiguration.Hints.class)
 public class MapStructNativeConfiguration {
 
-    private static final String[] MAPPER_IMPLS = {
-            "io.github.connellite.proxy.mapper.ProxyUserFormMapperImpl",
-            "io.github.connellite.proxy.mapper.PasswordChangeFormMapperImpl",
-            "io.github.connellite.proxy.mapper.UpstreamProxyFormMapperImpl",
-            "io.github.connellite.proxy.mapper.AppSettingsMapperImpl",
-            "io.github.connellite.proxy.mapper.TlsStatusMapperImpl",
-            "io.github.connellite.proxy.mapper.DirectorySettingsMapperImpl",
-            "io.github.connellite.proxy.mapper.ProxyGroupMapperImpl"
-    };
-
     static final class Hints implements RuntimeHintsRegistrar {
 
         private static final MemberCategory[] CATEGORIES = {
@@ -42,22 +25,18 @@ public class MapStructNativeConfiguration {
 
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-            for (Class<?> type : new Class<?>[] {
-                    ProxyUserFormMapper.class,
-                    PasswordChangeFormMapper.class,
-                    UpstreamProxyFormMapper.class,
-                    AppSettingsMapper.class,
-                    TlsStatusMapper.class,
-                    DirectorySettingsMapper.class,
-                    ProxyGroupMapper.class
-            }) {
-                hints.reflection().registerType(type, CATEGORIES);
-            }
-            for (String implName : MAPPER_IMPLS) {
+            var scanner = new NativeHintScanner(classLoader);
+            // MapStruct's @Mapper has CLASS retention. Match the project's mapper naming convention.
+            var mappers = scanner.findInterfaces("io.github.connellite.proxy.mapper",
+                    (reader, factory) -> reader.getClassMetadata().getClassName().endsWith("Mapper"));
+            for (Class<?> mapper : mappers) {
+                hints.reflection().registerType(mapper, CATEGORIES);
+                String name = mapper.getName() + "Impl";
                 try {
-                    hints.reflection().registerType(Class.forName(implName, false, classLoader), CATEGORIES);
-                } catch (ClassNotFoundException ignored) {
-                    // Not generated yet in this compile unit.
+                    Class<?> impl = Class.forName(name, false, mapper.getClassLoader()).asSubclass(mapper);
+                    hints.reflection().registerType(impl, CATEGORIES);
+                } catch (ClassNotFoundException ex) {
+                    throw new IllegalStateException("Missing generated MapStruct mapper " + name, ex);
                 }
             }
         }
