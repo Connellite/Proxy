@@ -10,16 +10,24 @@ import java.util.List;
 /** Parsed networks for one allowlist. Empty means every address is allowed. */
 public final class AllowNetworks {
 
-    private static final AllowNetworks EVERYONE = new AllowNetworks(List.of());
+    private static final AllowNetworks EVERYONE = new AllowNetworks(List.of(), false);
+    private static final AllowNetworks NOBODY = new AllowNetworks(List.of(), true);
 
     private final List<IPAddress> networks;
+    private final boolean denyAll;
 
-    private AllowNetworks(List<IPAddress> networks) {
+    private AllowNetworks(List<IPAddress> networks, boolean denyAll) {
         this.networks = networks;
+        this.denyAll = denyAll;
     }
 
     public static AllowNetworks everyone() {
         return EVERYONE;
+    }
+
+    /** Empty dial list: no address may be dialed. */
+    public static AllowNetworks nobody() {
+        return NOBODY;
     }
 
     public static AllowNetworks parseAll(List<String> cidrs) {
@@ -33,7 +41,22 @@ public final class AllowNetworks {
             }
             networks.add(network(cidr));
         }
-        return networks.isEmpty() ? EVERYONE : new AllowNetworks(List.copyOf(networks));
+        return networks.isEmpty() ? EVERYONE : new AllowNetworks(List.copyOf(networks), false);
+    }
+
+    /** Parsed list for a station dial allow. An empty list denies every address. */
+    public static AllowNetworks listed(List<String> cidrs) {
+        if (cidrs == null || cidrs.isEmpty()) {
+            return nobody();
+        }
+        List<IPAddress> networks = new ArrayList<>();
+        for (String cidr : cidrs) {
+            if (cidr == null || cidr.isBlank()) {
+                continue;
+            }
+            networks.add(network(cidr));
+        }
+        return networks.isEmpty() ? nobody() : new AllowNetworks(List.copyOf(networks), false);
     }
 
     /** Canonical CIDR. A single address becomes {@code /32} or {@code /128}. */
@@ -55,6 +78,9 @@ public final class AllowNetworks {
     }
 
     public boolean allows(InetAddress address) {
+        if (denyAll) {
+            return false;
+        }
         if (networks.isEmpty()) {
             return true;
         }

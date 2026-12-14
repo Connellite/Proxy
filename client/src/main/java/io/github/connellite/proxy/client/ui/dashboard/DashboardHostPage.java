@@ -26,6 +26,7 @@ public class DashboardHostPage extends Composite {
     private final MetricGauge ram = new MetricGauge();
     private final MetricGauge swap = new MetricGauge();
     private final MetricGauge storage = new MetricGauge();
+    private final Label inodes = new Label();
     private final MetricGauge network = new MetricGauge();
     private final ListBox adapters = new ListBox();
     private boolean fillingAdapters;
@@ -47,7 +48,13 @@ public class DashboardHostPage extends Composite {
         gauges.add(cpu);
         gauges.add(ram);
         gauges.add(swap);
-        gauges.add(storage);
+        FlowPanel storageCell = new FlowPanel();
+        storageCell.setStyleName("gauge");
+        storageCell.add(storage);
+        inodes.setVisible(false);
+        inodes.setStyleName("gauge-caption muted");
+        storageCell.add(inodes);
+        gauges.add(storageCell);
         FlowPanel networkCell = new FlowPanel();
         networkCell.setStyleName("gauge");
         networkCell.add(network);
@@ -79,6 +86,18 @@ public class DashboardHostPage extends Composite {
                 }
             }
         });
+        
+        shell.getDashboard().isLinux(new AsyncCallback<Boolean>() {
+            @Override
+            public void onFailure(Throwable caught) {
+                Rpc.showFailure(caught);
+            }
+
+            @Override
+            public void onSuccess(Boolean linux) {
+                inodes.setVisible(linux != null && linux);
+            }
+        });
     }
 
     public void refresh() {
@@ -105,6 +124,7 @@ public class DashboardHostPage extends Composite {
                 text.hostSwap(Formatters.formatBytes(dto.getSwapUsed()), Formatters.formatBytes(dto.getSwapTotal())));
         storage.update(percent(dto.getDiskUsed(), dto.getDiskTotal()),
                 text.hostStorage(Formatters.formatBytes(dto.getDiskUsed()), Formatters.formatBytes(dto.getDiskTotal())));
+        inodes.setText(inodeText(text, dto.getInodesFreePercent()));
         network.update(dto.getNetworkPercent(), text.hostNetwork(Formatters.formatRate(dto.getNetworkBytesPerSecond())));
         fillAdapters(dto);
         proxyUptime.setText(text.hostProxy(Formatters.formatUptime(dto.getProcessUptimeMillis())));
@@ -163,6 +183,13 @@ public class DashboardHostPage extends Composite {
             panel.add(line);
         }
         return panel;
+    }
+
+    private static String inodeText(DashboardMessages text, double percent) {
+        if (percent < 0 || Double.isNaN(percent)) {
+            return AppMessages.COMMON.dash();
+        }
+        return text.hostInodes(MetricGauge.percentText(Math.min(100, percent)));
     }
 
     private static double percent(long used, long total) {

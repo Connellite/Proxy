@@ -19,4 +19,6 @@ public interface DashboardServiceAsync {
     void getDashboardJvm(AsyncCallback<DashboardJvmGWTDTO> callback);
 
     void isNativeImage(AsyncCallback<Boolean> callback);
+
+    void isLinux(AsyncCallback<Boolean> callback);
 }

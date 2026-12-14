@@ -261,6 +261,12 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
         }
 
         private DecoyAnswer answer(HttpMethod method, String uri) {
+            if (HttpMethod.OPTIONS.equals(method)) {
+                if ("*".equals(uri) || exists(uri)) {
+                    return new DecoyAnswer(HttpResponseStatus.OK, null, new byte[0]);
+                }
+                return html(HttpResponseStatus.NOT_FOUND, notFound);
+            }
             if (!HttpMethod.GET.equals(method) && !HttpMethod.HEAD.equals(method)) {
                 return new DecoyAnswer(HttpResponseStatus.METHOD_NOT_ALLOWED, "text/html; charset=UTF-8", new byte[0]);
             }
@@ -281,6 +287,18 @@ public class DecoyCatalog implements DecoySite, ApplicationRunner {
                 return html(HttpResponseStatus.NOT_FOUND, notFound);
             }
             return html(HttpResponseStatus.OK, page);
+        }
+
+        private boolean exists(String uri) {
+            String path = path(uri);
+            if (favicon != null && path.equals("/" + faviconName)) {
+                return true;
+            }
+            String name = segment(path);
+            if (name != null && images.containsKey(name) && readImage(name) != null) {
+                return true;
+            }
+            return pageBytes(path) != null;
         }
 
         private byte[] readImage(String name) {

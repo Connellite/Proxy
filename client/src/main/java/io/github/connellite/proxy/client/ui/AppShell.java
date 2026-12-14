@@ -33,6 +33,8 @@ import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.client.rpc.encryption.EncryptionServiceAsync;
 import io.github.connellite.proxy.client.rpc.files.FilesServiceAsync;
 import io.github.connellite.proxy.client.rpc.relay.RelayServiceAsync;
+import io.github.connellite.proxy.client.rpc.tunnel.TunnelServiceAsync;
+import io.github.connellite.proxy.client.ui.tunnel.TunnelPage;
 import io.github.connellite.proxy.client.rpc.requestheaders.HttpRequestHeadersServiceAsync;
 import io.github.connellite.proxy.client.rpc.settings.SettingsServiceAsync;
 import io.github.connellite.proxy.client.rpc.sftp.SftpServiceAsync;
@@ -66,6 +68,8 @@ public class AppShell extends Composite {
     @Getter
     private final RelayServiceAsync relay;
     @Getter
+    private final TunnelServiceAsync tunnel;
+    @Getter
     private final FilesServiceAsync files;
     private final SimplePanel content = new SimplePanel();
     private final Label flash = new Label();
@@ -89,6 +93,7 @@ public class AppShell extends Composite {
                     EncryptionServiceAsync encryption,
                     SftpServiceAsync sftp,
                     RelayServiceAsync relay,
+                    TunnelServiceAsync tunnel,
                     FilesServiceAsync files) {
         this.dashboard = dashboard;
         this.users = users;
@@ -99,6 +104,7 @@ public class AppShell extends Composite {
         this.encryption = encryption;
         this.sftp = sftp;
         this.relay = relay;
+        this.tunnel = tunnel;
         this.files = files;
 
         FlowPanel root = new FlowPanel();
@@ -195,6 +201,14 @@ public class AppShell extends Composite {
                 event.preventDefault();
                 clearFlash();
                 showRelay();
+            }
+        }));
+        nav.add(navLink(text.navTunnel(), new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                event.preventDefault();
+                clearFlash();
+                showTunnel();
             }
         }));
 
@@ -323,6 +337,11 @@ public class AppShell extends Composite {
     public void showRelay() {
         stopRefresh();
         content.setWidget(new RelayPage(this));
+    }
+
+    public void showTunnel() {
+        stopRefresh();
+        content.setWidget(new TunnelPage(this));
     }
 
     public void attachRefresh(AutoRefresh refresh) {

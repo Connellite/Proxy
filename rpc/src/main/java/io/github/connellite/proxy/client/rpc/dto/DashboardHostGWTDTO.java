@@ -22,6 +22,8 @@ public class DashboardHostGWTDTO implements IsSerializable {
     private long swapTotal;
     private long diskUsed;
     private long diskTotal;
+    // Free inodes as a percent of the volume total. Below zero means unavailable.
+    private double inodesFreePercent = -1;
     private double networkPercent;
     private long networkBytesPerSecond;
     private String selectedNetworkInterface = "";

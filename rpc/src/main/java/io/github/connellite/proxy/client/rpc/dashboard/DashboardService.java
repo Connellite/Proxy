@@ -21,4 +21,6 @@ public interface DashboardService extends RemoteService {
     DashboardJvmGWTDTO getDashboardJvm();
 
     boolean isNativeImage();
+
+    boolean isLinux();
 }

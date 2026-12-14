@@ -34,6 +34,8 @@ class DecoyPipelineTest {
         assertHtml(HttpMethod.GET, "/", HttpResponseStatus.OK, "home-page");
         assertMethodNotAllowed(HttpMethod.CONNECT, "example.com:443");
         assertMethodNotAllowed(HttpMethod.POST, "/");
+        assertOptions("/", HttpResponseStatus.OK, "");
+        assertOptions("/missing", HttpResponseStatus.NOT_FOUND, "missing-page");
         assertHead();
         assertHtml(HttpMethod.GET, "/about", HttpResponseStatus.OK, "about-page");
         assertHtml(HttpMethod.GET, "/missing", HttpResponseStatus.NOT_FOUND, "missing-page");
@@ -106,6 +108,23 @@ class DecoyPipelineTest {
         channel.finish();
     }
 
+    private static void assertOptions(String uri, HttpResponseStatus status, String body) {
+        EmbeddedChannel channel = channel(address -> false, true);
+        channel.writeInbound(request(HttpMethod.OPTIONS, uri));
+        FullHttpResponse response = channel.readOutbound();
+        assertThat(response.status()).isEqualTo(status);
+        assertThat(response.content().toString(StandardCharsets.UTF_8)).isEqualTo(body);
+        assertThat(response.headers().getInt(HttpHeaderNames.CONTENT_LENGTH)).isEqualTo(body.length());
+        assertThat(response.headers().get(HttpHeaderNames.ALLOW)).isEqualTo("GET, HEAD, OPTIONS");
+        if (status == HttpResponseStatus.OK) {
+            assertThat(response.headers().contains(HttpHeaderNames.CONTENT_TYPE)).isFalse();
+        }
+        assertThat(response.headers().contains("Proxy-Authenticate")).isFalse();
+        assertThat(channel.isOpen()).isTrue();
+        response.release();
+        channel.finish();
+    }
+
     private static void assertMethodNotAllowed(HttpMethod method, String uri) {
         EmbeddedChannel channel = channel(address -> false, true);
         channel.writeInbound(request(method, uri));
@@ -113,7 +132,7 @@ class DecoyPipelineTest {
         assertThat(response.status()).isEqualTo(HttpResponseStatus.METHOD_NOT_ALLOWED);
         assertThat(response.content().readableBytes()).isZero();
         assertThat(response.headers().getInt(HttpHeaderNames.CONTENT_LENGTH)).isZero();
-        assertThat(response.headers().get(HttpHeaderNames.ALLOW)).isEqualTo("GET, HEAD");
+        assertThat(response.headers().get(HttpHeaderNames.ALLOW)).isEqualTo("GET, HEAD, OPTIONS");
         assertThat(response.headers().contains("Proxy-Authenticate")).isFalse();
         response.release();
         channel.finish();
@@ -138,6 +157,12 @@ class DecoyPipelineTest {
 
             @Override
             public DecoyAnswer answer(HttpMethod method, String uri) {
+                if (HttpMethod.OPTIONS.equals(method)) {
+                    if ("*".equals(uri) || "/".equals(uri) || "/about".equals(uri) || "/favicon.ico".equals(uri)) {
+                        return new DecoyAnswer(HttpResponseStatus.OK, null, new byte[0]);
+                    }
+                    return new DecoyAnswer(HttpResponseStatus.NOT_FOUND, "text/html; charset=UTF-8", MISSING);
+                }
                 if (!HttpMethod.GET.equals(method) && !HttpMethod.HEAD.equals(method)) {
                     return new DecoyAnswer(HttpResponseStatus.METHOD_NOT_ALLOWED, "text/html; charset=UTF-8", new byte[0]);
                 }

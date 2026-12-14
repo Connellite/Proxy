@@ -8,6 +8,7 @@ import io.github.connellite.proxy.gwt.relay.RelayServiceImpl;
 import io.github.connellite.proxy.gwt.requestheaders.HttpRequestHeadersServiceImpl;
 import io.github.connellite.proxy.gwt.settings.SettingsServiceImpl;
 import io.github.connellite.proxy.gwt.sftp.SftpServiceImpl;
+import io.github.connellite.proxy.gwt.tunnel.TunnelServiceImpl;
 import io.github.connellite.proxy.gwt.upstream.UpstreamServiceImpl;
 import io.github.connellite.proxy.gwt.users.UsersServiceImpl;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
@@ -61,6 +62,11 @@ public class GwtRpcConfiguration {
     @Bean
     public ServletRegistrationBean<RelayServiceImpl> relayRpcServlet(RelayServiceImpl service) {
         return register(service, "relayRpc", "/proxyAdmin/rpc/relay");
+    }
+
+    @Bean
+    public ServletRegistrationBean<TunnelServiceImpl> tunnelRpcServlet(TunnelServiceImpl service) {
+        return register(service, "tunnelRpc", "/proxyAdmin/rpc/tunnel");
     }
 
     @Bean

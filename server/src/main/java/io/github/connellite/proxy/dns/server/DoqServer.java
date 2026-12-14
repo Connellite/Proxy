@@ -2,6 +2,7 @@ package io.github.connellite.proxy.dns.server;
 
 import io.github.connellite.proxy.ServerListener;
 import io.github.connellite.proxy.config.ProxyProperties;
+import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -77,6 +78,7 @@ public class DoqServer implements ServerListener {
                                 }
                                 ch.pipeline().addLast(new LengthFieldBasedFrameDecoder(65535, 0, 2, 0, 2));
                                 ch.pipeline().addLast(new StreamHandler());
+                                QuietCloseHandlerAdapter.installLast(ch.pipeline());
                             }
                         })
                         .build())

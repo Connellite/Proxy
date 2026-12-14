@@ -13,11 +13,13 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Writes the decoy response for a channel marked by {@link DecoyAllowHandler}. Other channels
  * keep going to the proxy handler.
  */
+@Slf4j
 @RequiredArgsConstructor
 public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
@@ -31,6 +33,8 @@ public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttp
         }
         DecoyAnswer answer = site.answer(request.method(), request.uri());
         HttpResponseStatus status = answer.status() == null ? HttpResponseStatus.OK : answer.status();
+        log.warn("Decoy site answered remote={}, method={}, uri={}, status={}",
+                ctx.channel().remoteAddress(), request.method(), request.uri(), status.code());
         byte[] representation = answer.body() == null ? new byte[0] : answer.body();
         boolean head = HttpMethod.HEAD.equals(request.method());
         DefaultFullHttpResponse response = new DefaultFullHttpResponse(
@@ -41,8 +45,8 @@ public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttp
             response.headers().set(HttpHeaderNames.CONTENT_TYPE, answer.contentType());
         }
         response.headers().set(HttpHeaderNames.CONTENT_LENGTH, representation.length);
-        if (status == HttpResponseStatus.METHOD_NOT_ALLOWED) {
-            response.headers().set(HttpHeaderNames.ALLOW, "GET, HEAD");
+        if (status == HttpResponseStatus.METHOD_NOT_ALLOWED || HttpMethod.OPTIONS.equals(request.method())) {
+            response.headers().set(HttpHeaderNames.ALLOW, "GET, HEAD, OPTIONS");
         }
         if (HttpUtil.isKeepAlive(request)) {
             response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);

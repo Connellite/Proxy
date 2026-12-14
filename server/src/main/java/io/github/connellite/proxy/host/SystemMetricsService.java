@@ -2,6 +2,7 @@ package io.github.connellite.proxy.host;
 
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.util.SuppressExceptions;
+import io.github.connellite.proxy.util.jna.LinuxStatvfs;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Async;
@@ -83,6 +84,7 @@ public class SystemMetricsService {
             fillNetwork(snapshot, hardware);
         }
         fillDisk(snapshot);
+        fillInodes(snapshot);
         if (operatingSystem != null) {
             snapshot.setOsUptimeSeconds(SuppressExceptions.call(operatingSystem::getSystemUptime));
             fillProcess(snapshot, operatingSystem);
@@ -137,6 +139,13 @@ public class SystemMetricsService {
         long usable = SuppressExceptions.call(store::getUsableSpace, 0L);
         snapshot.setDiskTotal(Math.max(0, total));
         snapshot.setDiskUsed(total > usable ? total - usable : 0);
+    }
+
+    /**
+     * Free inodes, as a percent, on the volume that holds the data directory.
+     */
+    private void fillInodes(HostSnapshot snapshot) {
+        snapshot.setInodesFreePercent(LinuxStatvfs.freePercent(dataDir));
     }
 
     private void fillNetwork(HostSnapshot snapshot, HardwareAbstractionLayer hardware) {

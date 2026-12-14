@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.tls;
 
 import io.github.connellite.proxy.dto.TlsStatus;
+import io.github.connellite.proxy.tunnel.TunnelFingerprint;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.netty.handler.codec.http3.Http3;
 import io.netty.handler.codec.quic.QuicSslContext;
@@ -41,6 +42,23 @@ public class TlsService {
 
     public synchronized SslContext serverContext(AppSettings settings) throws Exception {
         return validatedMaterial(settings, "HTTPS").validated().context();
+    }
+
+    /** SHA-256 of the leaf certificate, or empty when no certificate is configured. */
+    public String leafFingerprint(AppSettings settings) {
+        if (!hasCertificateMaterial(settings)) {
+            return "";
+        }
+        try {
+            List<X509Certificate> chain = TlsCertificateValidator.parseCertificates(loadCertificateChain(settings));
+            if (chain.isEmpty()) {
+                return "";
+            }
+            return TunnelFingerprint.of(chain.get(0));
+        } catch (Exception ex) {
+            log.debug("Tunnel fingerprint was not computed: {}", ex.toString());
+            return "";
+        }
     }
 
     /** HTTPS context with ALPN for HTTP/2 and HTTP/1.1. Used by DNS-over-HTTPS. */

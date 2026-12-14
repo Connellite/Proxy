@@ -47,6 +47,8 @@ public class ProxyProperties {
     private final Listener https = new Listener(false, "0.0.0.0", 3129);
     private final Listener socks5 = new Listener(false, "0.0.0.0", 1080);
     private final Ssh ssh = new Ssh();
+    private final Listener tunnelRelay = new Listener(false, "0.0.0.0", 7000);
+    private final TunnelClient tunnelClient = new TunnelClient();
 
     @Getter
     @Setter
@@ -89,6 +91,15 @@ public class ProxyProperties {
         public Ssh() {
             super(false, "0.0.0.0", 2222);
         }
+    }
+
+    @Getter
+    @Setter
+    public static class TunnelClient {
+        private boolean enabled;
+        private String server = "";
+        private String token = "";
+        private String fingerprint = "";
     }
 
     /** TLS defaults: certificate/private-key paths (or paste PEM in the UI). */
