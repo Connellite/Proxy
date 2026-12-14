@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 @RequiredArgsConstructor
 public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
-    private static final Logger ACCESS_LOG = LoggerFactory.getLogger("decoy.access");
+    private static final Logger ACCESS_LOG = LoggerFactory.getLogger(DecoyAccessLog.NAME);
 
     private final DecoySite site;
 
