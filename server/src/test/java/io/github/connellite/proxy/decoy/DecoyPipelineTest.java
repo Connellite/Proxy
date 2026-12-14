@@ -1,5 +1,8 @@
 package io.github.connellite.proxy.decoy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -10,7 +13,10 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +30,21 @@ class DecoyPipelineTest {
     private static final byte[] ABOUT = "about-page".getBytes(StandardCharsets.UTF_8);
     private static final byte[] MISSING = "missing-page".getBytes(StandardCharsets.UTF_8);
     private static final byte[] ICON = new byte[]{1, 2, 3};
+
+    private final Logger access = (Logger) LoggerFactory.getLogger("decoy.access");
+    private final ListAppender<ILoggingEvent> entries = new ListAppender<>();
+
+    @BeforeEach
+    void captureAccessLog() {
+        entries.start();
+        access.addAppender(entries);
+    }
+
+    @AfterEach
+    void detachAccessLog() {
+        access.detachAppender(entries);
+        entries.stop();
+    }
 
     @Test
     void deniedClientReceivesThePageForItsPath() {
@@ -52,6 +73,16 @@ class DecoyPipelineTest {
         assertThat(body).containsExactly(ICON);
         icon.release();
         channel.finish();
+        assertThat(entries.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "remote=embedded, method=GET, uri=/, status=200",
+                "remote=embedded, method=CONNECT, uri=example.com:443, status=405",
+                "remote=embedded, method=POST, uri=/, status=405",
+                "remote=embedded, method=OPTIONS, uri=/, status=200",
+                "remote=embedded, method=OPTIONS, uri=/missing, status=404",
+                "remote=embedded, method=HEAD, uri=/, status=200",
+                "remote=embedded, method=GET, uri=/about, status=200",
+                "remote=embedded, method=GET, uri=/missing, status=404",
+                "remote=embedded, method=GET, uri=/favicon.ico, status=200");
     }
 
     @Test
@@ -59,6 +90,7 @@ class DecoyPipelineTest {
         EmbeddedChannel channel = channel(address -> false, false);
 
         assertThat(channel.isOpen()).isFalse();
+        assertThat(entries.list).isEmpty();
         assertThat(channel.attr(DecoyAllowHandler.DECOY).get()).isNull();
     }
 
@@ -78,6 +110,7 @@ class DecoyPipelineTest {
         assertThat(capture.request.uri()).isEqualTo("/");
         capture.request.release();
         channel.finish();
+        assertThat(entries.list).isEmpty();
     }
 
     private static void assertHtml(HttpMethod method, String uri, HttpResponseStatus status, String body) {

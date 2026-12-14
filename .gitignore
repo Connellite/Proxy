@@ -41,5 +41,6 @@ build/
 
 ### App data ###
 /data/
+logs/
 *.db
 *.db-*
