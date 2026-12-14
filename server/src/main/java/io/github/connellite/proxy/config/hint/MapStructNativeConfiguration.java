@@ -4,8 +4,13 @@ package io.github.connellite.proxy.config.hint;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
+
+import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * MapStruct generates {@code *Impl} classes at compile time; register them for native images.
@@ -29,15 +34,19 @@ public class MapStructNativeConfiguration {
             // MapStruct's @Mapper has CLASS retention. Match the project's mapper naming convention.
             var mappers = scanner.findInterfaces("io.github.connellite.proxy.mapper",
                     (reader, factory) -> reader.getClassMetadata().getClassName().endsWith("Mapper"));
-            for (Class<?> mapper : mappers) {
-                hints.reflection().registerType(mapper, CATEGORIES);
-                String name = mapper.getName() + "Impl";
+            var metadata = new SimpleMetadataReaderFactory(classLoader);
+            for (String mapper : mappers) {
+                String impl = mapper + "Impl";
                 try {
-                    Class<?> impl = Class.forName(name, false, mapper.getClassLoader()).asSubclass(mapper);
-                    hints.reflection().registerType(impl, CATEGORIES);
-                } catch (ClassNotFoundException ex) {
-                    throw new IllegalStateException("Missing generated MapStruct mapper " + name, ex);
+                    var type = metadata.getMetadataReader(impl).getClassMetadata();
+                    if (!type.isConcrete() || !Arrays.asList(type.getInterfaceNames()).contains(mapper)) {
+                        throw new IllegalStateException(impl + " must implement " + mapper);
+                    }
+                } catch (IOException ex) {
+                    throw new IllegalStateException("Cannot read generated MapStruct mapper " + impl, ex);
                 }
+                hints.reflection().registerType(TypeReference.of(mapper), CATEGORIES);
+                hints.reflection().registerType(TypeReference.of(impl), CATEGORIES);
             }
         }
     }

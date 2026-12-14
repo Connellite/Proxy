@@ -131,7 +131,8 @@ public class JnaNativeConfiguration {
         var structures = scanner.findPlatformTypes(Set.of("com.sun.jna", "oshi.jna", "oshi.driver",
                         "oshi.software", "oshi.hardware", "io.github.connellite.proxy.util.jna"),
                 false, Structure.class, IntegerType.class, PointerType.class);
-        for (Class<?> type : structures) {
+        for (String name : structures) {
+            TypeReference type = TypeReference.of(name);
             hints.reflection().registerType(type, CATEGORIES);
             hints.jni().registerType(type, CATEGORIES);
         }
@@ -139,7 +140,8 @@ public class JnaNativeConfiguration {
         // Native.load creates a JDK proxy for each library interface.
         var libraries = scanner.findPlatformTypes(Set.of("com.sun.jna", "oshi.jna",
                 "io.github.connellite.proxy.util.jna"), true, Library.class);
-        for (Class<?> type : libraries) {
+        for (String name : libraries) {
+            TypeReference type = TypeReference.of(name);
             hints.proxies().registerJdkProxy(type);
             hints.reflection().registerType(type, CATEGORIES);
         }

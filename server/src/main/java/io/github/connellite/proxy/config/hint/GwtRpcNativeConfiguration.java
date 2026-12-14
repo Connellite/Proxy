@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.type.filter.AssignableTypeFilter;
+import org.springframework.util.ClassUtils;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -28,6 +29,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -61,15 +63,19 @@ public class GwtRpcNativeConfiguration {
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             ClassLoader loader = classLoader != null ? classLoader : getClass().getClassLoader();
             NativeHintScanner scanner = new NativeHintScanner(loader);
-            Set<Class<?>> endpoints = scanner.findInterfaces(RPC_PACKAGE, new AssignableTypeFilter(RemoteService.class));
-            endpoints.add(GwtRemoteServiceServlet.class);
+            Set<String> endpoints = scanner.findInterfaces(RPC_PACKAGE, new AssignableTypeFilter(RemoteService.class));
+            endpoints.add(GwtRemoteServiceServlet.class.getName());
             endpoints.addAll(scanner.findImplementations(GwtRemoteServiceServlet.class.getPackageName(), GwtRemoteServiceServlet.class));
-            for (Class<?> type : endpoints) {
+            for (String name : endpoints) {
+                Class<?> type = ClassUtils.resolveClassName(name, loader);
                 hints.reflection().registerType(type, TYPE_CATEGORIES);
                 registerRpcMethods(hints, type);
             }
 
-            Set<Class<?>> models = scanner.findImplementations(RPC_PACKAGE, IsSerializable.class);
+            Set<Class<?>> models = new LinkedHashSet<>();
+            for (String name : scanner.findImplementations(RPC_PACKAGE, IsSerializable.class)) {
+                models.add(ClassUtils.resolveClassName(name, loader));
+            }
             // Keep support for common RPC values even if the current client does not use them.
             models.addAll(List.of(ArrayList.class, LinkedList.class, Vector.class, HashMap.class,
                     LinkedHashMap.class, HashSet.class, String.class, Boolean.class, Integer.class,
@@ -118,8 +124,8 @@ public class GwtRpcNativeConfiguration {
                             }
                             String name = line.substring(0, comma).trim();
                             try {
-                                models.add(Class.forName(name, false, loader));
-                            } catch (ClassNotFoundException ex) {
+                                models.add(ClassUtils.resolveClassName(name, loader));
+                            } catch (IllegalArgumentException ex) {
                                 throw new IllegalStateException("Missing RPC type " + name + " in " + resource, ex);
                             }
                         }
