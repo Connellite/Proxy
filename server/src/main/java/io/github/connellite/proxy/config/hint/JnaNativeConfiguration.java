@@ -24,14 +24,8 @@ import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
-import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
-import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
-import org.springframework.core.io.DefaultResourceLoader;
-import org.springframework.core.type.filter.AssignableTypeFilter;
 
 import java.io.PrintStream;
 import java.lang.reflect.Method;
@@ -43,6 +37,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.nio.ShortBuffer;
+import java.util.Set;
 
 /**
  * JNA in a native image. {@code jnidispatch} calls {@code FindClass} during {@code JNI_OnLoad}
@@ -132,87 +127,24 @@ public class JnaNativeConfiguration {
         }
         hints.resources().registerPattern("com/sun/jna/**/*jnidispatch*");
         hints.resources().registerPattern("com/sun/jna/**");
-        registerStructures(hints, classLoader);
-        registerLibraryProxies(hints, classLoader);
-    }
-
-    /**
-     * {@code Native.load} builds a JDK proxy of the library interface. The image must list each one;
-     * otherwise the first missing library, such as {@code Ole32}, aborts the call.
-     */
-    private static void registerLibraryProxies(RuntimeHints hints, ClassLoader classLoader) {
-        ClassLoader loader = classLoader != null ? classLoader : JnaNativeConfiguration.class.getClassLoader();
-        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
-            @Override
-            protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
-                AnnotationMetadata metadata = beanDefinition.getMetadata();
-                return metadata.isInterface() && metadata.isIndependent();
-            }
-        };
-        scanner.setResourceLoader(new DefaultResourceLoader(loader));
-        scanner.addIncludeFilter(new AssignableTypeFilter(Library.class));
-        for (String root : new String[] {"com.sun.jna", "oshi.jna", "io.github.connellite.proxy.util.jna"}) {
-            for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
-                String name = candidate.getBeanClassName();
-                if (name == null) {
-                    continue;
-                }
-                try {
-                    Class<?> type = Class.forName(name, false, loader);
-                    if (!type.isInterface() || type == Library.class || !Library.class.isAssignableFrom(type)) {
-                        continue;
-                    }
-                    hints.proxies().registerJdkProxy(type);
-                    hints.reflection().registerType(type, CATEGORIES);
-                } catch (Throwable ignored) {
-                    // A platform library that cannot be loaded on this JDK is skipped.
-                }
-            }
+        NativeHintScanner scanner = new NativeHintScanner(classLoader);
+        var structures = scanner.findPlatformTypes(Set.of("com.sun.jna", "oshi.jna", "oshi.driver",
+                        "oshi.software", "oshi.hardware", "io.github.connellite.proxy.util.jna"),
+                false, Structure.class, IntegerType.class, PointerType.class);
+        for (String name : structures) {
+            TypeReference type = TypeReference.of(name);
+            hints.reflection().registerType(type, CATEGORIES);
+            hints.jni().registerType(type, CATEGORIES);
         }
-    }
 
-    /**
-     * JNA reads structure fields with {@code getDeclaredFields()} and creates nested values such as
-     * {@code WinDef.DWORD} through a public no-arg constructor. A native image exposes neither unless
-     * the class is registered, which fails field layout with an empty field list or
-     * {@code NoSuchMethodException: WinDef$DWORD.<init>()}.
-     */
-    private static void registerStructures(RuntimeHints hints, ClassLoader classLoader) {
-        ClassLoader loader = classLoader != null ? classLoader : JnaNativeConfiguration.class.getClassLoader();
-        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.setResourceLoader(new DefaultResourceLoader(loader));
-        scanner.addIncludeFilter(new AssignableTypeFilter(Structure.class));
-        scanner.addIncludeFilter(new AssignableTypeFilter(IntegerType.class));
-        scanner.addIncludeFilter(new AssignableTypeFilter(PointerType.class));
-        String[] roots = {"com.sun.jna", "oshi.jna", "oshi.driver", "oshi.software", "oshi.hardware",
-                "io.github.connellite.proxy.util.jna"};
-        for (String root : roots) {
-            for (BeanDefinition candidate : scanner.findCandidateComponents(root)) {
-                String name = candidate.getBeanClassName();
-                if (name == null) {
-                    continue;
-                }
-                try {
-                    Class<?> type = Class.forName(name, false, loader);
-                    if (!mappedType(type)) {
-                        continue;
-                    }
-                    hints.reflection().registerType(type, CATEGORIES);
-                    hints.jni().registerType(type, CATEGORIES);
-                } catch (Throwable ignored) {
-                    // A platform structure that cannot be loaded on this JDK is skipped.
-                }
-            }
+        // Native.load creates a JDK proxy for each library interface.
+        var libraries = scanner.findPlatformTypes(Set.of("com.sun.jna", "oshi.jna",
+                "io.github.connellite.proxy.util.jna"), true, Library.class);
+        for (String name : libraries) {
+            TypeReference type = TypeReference.of(name);
+            hints.proxies().registerJdkProxy(type);
+            hints.reflection().registerType(type, CATEGORIES);
         }
-    }
-
-    private static boolean mappedType(Class<?> type) {
-        if (type == Structure.class || type == IntegerType.class || type == PointerType.class) {
-            return false;
-        }
-        return Structure.class.isAssignableFrom(type)
-                || IntegerType.class.isAssignableFrom(type)
-                || PointerType.class.isAssignableFrom(type);
     }
 
     static final class Hints implements RuntimeHintsRegistrar {

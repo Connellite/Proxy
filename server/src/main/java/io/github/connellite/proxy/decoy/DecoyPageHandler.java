@@ -13,15 +13,17 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Writes the decoy response for a channel marked by {@link DecoyAllowHandler}. Other channels
  * keep going to the proxy handler.
  */
-@Slf4j
 @RequiredArgsConstructor
 public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+
+    private static final Logger ACCESS_LOG = LoggerFactory.getLogger(DecoyAccessLog.NAME);
 
     private final DecoySite site;
 
@@ -33,7 +35,7 @@ public final class DecoyPageHandler extends SimpleChannelInboundHandler<FullHttp
         }
         DecoyAnswer answer = site.answer(request.method(), request.uri());
         HttpResponseStatus status = answer.status() == null ? HttpResponseStatus.OK : answer.status();
-        log.warn("Decoy site answered remote={}, method={}, uri={}, status={}",
+        ACCESS_LOG.info("remote={}, method={}, uri={}, status={}",
                 ctx.channel().remoteAddress(), request.method(), request.uri(), status.code());
         byte[] representation = answer.body() == null ? new byte[0] : answer.body();
         boolean head = HttpMethod.HEAD.equals(request.method());

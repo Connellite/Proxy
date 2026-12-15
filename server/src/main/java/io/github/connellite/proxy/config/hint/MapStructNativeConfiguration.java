@@ -1,18 +1,16 @@
 package io.github.connellite.proxy.config.hint;
 
 #if SPRING_BOOT_3
-import io.github.connellite.proxy.mapper.AppSettingsMapper;
-import io.github.connellite.proxy.mapper.DirectorySettingsMapper;
-import io.github.connellite.proxy.mapper.PasswordChangeFormMapper;
-import io.github.connellite.proxy.mapper.ProxyGroupMapper;
-import io.github.connellite.proxy.mapper.ProxyUserFormMapper;
-import io.github.connellite.proxy.mapper.TlsStatusMapper;
-import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
+
+import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * MapStruct generates {@code *Impl} classes at compile time; register them for native images.
@@ -20,16 +18,6 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 @Configuration
 @ImportRuntimeHints(MapStructNativeConfiguration.Hints.class)
 public class MapStructNativeConfiguration {
-
-    private static final String[] MAPPER_IMPLS = {
-            "io.github.connellite.proxy.mapper.ProxyUserFormMapperImpl",
-            "io.github.connellite.proxy.mapper.PasswordChangeFormMapperImpl",
-            "io.github.connellite.proxy.mapper.UpstreamProxyFormMapperImpl",
-            "io.github.connellite.proxy.mapper.AppSettingsMapperImpl",
-            "io.github.connellite.proxy.mapper.TlsStatusMapperImpl",
-            "io.github.connellite.proxy.mapper.DirectorySettingsMapperImpl",
-            "io.github.connellite.proxy.mapper.ProxyGroupMapperImpl"
-    };
 
     static final class Hints implements RuntimeHintsRegistrar {
 
@@ -42,23 +30,23 @@ public class MapStructNativeConfiguration {
 
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-            for (Class<?> type : new Class<?>[] {
-                    ProxyUserFormMapper.class,
-                    PasswordChangeFormMapper.class,
-                    UpstreamProxyFormMapper.class,
-                    AppSettingsMapper.class,
-                    TlsStatusMapper.class,
-                    DirectorySettingsMapper.class,
-                    ProxyGroupMapper.class
-            }) {
-                hints.reflection().registerType(type, CATEGORIES);
-            }
-            for (String implName : MAPPER_IMPLS) {
+            var scanner = new NativeHintScanner(classLoader);
+            // MapStruct's @Mapper has CLASS retention. Match the project's mapper naming convention.
+            var mappers = scanner.findInterfaces("io.github.connellite.proxy.mapper",
+                    (reader, factory) -> reader.getClassMetadata().getClassName().endsWith("Mapper"));
+            var metadata = new SimpleMetadataReaderFactory(classLoader);
+            for (String mapper : mappers) {
+                String impl = mapper + "Impl";
                 try {
-                    hints.reflection().registerType(Class.forName(implName, false, classLoader), CATEGORIES);
-                } catch (ClassNotFoundException ignored) {
-                    // Not generated yet in this compile unit.
+                    var type = metadata.getMetadataReader(impl).getClassMetadata();
+                    if (!type.isConcrete() || !Arrays.asList(type.getInterfaceNames()).contains(mapper)) {
+                        throw new IllegalStateException(impl + " must implement " + mapper);
+                    }
+                } catch (IOException ex) {
+                    throw new IllegalStateException("Cannot read generated MapStruct mapper " + impl, ex);
                 }
+                hints.reflection().registerType(TypeReference.of(mapper), CATEGORIES);
+                hints.reflection().registerType(TypeReference.of(impl), CATEGORIES);
             }
         }
     }
