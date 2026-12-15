@@ -192,7 +192,7 @@ class TunnelConnectionPage extends Composite {
     private FlowPanel clipboardPanel() {
         FlowPanel box = panel(text.clipboard());
         Label hint = new Label(text.clipboardHint());
-        hint.setStyleName("field-hint");
+        hint.setStyleName("field-hint clipboard-hint");
         box.add(hint);
         clipboardEnabled.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             @Override
