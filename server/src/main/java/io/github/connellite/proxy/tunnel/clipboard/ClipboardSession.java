@@ -349,19 +349,25 @@ public final class ClipboardSession {
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }
+        ClipboardItem files = null;
         ClipboardItem text = null;
         ClipboardItem png = null;
         for (ClipboardItem item : raw) {
             if (item == null || item.size() == 0 || !ClipboardFormats.withinHardCap(item.size())) {
                 continue;
             }
-            if (text == null && ClipboardFormats.TEXT.equals(item.mime())) {
+            if (files == null && ClipboardFormats.FILES.equals(item.mime())) {
+                files = item;
+            } else if (text == null && ClipboardFormats.TEXT.equals(item.mime())) {
                 text = item;
             } else if (png == null && ClipboardFormats.PNG.equals(item.mime())) {
                 png = item;
             }
         }
         List<ClipboardItem> items = new ArrayList<>();
+        if (files != null) {
+            items.add(files);
+        }
         if (text != null) {
             items.add(text);
         }

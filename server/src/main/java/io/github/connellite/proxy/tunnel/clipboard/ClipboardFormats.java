@@ -10,6 +10,8 @@ public final class ClipboardFormats {
 
     public static final String TEXT = "text/plain";
     public static final String PNG = "image/png";
+    /** One or more local files copied from the desktop. */
+    public static final String FILES = "application/x-tunnel-files";
 
     /** Protocol-only target. Not a forward row and not a dial address. */
     public static final String HOST = "clipboard";
@@ -40,17 +42,24 @@ public final class ClipboardFormats {
     }
 
     static TunnelFrames.ClipboardFormat prefer(List<TunnelFrames.ClipboardFormat> formats) {
+        TunnelFrames.ClipboardFormat text = null;
         TunnelFrames.ClipboardFormat png = null;
         for (var format : formats) {
             if (format.size() == 0 || !withinHardCap(format.size())) {
                 continue;
             }
-            if (TEXT.equals(format.mime())) {
+            if (FILES.equals(format.mime())) {
                 return format;
+            }
+            if (text == null && TEXT.equals(format.mime())) {
+                text = format;
             }
             if (PNG.equals(format.mime())) {
                 png = format;
             }
+        }
+        if (text != null) {
+            return text;
         }
         return png;
     }

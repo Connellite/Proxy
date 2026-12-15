@@ -14,6 +14,7 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -41,7 +42,8 @@ public final class AwtClipboardAccess implements ClipboardAccess {
     private final Clipboard override;
     private volatile CachedPng cached;
 
-    private record CachedPng(byte[] digest, WeakReference<byte[]> bytes) { }
+    private record CachedPng(byte[] digest, WeakReference<byte[]> bytes) {
+    }
 
     public AwtClipboardAccess() {
         this(null);
@@ -65,6 +67,10 @@ public final class AwtClipboardAccess implements ClipboardAccess {
             Transferable contents = clipboard.getContents(null);
             if (contents == null) {
                 return List.of();
+            }
+            byte[] files = ClipboardFiles.fromTransferable(contents);
+            if (files != null) {
+                return List.of(new ClipboardItem(ClipboardFormats.FILES, files));
             }
             List<ClipboardItem> items = new ArrayList<>();
             if (contents.isDataFlavorSupported(DataFlavor.stringFlavor)) {
@@ -96,7 +102,14 @@ public final class AwtClipboardAccess implements ClipboardAccess {
             return false;
         }
         try {
-            if (ClipboardFormats.TEXT.equals(mime)) {
+            if (ClipboardFormats.FILES.equals(mime)) {
+                List<File> files = ClipboardFiles.materialize(body);
+                if (!files.isEmpty()) {
+                    FileSelection selection = new FileSelection(files);
+                    clipboard.setContents(selection, selection);
+                    return true;
+                }
+            } else if (ClipboardFormats.TEXT.equals(mime)) {
                 clipboard.setContents(new StringSelection(new String(body, StandardCharsets.UTF_8)), null);
                 return true;
             } else if (ClipboardFormats.PNG.equals(mime)) {
@@ -160,7 +173,8 @@ public final class AwtClipboardAccess implements ClipboardAccess {
         }
     }
 
-    private static final class TooLarge extends RuntimeException { }
+    private static final class TooLarge extends RuntimeException {
+    }
 
     private static final class LimitedBuffer extends ByteArrayOutputStream {
         @Override
@@ -240,6 +254,54 @@ public final class AwtClipboardAccess implements ClipboardAccess {
             graphics.dispose();
         }
         return buffered;
+    }
+
+    private record FileSelection(List<File> files) implements Transferable, ClipboardOwner {
+        private static final DataFlavor URI_LIST = uriList();
+
+        @Override
+        public DataFlavor[] getTransferDataFlavors() {
+            return new DataFlavor[]{DataFlavor.javaFileListFlavor, URI_LIST};
+        }
+
+        @Override
+        public boolean isDataFlavorSupported(DataFlavor flavor) {
+            return DataFlavor.javaFileListFlavor.equals(flavor) || uriList(flavor);
+        }
+
+        @Override
+        public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+            if (DataFlavor.javaFileListFlavor.equals(flavor)) {
+                return files;
+            }
+            if (uriList(flavor)) {
+                StringBuilder uris = new StringBuilder();
+                for (File file : files) {
+                    if (!uris.isEmpty()) {
+                        uris.append("\r\n");
+                    }
+                    uris.append(file.toURI());
+                }
+                return uris.toString();
+            }
+            throw new UnsupportedFlavorException(flavor);
+        }
+
+        private static DataFlavor uriList() {
+            try {
+                return new DataFlavor("text/uri-list;class=java.lang.String");
+            } catch (ClassNotFoundException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+
+        private static boolean uriList(DataFlavor flavor) {
+            return flavor != null && flavor.isMimeTypeEqual(URI_LIST);
+        }
+
+        @Override
+        public void lostOwnership(Clipboard clipboard, Transferable contents) {
+        }
     }
 
     private record ImageSelection(BufferedImage image) implements Transferable, ClipboardOwner {
