@@ -16,6 +16,7 @@ import java.util.function.Consumer;
  */
 public final class ClipboardStreamPipe {
 
+    private volatile Channel active;
     private final boolean writer;
     private final byte[] outgoing;
     private final int expected;
@@ -52,16 +53,26 @@ public final class ClipboardStreamPipe {
         if (!finished.compareAndSet(false, true)) {
             return;
         }
+        Channel channel = active;
+        if (channel != null) {
+            channel.close();
+        }
         if (onFailed != null) {
             onFailed.accept(cause == null ? new IOException("clipboard stream failed") : cause);
         }
     }
 
-    /**
-     * Raw bytes follow. {@code prefix} is payload that arrived in the same read as {@code STREAM_READY}.
-     * The caller transfers ownership of {@code prefix}.
-     */
+    /** Include connect and STREAM_READY in the transfer deadline. */
+    public void attach(Channel channel) {
+        active = channel;
+        if (finished.get()) {
+            channel.close();
+        }
+    }
+
+    /** Takes ownership of any payload buffered after STREAM_READY. */
     public void start(Channel channel, ByteBuf prefix) {
+        attach(channel);
         if (finished.get()) {
             if (prefix != null) {
                 prefix.release();

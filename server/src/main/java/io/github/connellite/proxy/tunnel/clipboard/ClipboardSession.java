@@ -3,6 +3,7 @@ package io.github.connellite.proxy.tunnel.clipboard;
 import io.github.connellite.proxy.tunnel.TunnelFrames;
 import io.netty.buffer.ByteBuf;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -11,6 +12,10 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Offer, request, and apply clipboard bytes for one bridge.
@@ -18,324 +23,318 @@ import java.util.Map;
  */
 public final class ClipboardSession {
 
-    private final Object lock = new Object();
+    private static final int TIMEOUT_SECONDS = 30;
     private final ClipboardAccess access;
     private final Wire wire;
+    private final ScheduledExecutorService timer;
+    private final Executor worker;
+    private final boolean visitor;
 
-    private boolean running;
+    private volatile boolean running;
     private String offeredFp = "";
     private String pendingFp = "";
-    private List<ClipboardItem> pendingItems = List.of();
     private int offeredSeq;
     private Map<String, byte[]> offeredBodies = Map.of();
-    private boolean offered;
-    private String suppressFp = "";
-
-    private int remoteSeq = -1;
-    private String requestedMime = "";
-    private boolean waiting;
+    private Send outgoing;
+    private volatile Receive incoming;
+    private TunnelFrames.ClipboardFormatList queued;
     private boolean settled;
-    private boolean streaming;
-    private byte[] streamBody;
-    private boolean streamEnd;
-    private int streamStatus = -1;
 
-    public ClipboardSession(ClipboardAccess access, Wire wire) {
+    private static final class Send {
+        final int seq;
+        ClipboardStreamPipe pipe;
+        ScheduledFuture<?> deadline;
+
+        Send(int seq) {
+            this.seq = seq;
+        }
+    }
+
+    private static final class Receive {
+        final int seq;
+        final String mime;
+        final int size;
+        ScheduledFuture<?> deadline;
+        ClipboardStreamPipe pipe;
+        byte[] body;
+        boolean ended;
+        boolean applying;
+
+        Receive(int seq, TunnelFrames.ClipboardFormat format) {
+            this.seq = seq;
+            mime = format.mime();
+            size = format.size();
+        }
+    }
+
+    public ClipboardSession(ClipboardAccess access, Wire wire, ScheduledExecutorService timer,
+                            Executor worker, boolean visitor) {
         this.access = access;
         this.wire = wire;
+        this.timer = timer;
+        this.worker = worker;
+        this.visitor = visitor;
     }
 
-    public void start() {
-        synchronized (lock) {
-            running = true;
+    public synchronized void start() {
+        running = true;
+    }
+
+    public synchronized void stop() {
+        running = false;
+        queued = null;
+        offeredBodies = Map.of();
+        if (incoming != null) {
+            finishReceive(incoming);
         }
-        poll();
-    }
-
-    public void stop() {
-        synchronized (lock) {
-            running = false;
-            waiting = false;
-            streaming = false;
-        }
-    }
-
-    public boolean offered() {
-        synchronized (lock) {
-            return offered;
+        if (outgoing != null) {
+            outgoing.pipe.fail(new IOException("clipboard stopped"));
         }
     }
 
-    public boolean settled() {
-        synchronized (lock) {
-            return settled;
-        }
+    public synchronized boolean offered() {
+        return !offeredBodies.isEmpty();
     }
 
-    /** Debounced local change. The first differing sample is held; the next equal sample is offered. */
+    public synchronized boolean settled() {
+        return settled;
+    }
+
+    private boolean busy() {
+        return !running || incoming != null || outgoing != null;
+    }
+
+    /** Called only by the desktop worker. Discard samples overtaken by a remote write. */
     public void poll() {
-        List<ClipboardItem> raw;
+        synchronized (this) {
+            if (busy()) {
+                return;
+            }
+        }
+        List<ClipboardItem> items;
+        String fp;
         try {
-            raw = access.snapshot();
-        } catch (RuntimeException ex) {
+            items = supported(access.snapshot());
+            fp = fingerprint(items);
+        } catch (RuntimeException unavailable) {
             return;
         }
-        List<ClipboardItem> items = supported(raw);
-        String fp = fingerprint(items);
-        int seq = 0;
-        boolean send = false;
-        synchronized (lock) {
-            if (!running || waiting || streaming) {
-                return;
-            }
-            if (!suppressFp.isEmpty() && suppressFp.equals(fp)) {
-                offeredFp = fp;
-                pendingFp = fp;
-                return;
-            }
-            if (fp.equals(offeredFp)) {
-                pendingFp = fp;
+        synchronized (this) {
+            if (busy()) {
                 return;
             }
             if (items.isEmpty()) {
-                pendingFp = fp;
-                offeredFp = fp;
+                offeredBodies = Map.of();
+                pendingFp = offeredFp = fp;
                 return;
             }
-            if (!fp.equals(pendingFp)) {
+            if (fp.equals(offeredFp) || !fp.equals(pendingFp)) {
                 pendingFp = fp;
-                pendingItems = items;
                 return;
             }
-            items = pendingItems;
             offeredFp = fp;
-            offeredSeq++;
-            if (offeredSeq == 0) {
-                offeredSeq = 1;
+            if (++offeredSeq == 0) {
+                offeredSeq++;
             }
-            seq = offeredSeq;
             Map<String, byte[]> bodies = new LinkedHashMap<>();
             for (ClipboardItem item : items) {
                 bodies.put(item.mime(), item.body());
             }
             offeredBodies = bodies;
-            offered = true;
-            send = true;
-        }
-        if (send) {
-            wire.send(TunnelFrames.CLIPBOARD_FORMAT_LIST, TunnelFrames.clipboardFormatList(seq, formats(items)));
+            wire.send(TunnelFrames.CLIPBOARD_FORMAT_LIST, TunnelFrames.clipboardFormatList(offeredSeq, formats(items)));
         }
     }
 
-    public void onFrame(int type, ByteBuf buf) {
+    public synchronized void onFrame(int type, ByteBuf buf) {
+        if (!running) {
+            return;
+        }
         switch (type) {
-            case TunnelFrames.CLIPBOARD_FORMAT_LIST -> onFormatList(buf);
+            case TunnelFrames.CLIPBOARD_FORMAT_LIST -> {
+                queued = TunnelFrames.readClipboardFormatList(buf);
+                requestNext();
+            }
             case TunnelFrames.CLIPBOARD_DATA_REQUEST -> onDataRequest(buf);
             case TunnelFrames.CLIPBOARD_DATA_RESPONSE -> onDataResponse(buf);
             case TunnelFrames.CLIPBOARD_DATA_BEGIN -> onDataBegin(buf);
             case TunnelFrames.CLIPBOARD_DATA_END -> onDataEnd(buf);
-            default -> {
-            }
+            default -> { }
         }
     }
 
-    private void onFormatList(ByteBuf buf) {
-        TunnelFrames.ClipboardFormatList list = TunnelFrames.readClipboardFormatList(buf);
-        String mime = choose(list);
-        if (mime == null) {
+    private void requestNext() {
+        if (busy() || queued == null) {
             return;
         }
-        synchronized (lock) {
-            if (!running || waiting || streaming) {
-                return;
-            }
-            remoteSeq = list.seq();
-            requestedMime = mime;
-            streamBody = null;
-            streamEnd = false;
-            streamStatus = -1;
-            settled = false;
-            waiting = true;
+        TunnelFrames.ClipboardFormatList list = queued;
+        queued = null;
+        var format = ClipboardFormats.prefer(list.formats());
+        if (format == null) {
+            settled = true;
+            return;
         }
-        wire.send(TunnelFrames.CLIPBOARD_DATA_REQUEST, TunnelFrames.clipboardDataRequest(list.seq(), mime));
+        Receive rx = new Receive(list.seq(), format);
+        incoming = rx;
+        settled = false;
+        armDeadline(rx);
+        wire.send(TunnelFrames.CLIPBOARD_DATA_REQUEST, TunnelFrames.clipboardDataRequest(rx.seq, rx.mime));
+    }
+
+    private void armDeadline(Receive rx) {
+        if (rx.deadline != null) {
+            rx.deadline.cancel(false);
+        }
+        rx.deadline = timer.schedule(() -> finishReceive(rx), TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 
     private void onDataRequest(ByteBuf buf) {
-        TunnelFrames.ClipboardDataRequest request = TunnelFrames.readClipboardDataRequest(buf);
-        byte[] body;
-        synchronized (lock) {
-            if (!running) {
-                return;
-            }
-            body = request.seq() == offeredSeq ? offeredBodies.get(request.mime()) : null;
-        }
-        if (body == null) {
+        var request = TunnelFrames.readClipboardDataRequest(buf);
+        byte[] body = request.seq() == offeredSeq ? offeredBodies.get(request.mime()) : null;
+        // Crossed offers: only the visitor serves its offer. Never pair two pipes on one agent.
+        boolean yieldToPeer = incoming != null && (!visitor || incoming.pipe != null || incoming.applying);
+        if (body == null || outgoing != null || yieldToPeer) {
             respond(request.seq(), request.mime(), TunnelFrames.CLIPBOARD_UNAVAILABLE, null);
-            return;
-        }
-        if (!ClipboardFormats.withinHardCap(body.length)) {
-            respond(request.seq(), request.mime(), TunnelFrames.CLIPBOARD_TOO_LARGE, null);
             return;
         }
         if (ClipboardFormats.fitsInline(request.mime(), body.length)) {
             respond(request.seq(), request.mime(), TunnelFrames.CLIPBOARD_OK, body);
             return;
         }
-        synchronized (lock) {
-            streaming = true;
-        }
-        byte[] payload = body;
-        // Park the pipe before BEGIN so a fast OPEN_STREAM cannot arrive first.
-        wire.transfer(ClipboardStreamPipe.write(payload, () -> finishWrite(request.seq(), TunnelFrames.CLIPBOARD_OK),
-                error -> finishWrite(request.seq(), TunnelFrames.CLIPBOARD_UNAVAILABLE)));
+        Send tx = new Send(request.seq());
+        outgoing = tx;
+        tx.pipe = ClipboardStreamPipe.write(body, () -> finishWrite(tx, TunnelFrames.CLIPBOARD_OK),
+                error -> finishWrite(tx, TunnelFrames.CLIPBOARD_UNAVAILABLE));
+        tx.deadline = timer.schedule(() -> tx.pipe.fail(new IOException("clipboard send timed out")),
+                TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        // Control frames are ordered. The agent must see BEGIN before the visitor's OPEN_STREAM.
         wire.send(TunnelFrames.CLIPBOARD_DATA_BEGIN,
-                TunnelFrames.clipboardDataBegin(request.seq(), request.mime(), body.length));
+                TunnelFrames.clipboardDataBegin(tx.seq, request.mime(), body.length));
+        wire.transfer(tx.pipe);
     }
 
-    private void finishWrite(int seq, int status) {
-        synchronized (lock) {
-            streaming = false;
+    private synchronized void finishWrite(Send tx, int status) {
+        if (outgoing != tx) {
+            return;
         }
-        wire.send(TunnelFrames.CLIPBOARD_DATA_END, TunnelFrames.clipboardDataEnd(seq, status));
+        outgoing = null;
+        tx.deadline.cancel(false);
+        if (running) {
+            wire.send(TunnelFrames.CLIPBOARD_DATA_END, TunnelFrames.clipboardDataEnd(tx.seq, status));
+            requestNext();
+        }
+    }
+
+    private boolean expecting(Receive rx, int seq, String mime) {
+        return rx != null && !rx.applying && rx.pipe == null && rx.seq == seq && rx.mime.equals(mime);
     }
 
     private void onDataResponse(ByteBuf buf) {
-        TunnelFrames.ClipboardDataResponse response = TunnelFrames.readClipboardDataResponse(buf);
-        boolean apply = false;
-        synchronized (lock) {
-            if (!running || response.seq() != remoteSeq || !requestedMime.equals(response.mime())) {
-                return;
-            }
-            waiting = false;
-            if (response.status() != TunnelFrames.CLIPBOARD_OK) {
-                settled = true;
-                return;
-            }
-            apply = true;
+        var response = TunnelFrames.readClipboardDataResponse(buf);
+        Receive rx = incoming;
+        if (!expecting(rx, response.seq(), response.mime())) {
+            return;
         }
-        if (apply) {
-            apply(response.mime(), response.body());
+        if (response.status() != TunnelFrames.CLIPBOARD_OK || response.body().length != rx.size) {
+            finishReceive(rx);
+            return;
         }
+        apply(rx, response.body());
     }
 
     private void onDataBegin(ByteBuf buf) {
-        TunnelFrames.ClipboardDataBegin begin = TunnelFrames.readClipboardDataBegin(buf);
-        synchronized (lock) {
-            if (!running || begin.seq() != remoteSeq || !requestedMime.equals(begin.mime())) {
-                return;
-            }
-            if (!ClipboardFormats.withinHardCap(begin.size())) {
-                waiting = false;
-                settled = true;
-                return;
-            }
-            streamBody = null;
-            streamEnd = false;
-            streamStatus = -1;
-            streaming = true;
+        var begin = TunnelFrames.readClipboardDataBegin(buf);
+        Receive rx = incoming;
+        if (!expecting(rx, begin.seq(), begin.mime())) {
+            return;
         }
-        wire.transfer(ClipboardStreamPipe.read(begin.size(),
-                bytes -> onStreamBytes(begin.seq(), begin.mime(), bytes),
-                error -> onStreamFailed(begin.seq())));
+        if (begin.size() != rx.size || outgoing != null) {
+            finishReceive(rx);
+            return;
+        }
+        armDeadline(rx);
+        rx.pipe = ClipboardStreamPipe.read(rx.size, bytes -> onStreamBytes(rx, bytes), error -> finishReceive(rx));
+        wire.transfer(rx.pipe);
     }
 
     private void onDataEnd(ByteBuf buf) {
-        TunnelFrames.ClipboardDataEnd end = TunnelFrames.readClipboardDataEnd(buf);
-        byte[] ready = null;
-        String mime = null;
-        synchronized (lock) {
-            if (!running || end.seq() != remoteSeq) {
-                return;
-            }
-            streamEnd = true;
-            streamStatus = end.status();
-            if (streamBody == null) {
-                return;
-            }
-            ready = takeStreamLocked();
-            mime = requestedMime;
-        }
-        if (ready != null) {
-            apply(mime, ready);
-        }
-    }
-
-    private void onStreamBytes(int seq, String mime, byte[] bytes) {
-        byte[] ready = null;
-        synchronized (lock) {
-            if (!running || seq != remoteSeq || !mime.equals(requestedMime)) {
-                return;
-            }
-            streamBody = bytes;
-            if (!streamEnd) {
-                return;
-            }
-            ready = takeStreamLocked();
-        }
-        if (ready != null) {
-            apply(mime, ready);
-        }
-    }
-
-    private void onStreamFailed(int seq) {
-        synchronized (lock) {
-            if (seq != remoteSeq) {
-                return;
-            }
-            streaming = false;
-            waiting = false;
-            settled = true;
-            streamBody = null;
-        }
-    }
-
-    /** Returns the body when the stream ended successfully, or null when the transfer is finished without apply. */
-    private byte[] takeStreamLocked() {
-        streaming = false;
-        waiting = false;
-        settled = true;
-        byte[] body = streamBody;
-        streamBody = null;
-        if (streamStatus != TunnelFrames.CLIPBOARD_OK || body == null) {
-            return null;
-        }
-        return body;
-    }
-
-    private void apply(String mime, byte[] body) {
-        try {
-            access.write(mime, body);
-        } catch (RuntimeException ex) {
-            synchronized (lock) {
-                waiting = false;
-                streaming = false;
-                settled = true;
-            }
+        var end = TunnelFrames.readClipboardDataEnd(buf);
+        Receive rx = incoming;
+        if (rx == null || rx.seq != end.seq() || rx.pipe == null || rx.applying) {
             return;
         }
-        String fp = fingerprint(List.of(new ClipboardItem(mime, body)));
-        synchronized (lock) {
-            suppressFp = fp;
-            offeredFp = fp;
-            pendingFp = fp;
-            waiting = false;
-            streaming = false;
-            settled = true;
+        if (end.status() != TunnelFrames.CLIPBOARD_OK) {
+            finishReceive(rx);
+        } else {
+            rx.ended = true;
+            if (rx.body != null) {
+                apply(rx, rx.body);
+            }
         }
+    }
+
+    private synchronized void onStreamBytes(Receive rx, byte[] bytes) {
+        if (rx != incoming || rx.applying) {
+            return;
+        }
+        if (rx.ended) {
+            apply(rx, bytes);
+        } else {
+            rx.body = bytes;
+            armDeadline(rx);
+        }
+    }
+
+    private void apply(Receive rx, byte[] body) {
+        rx.applying = true;
+        rx.deadline.cancel(false);
+        worker.execute(() -> {
+            try {
+                for (int attempt = 0; attempt < 3 && running && incoming == rx; attempt++) {
+                    if (tryWrite(rx.mime, body)) {
+                        String fp = fingerprint(List.of(new ClipboardItem(rx.mime, body)));
+                        synchronized (this) {
+                            if (incoming == rx) {
+                                pendingFp = offeredFp = fp;
+                                offeredBodies = Map.of();
+                            }
+                        }
+                        return;
+                    }
+                    if (attempt < 2) {
+                        Thread.sleep(50);
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                finishReceive(rx);
+            }
+        });
+    }
+
+    private boolean tryWrite(String mime, byte[] body) {
+        try {
+            return access.write(mime, body);
+        } catch (IllegalStateException busy) {
+            return false;
+        }
+    }
+
+    private synchronized void finishReceive(Receive rx) {
+        if (incoming != rx) {
+            return;
+        }
+        incoming = null;
+        rx.deadline.cancel(false);
+        if (rx.pipe != null) {
+            rx.pipe.fail(new IOException("clipboard receive cancelled"));
+        }
+        settled = true;
+        requestNext();
     }
 
     private void respond(int seq, String mime, int status, byte[] body) {
         wire.send(TunnelFrames.CLIPBOARD_DATA_RESPONSE, TunnelFrames.clipboardDataResponse(seq, mime, status, body));
-    }
-
-    private static String choose(TunnelFrames.ClipboardFormatList list) {
-        List<String> mimes = new ArrayList<>();
-        for (TunnelFrames.ClipboardFormat format : list.formats()) {
-            if (ClipboardFormats.TEXT.equals(format.mime()) || ClipboardFormats.PNG.equals(format.mime())) {
-                mimes.add(format.mime());
-            }
-        }
-        return ClipboardFormats.prefer(mimes);
     }
 
     private static List<TunnelFrames.ClipboardFormat> formats(List<ClipboardItem> items) {
@@ -353,7 +352,7 @@ public final class ClipboardSession {
         ClipboardItem text = null;
         ClipboardItem png = null;
         for (ClipboardItem item : raw) {
-            if (item == null || item.body().length == 0) {
+            if (item == null || item.size() == 0 || !ClipboardFormats.withinHardCap(item.size())) {
                 continue;
             }
             if (text == null && ClipboardFormats.TEXT.equals(item.mime())) {

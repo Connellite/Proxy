@@ -42,8 +42,10 @@ class ClipboardBridgeTest {
     @BeforeEach
     void setUp() throws Exception {
         certificate = new SelfSignedCertificate();
-        X509Certificate leaf = (X509Certificate) CertificateFactory.getInstance("X.509")
-                .generateCertificate(new FileInputStream(certificate.certificate()));
+        X509Certificate leaf;
+        try (var input = new FileInputStream(certificate.certificate())) {
+            leaf = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);
+        }
         serverSsl = SslContextBuilder.forServer(certificate.certificate(), certificate.privateKey()).build();
         clientSsl = TunnelLink.clientSsl(TunnelFingerprint.of(leaf));
         hub = new TunnelRelayHub(serverSsl, List.of(TOKEN), AllowNetworks.everyone(), TunnelStationStore.NONE);
@@ -91,7 +93,8 @@ class ClipboardBridgeTest {
 
     @Test
     void largePayloadUsesTheStreamWhenTheVisitorOwnsIt() throws Exception {
-        byte[] body = payload(TunnelFrames.MAX_BODY);
+        // The payload would fit if the length prefix and frame type were omitted.
+        byte[] body = payload(TunnelFrames.MAX_BODY - 17);
         FakeClipboardAccess visitorClip = new FakeClipboardAccess();
         FakeClipboardAccess agentClip = new FakeClipboardAccess();
         visitorClip.put(ClipboardFormats.TEXT, body);
@@ -126,8 +129,11 @@ class ClipboardBridgeTest {
         TunnelLink visitor = station(VISITOR, visitorClip, true);
         TunnelLink agent = station(AGENT, agentClip, true);
         bridge(visitor, agent);
-        await(agent::clipboardSettled);
+        await(() -> visitorClip.snapshots() >= 3);
+        assertThat(visitor.clipboardOffered()).isFalse();
         assertThat(agentClip.get(ClipboardFormats.TEXT)).isNull();
+        visitorClip.put(ClipboardFormats.TEXT, "small".getBytes(StandardCharsets.UTF_8));
+        await(() -> "small".equals(text(agentClip)));
         assertThat(visitor.helloOk()).isTrue();
         assertThat(agent.helloOk()).isTrue();
     }

@@ -37,6 +37,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -81,10 +83,15 @@ public final class TunnelLink {
     private volatile boolean clipboardEnabled;
     private volatile ClipboardAccess clipboardAccess = AwtClipboardAccess.shared();
     private volatile ClipboardSession clipboard;
+    private final ScheduledExecutorService desktop = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "tunnel-clipboard");
+        thread.setDaemon(true);
+        return thread;
+    });
     private ScheduledFuture<?> clipboardPoll;
     private final Map<Long, ClipboardStreamPipe> clipboardByMark = new ConcurrentHashMap<>();
     private volatile ClipboardStreamPipe agentClipboardPipe;
-    private volatile long agentClipboardStreamId;
+    private ScheduledFuture<?> agentClipboardTimeout;
     private final Set<Channel> clipboardChannels = ConcurrentHashMap.newKeySet();
     private long backoffMs = 1000L;
     private Channel control;
@@ -157,6 +164,7 @@ public final class TunnelLink {
             current.close();
         }
         closeLocal();
+        desktop.shutdownNow();
         group.shutdownGracefully(0, 1, TimeUnit.SECONDS);
     }
 
@@ -671,24 +679,20 @@ public final class TunnelLink {
         }
     }
 
-    private void startClipboard() {
+    private synchronized void startClipboard() {
         stopClipboard();
-        if (!clipboardEnabled || !bridgedRole()) {
+        if (!running || !clipboardEnabled || !bridgedRole()) {
             return;
         }
         ClipboardAccess access = clipboardAccess == null ? AwtClipboardAccess.shared() : clipboardAccess;
-        ClipboardSession session = new ClipboardSession(access, new ClipboardWire());
+        ClipboardSession session = new ClipboardSession(access, new ClipboardWire(), group, desktop,
+                role == TunnelFrames.ROLE_VISITOR);
         clipboard = session;
         session.start();
-        clipboardPoll = group.scheduleAtFixedRate(() -> {
-            ClipboardSession current = clipboard;
-            if (current != null) {
-                current.poll();
-            }
-        }, 200, 200, TimeUnit.MILLISECONDS);
+        clipboardPoll = desktop.scheduleWithFixedDelay(session::poll, 0, 200, TimeUnit.MILLISECONDS);
     }
 
-    private void stopClipboard() {
+    private synchronized void stopClipboard() {
         ScheduledFuture<?> poll = clipboardPoll;
         clipboardPoll = null;
         if (poll != null) {
@@ -703,9 +707,7 @@ public final class TunnelLink {
             pipe.fail(new IOException("clipboard stopped"));
         }
         clipboardByMark.clear();
-        ClipboardStreamPipe agentPipe = agentClipboardPipe;
-        agentClipboardPipe = null;
-        agentClipboardStreamId = 0;
+        ClipboardStreamPipe agentPipe = takeAgentClipboard();
         if (agentPipe != null) {
             agentPipe.fail(new IOException("clipboard stopped"));
         }
@@ -729,29 +731,37 @@ public final class TunnelLink {
             return;
         }
         if (role == TunnelFrames.ROLE_AGENT) {
-            long pendingId = agentClipboardStreamId;
-            if (pendingId > 0) {
-                agentClipboardStreamId = 0;
-                openClipboardData(pendingId, pipe);
-            } else {
-                ClipboardStreamPipe previous = agentClipboardPipe;
-                agentClipboardPipe = pipe;
-                if (previous != null) {
-                    previous.fail(new IOException("clipboard stream replaced"));
+            ClipboardStreamPipe previous = takeAgentClipboard();
+            agentClipboardPipe = pipe;
+            agentClipboardTimeout = group.schedule(() -> {
+                if (agentClipboardPipe == pipe) {
+                    agentClipboardPipe = null;
+                    agentClipboardTimeout = null;
+                    pipe.fail(new IOException("clipboard stream timed out"));
                 }
+            }, 15, TimeUnit.SECONDS);
+            if (previous != null) {
+                previous.fail(new IOException("clipboard stream replaced"));
             }
             return;
         }
         pipe.fail(new IOException("clipboard bridge is down"));
     }
 
-    private void attachAgentClipboard(long streamId) {
+    private ClipboardStreamPipe takeAgentClipboard() {
+        if (agentClipboardTimeout != null) {
+            agentClipboardTimeout.cancel(false);
+            agentClipboardTimeout = null;
+        }
         ClipboardStreamPipe pipe = agentClipboardPipe;
         agentClipboardPipe = null;
+        return pipe;
+    }
+
+    private void attachAgentClipboard(long streamId) {
+        ClipboardStreamPipe pipe = takeAgentClipboard();
         if (pipe != null) {
             openClipboardData(streamId, pipe);
-        } else {
-            agentClipboardStreamId = streamId;
         }
     }
 
@@ -768,7 +778,9 @@ public final class TunnelLink {
                         QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }
                 });
-        bootstrap.connect(relayHost, relayPort).addListener((ChannelFutureListener) future -> {
+        ChannelFuture connection = bootstrap.connect(relayHost, relayPort);
+        pipe.attach(connection.channel());
+        connection.addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
                 pipe.fail(future.cause());
                 return;

@@ -34,20 +34,24 @@ public final class ClipboardFormats {
             return false;
         }
         int mimeBytes = mime == null ? 0 : mime.getBytes(StandardCharsets.UTF_8).length;
-        long overhead = 4L + 2L + mimeBytes + 1L;
+        // Netty limits the entire frame, including length and type.
+        long overhead = 4L + 1L + 4L + 2L + mimeBytes + 1L;
         return overhead + size <= TunnelFrames.MAX_BODY;
     }
 
-    public static String prefer(List<String> mimes) {
-        if (mimes == null) {
-            return null;
+    static TunnelFrames.ClipboardFormat prefer(List<TunnelFrames.ClipboardFormat> formats) {
+        TunnelFrames.ClipboardFormat png = null;
+        for (var format : formats) {
+            if (format.size() == 0 || !withinHardCap(format.size())) {
+                continue;
+            }
+            if (TEXT.equals(format.mime())) {
+                return format;
+            }
+            if (PNG.equals(format.mime())) {
+                png = format;
+            }
         }
-        if (mimes.contains(TEXT)) {
-            return TEXT;
-        }
-        if (mimes.contains(PNG)) {
-            return PNG;
-        }
-        return null;
+        return png;
     }
 }
