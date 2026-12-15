@@ -22,6 +22,8 @@ public interface TunnelService extends RemoteService {
 
     void saveClient(boolean enabled, String server, String token, String fingerprint) throws AdminRpcException;
 
+    void saveClipboard(boolean enabled) throws AdminRpcException;
+
     void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort)
             throws AdminRpcException;
 

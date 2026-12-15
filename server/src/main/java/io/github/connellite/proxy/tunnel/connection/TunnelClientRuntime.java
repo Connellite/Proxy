@@ -48,6 +48,7 @@ public class TunnelClientRuntime {
                 dialAllowCatalog.reload();
                 TunnelLink next = new TunnelLink(ssl, settings.getTunnelClientToken(), settings.getTunnelStationUuid(),
                         forwardCatalog.forwards(), dialAllowCatalog.networks(), settings.getTunnelStationPassword());
+                next.setClipboardEnabled(settings.isTunnelClipboardEnabled());
                 applyPeers(next);
                 next.start(server.host(), server.port());
                 link = next;

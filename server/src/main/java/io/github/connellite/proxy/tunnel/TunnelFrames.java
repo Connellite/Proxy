@@ -35,6 +35,15 @@ public final class TunnelFrames {
     public static final int STREAM_READY = 14;
     public static final int STATION_PASSWORD = 15;
     public static final int CONNECT_DENIED = 16;
+    public static final int CLIPBOARD_FORMAT_LIST = 17;
+    public static final int CLIPBOARD_DATA_REQUEST = 18;
+    public static final int CLIPBOARD_DATA_RESPONSE = 19;
+    public static final int CLIPBOARD_DATA_BEGIN = 20;
+    public static final int CLIPBOARD_DATA_END = 21;
+
+    public static final int CLIPBOARD_OK = 0;
+    public static final int CLIPBOARD_UNAVAILABLE = 1;
+    public static final int CLIPBOARD_TOO_LARGE = 2;
 
     public static final int ROLE_VISITOR = 1;
     public static final int ROLE_AGENT = 2;
@@ -139,6 +148,135 @@ public final class TunnelFrames {
     }
 
     public record OpenStream(long id, long mark, String host, int port) {
+    }
+
+    /** {@code CLIPBOARD_FORMAT_LIST}: sequence, then mime and byte size for each format. */
+    public static byte[] clipboardFormatList(int seq, List<ClipboardFormat> formats) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(seq);
+            int count = formats == null ? 0 : Math.min(formats.size(), 255);
+            buf.writeByte(count);
+            for (int i = 0; i < count; i++) {
+                ClipboardFormat format = formats.get(i);
+                putString(buf, format.mime());
+                buf.writeInt(format.size());
+            }
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static ClipboardFormatList readClipboardFormatList(ByteBuf buf) {
+        int seq = buf.readInt();
+        int count = buf.readUnsignedByte();
+        if (count > 16) {
+            throw new IllegalArgumentException("too many clipboard formats");
+        }
+        List<ClipboardFormat> formats = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            String mime = readString(buf);
+            int size = buf.readInt();
+            formats.add(new ClipboardFormat(mime, size));
+        }
+        return new ClipboardFormatList(seq, List.copyOf(formats));
+    }
+
+    public record ClipboardFormat(String mime, int size) {
+    }
+
+    public record ClipboardFormatList(int seq, List<ClipboardFormat> formats) {
+    }
+
+    public static byte[] clipboardDataRequest(int seq, String mime) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(seq);
+            putString(buf, mime);
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static ClipboardDataRequest readClipboardDataRequest(ByteBuf buf) {
+        int seq = buf.readInt();
+        String mime = readString(buf);
+        return new ClipboardDataRequest(seq, mime);
+    }
+
+    public record ClipboardDataRequest(int seq, String mime) {
+    }
+
+    /** Status {@link #CLIPBOARD_OK} carries the body. Other statuses carry an empty body. */
+    public static byte[] clipboardDataResponse(int seq, String mime, int status, byte[] body) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(seq);
+            putString(buf, mime);
+            buf.writeByte(status);
+            if (status == CLIPBOARD_OK && body != null && body.length > 0) {
+                buf.writeBytes(body);
+            }
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static ClipboardDataResponse readClipboardDataResponse(ByteBuf buf) {
+        int seq = buf.readInt();
+        String mime = readString(buf);
+        int status = buf.readUnsignedByte();
+        byte[] body = new byte[buf.readableBytes()];
+        buf.readBytes(body);
+        return new ClipboardDataResponse(seq, mime, status, body);
+    }
+
+    public record ClipboardDataResponse(int seq, String mime, int status, byte[] body) {
+    }
+
+    public static byte[] clipboardDataBegin(int seq, String mime, int size) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(seq);
+            putString(buf, mime);
+            buf.writeInt(size);
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static ClipboardDataBegin readClipboardDataBegin(ByteBuf buf) {
+        int seq = buf.readInt();
+        String mime = readString(buf);
+        int size = buf.readInt();
+        return new ClipboardDataBegin(seq, mime, size);
+    }
+
+    public record ClipboardDataBegin(int seq, String mime, int size) {
+    }
+
+    public static byte[] clipboardDataEnd(int seq, int status) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(seq);
+            buf.writeByte(status);
+            return copy(buf);
+        } finally {
+            buf.release();
+        }
+    }
+
+    public static ClipboardDataEnd readClipboardDataEnd(ByteBuf buf) {
+        int seq = buf.readInt();
+        int status = buf.readUnsignedByte();
+        return new ClipboardDataEnd(seq, status);
+    }
+
+    public record ClipboardDataEnd(int seq, int status) {
     }
 
     public static byte[] streamHello(String token, String uuid, long id) {
