@@ -129,6 +129,11 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         HostSnapshot snapshot = systemMetricsService.snapshot();
         DashboardHostGWTDTO dto = new DashboardHostGWTDTO();
         dto.setCpuPercent(snapshot.getCpuPercent());
+        dto.setCpuUserPercent(snapshot.getCpuUserPercent());
+        dto.setCpuSystemPercent(snapshot.getCpuSystemPercent());
+        dto.setCpuIowaitPercent(snapshot.getCpuIowaitPercent());
+        dto.setCpuStealPercent(snapshot.getCpuStealPercent());
+        dto.setCpuIdlePercent(snapshot.getCpuIdlePercent());
         dto.setLogicalProcessors(snapshot.getLogicalProcessors());
         dto.setMemoryUsed(snapshot.getMemoryUsed());
         dto.setMemoryTotal(snapshot.getMemoryTotal());

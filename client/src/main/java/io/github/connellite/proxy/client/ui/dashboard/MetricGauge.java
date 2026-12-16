@@ -1,14 +1,18 @@
 package io.github.connellite.proxy.client.ui.dashboard;
 
 import com.google.gwt.canvas.client.Canvas;
+import com.google.gwt.canvas.dom.client.CssColor;
 import com.google.gwt.core.client.Callback;
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.core.client.JavaScriptObject;
+import com.google.gwt.core.client.JsArrayNumber;
+import com.google.gwt.core.client.JsArrayString;
 import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Label;
+import lombok.AllArgsConstructor;
 
 import java.util.ArrayList;
 
@@ -93,6 +97,48 @@ public class MetricGauge extends Composite {
         }
     }
 
+    /**
+     * Coloured slices. A part at or below zero is left out, so a counter the host always reports as
+     * zero draws no arc. With nothing left, the ring is the track colour and the tooltip stays off.
+     */
+    public void updateParts(double centerPercent, String text, Part... parts) {
+        double clamped = centerPercent;
+        if (clamped < 0) {
+            clamped = 0;
+        } else if (clamped > 100) {
+            clamped = 100;
+        }
+        value.setText(percentText(clamped));
+        caption.setText(text);
+        if (canvas == null || !chartPresent()) {
+            return;
+        }
+        JsArrayString labels = JavaScriptObject.createArray().cast();
+        JsArrayNumber values = JavaScriptObject.createArray().cast();
+        JsArrayString colors = JavaScriptObject.createArray().cast();
+        if (parts != null) {
+            for (Part part : parts) {
+                if (part == null || part.percent <= 0) {
+                    continue;
+                }
+                labels.push(part.name + " " + percentText(Math.min(100, part.percent)));
+                values.push(part.percent);
+                colors.push(part.color.value());
+            }
+        }
+        boolean tips = values.length() > 0;
+        if (!tips) {
+            labels.push("");
+            values.push(100);
+            colors.push(lineColor());
+        }
+        if (chart == null) {
+            chart = createPartsChart(canvas.getElement(), labels, values, colors);
+        } else {
+            setParts(chart, labels, values, colors);
+        }
+    }
+
     static String percentText(double percent) {
         long scaled = Math.round(percent * 10.0);
         long whole = scaled / 10;
@@ -145,4 +191,81 @@ public class MetricGauge extends Composite {
         chart.data.datasets[0].data[1] = rest;
         chart.update();
     }-*/;
+
+    private static native String lineColor() /*-{
+        var style = $wnd.getComputedStyle($doc.documentElement);
+        return (style.getPropertyValue("--line") || "#ddd5c8").replace(/^\s+|\s+$/g, "");
+    }-*/;
+
+    private static native JavaScriptObject createPartsChart(Element canvas, JsArrayString labels, JsArrayNumber values,
+                                                            JsArrayString colors) /*-{
+        return new $wnd.Chart(canvas, {
+            type: "doughnut",
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                cutout: "70%",
+                responsive: false,
+                animation: false,
+                interaction: {mode: "point", intersect: true},
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        enabled: false,
+                        external: function(context) {
+                            var el = $doc.getElementById("gauge-tip");
+                            if (!el) {
+                                el = $doc.createElement("div");
+                                el.id = "gauge-tip";
+                                el.className = "gauge-tip";
+                                $doc.body.appendChild(el);
+                            }
+                            var tip = context.tooltip;
+                            var text = "";
+                            if (tip && tip.dataPoints && tip.dataPoints.length) {
+                                var point = tip.dataPoints[0];
+                                var names = context.chart.data.labels;
+                                if (names && names[point.dataIndex]) {
+                                    text = names[point.dataIndex];
+                                }
+                            }
+                            if (!tip || tip.opacity === 0 || !text) {
+                                el.style.opacity = "0";
+                                return;
+                            }
+                            el.textContent = text;
+                            var rect = context.chart.canvas.getBoundingClientRect();
+                            el.style.left = (rect.left + tip.caretX) + "px";
+                            el.style.top = (rect.top + tip.caretY) + "px";
+                            el.style.opacity = "1";
+                        }
+                    }
+                }
+            }
+        });
+    }-*/;
+
+    private static native void setParts(JavaScriptObject chart, JsArrayString labels, JsArrayNumber values,
+                                        JsArrayString colors) /*-{
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = values;
+        chart.data.datasets[0].backgroundColor = colors;
+        chart.update();
+    }-*/;
+
+    /**
+     * One named slice of a coloured ring.
+     */
+    @AllArgsConstructor
+    public static final class Part {
+        public final String name;
+        public final double percent;
+        public final CssColor color;
+    }
 }

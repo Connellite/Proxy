@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.client.ui.dashboard;
 
+import com.google.gwt.canvas.dom.client.CssColor;
 import com.google.gwt.event.dom.client.ChangeEvent;
 import com.google.gwt.event.dom.client.ChangeHandler;
 import com.google.gwt.user.client.rpc.AsyncCallback;
@@ -117,7 +118,12 @@ public class DashboardHostPage extends Composite {
 
     private void apply(DashboardHostGWTDTO dto) {
         DashboardMessages text = AppMessages.DASHBOARD;
-        cpu.update(dto.getCpuPercent(), text.hostCpu(dto.getLogicalProcessors()));
+        cpu.updateParts(dto.getCpuPercent(), text.hostCpu(dto.getLogicalProcessors()),
+                new MetricGauge.Part(text.hostCpuUser(), dto.getCpuUserPercent(), CssColor.make("#3b82f6")),
+                new MetricGauge.Part(text.hostCpuSystem(), dto.getCpuSystemPercent(), CssColor.make("#a855f7")),
+                new MetricGauge.Part(text.hostCpuIowait(), dto.getCpuIowaitPercent(), CssColor.make("#eab308")),
+                new MetricGauge.Part(text.hostCpuSteal(), dto.getCpuStealPercent(), CssColor.make("#ef4444")),
+                new MetricGauge.Part(text.hostCpuIdle(), dto.getCpuIdlePercent(), CssColor.make("#22c55e")));
         ram.update(percent(dto.getMemoryUsed(), dto.getMemoryTotal()),
                 text.hostRam(Formatters.formatBytes(dto.getMemoryUsed()), Formatters.formatBytes(dto.getMemoryTotal())));
         swap.update(percent(dto.getSwapUsed(), dto.getSwapTotal()),

@@ -13,6 +13,11 @@ import java.util.List;
 public final class HostSnapshot {
 
     private double cpuPercent;
+    private double cpuUserPercent;
+    private double cpuSystemPercent;
+    private double cpuIowaitPercent;
+    private double cpuStealPercent;
+    private double cpuIdlePercent;
     private int logicalProcessors;
     private long memoryUsed;
     private long memoryTotal;
@@ -37,6 +42,26 @@ public final class HostSnapshot {
 
     void setCpuPercent(double cpuPercent) {
         this.cpuPercent = cpuPercent;
+    }
+
+    void setCpuUserPercent(double cpuUserPercent) {
+        this.cpuUserPercent = cpuUserPercent;
+    }
+
+    void setCpuSystemPercent(double cpuSystemPercent) {
+        this.cpuSystemPercent = cpuSystemPercent;
+    }
+
+    void setCpuIowaitPercent(double cpuIowaitPercent) {
+        this.cpuIowaitPercent = cpuIowaitPercent;
+    }
+
+    void setCpuStealPercent(double cpuStealPercent) {
+        this.cpuStealPercent = cpuStealPercent;
+    }
+
+    void setCpuIdlePercent(double cpuIdlePercent) {
+        this.cpuIdlePercent = cpuIdlePercent;
     }
 
     void setLogicalProcessors(int logicalProcessors) {
