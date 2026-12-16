@@ -191,11 +191,25 @@ public final class ClipboardSession {
         wire.send(TunnelFrames.CLIPBOARD_DATA_REQUEST, TunnelFrames.clipboardDataRequest(rx.seq, rx.mime));
     }
 
-    private void armDeadline(Receive rx) {
+    private synchronized void armDeadline(Receive rx) {
+        if (incoming != rx || rx.applying) {
+            return;
+        }
         if (rx.deadline != null) {
             rx.deadline.cancel(false);
         }
         rx.deadline = timer.schedule(() -> finishReceive(rx), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private synchronized void armDeadline(Send tx) {
+        if (outgoing != tx) {
+            return;
+        }
+        if (tx.deadline != null) {
+            tx.deadline.cancel(false);
+        }
+        tx.deadline = timer.schedule(() -> tx.pipe.fail(new IOException("clipboard send idle timeout")),
+                TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 
     private void onDataRequest(ByteBuf buf) {
@@ -213,10 +227,10 @@ public final class ClipboardSession {
         }
         Send tx = new Send(request.seq());
         outgoing = tx;
-        tx.pipe = ClipboardStreamPipe.write(body, () -> finishWrite(tx, TunnelFrames.CLIPBOARD_OK),
+        tx.pipe = ClipboardStreamPipe.write(body, () -> armDeadline(tx),
+                () -> finishWrite(tx, TunnelFrames.CLIPBOARD_OK),
                 error -> finishWrite(tx, TunnelFrames.CLIPBOARD_UNAVAILABLE));
-        tx.deadline = timer.schedule(() -> tx.pipe.fail(new IOException("clipboard send timed out")),
-                TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        armDeadline(tx);
         // Control frames are ordered. The agent must see BEGIN before the visitor's OPEN_STREAM.
         wire.send(TunnelFrames.CLIPBOARD_DATA_BEGIN,
                 TunnelFrames.clipboardDataBegin(tx.seq, request.mime(), body.length));
@@ -264,7 +278,8 @@ public final class ClipboardSession {
             return;
         }
         armDeadline(rx);
-        rx.pipe = ClipboardStreamPipe.read(rx.size, bytes -> onStreamBytes(rx, bytes), error -> finishReceive(rx));
+        rx.pipe = ClipboardStreamPipe.read(rx.size, () -> armDeadline(rx),
+                bytes -> onStreamBytes(rx, bytes), error -> finishReceive(rx));
         wire.transfer(rx.pipe);
     }
 

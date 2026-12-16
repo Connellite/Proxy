@@ -1,6 +1,10 @@
 package io.github.connellite.proxy.tunnel.clipboard;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -81,8 +85,65 @@ class ClipboardSessionTest implements ClipboardSession.Wire {
     }
 
     private void expire() {
-        clock.advanceTimeBy(31, TimeUnit.SECONDS);
+        advance(31);
+    }
+
+    private void advance(int seconds) {
+        clock.advanceTimeBy(seconds, TimeUnit.SECONDS);
         clock.runScheduledPendingTasks();
+    }
+
+    @Test
+    void activeReadCanTakeMoreThanThirtySeconds() {
+        receive(CLIPBOARD_FORMAT_LIST, clipboardFormatList(1, List.of(new ClipboardFormat(TEXT, 3))));
+        receive(CLIPBOARD_DATA_BEGIN, clipboardDataBegin(1, TEXT, 3));
+        EmbeddedChannel data = new EmbeddedChannel();
+        try {
+            pipe.start(data, null);
+            for (int i = 1; i <= 3; i++) {
+                advance(20);
+                assertThat(data.isOpen()).isTrue();
+                data.writeInbound(Unpooled.wrappedBuffer(new byte[]{(byte) i}));
+            }
+            advance(20);
+            receive(CLIPBOARD_DATA_END, clipboardDataEnd(1, CLIPBOARD_OK));
+            assertThat(access.get(TEXT)).containsExactly(1, 2, 3);
+        } finally {
+            data.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    void completedWritesExtendTimeoutUntilProgressStops() {
+        var slow = new ChannelOutboundHandlerAdapter() {
+            ChannelPromise pending;
+
+            @Override
+            public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ((ByteBuf) msg).release();
+                pending = promise;
+            }
+        };
+        EmbeddedChannel data = new EmbeddedChannel(slow);
+        try {
+            local(new byte[MAX_BODY]);
+            receive(CLIPBOARD_DATA_REQUEST, clipboardDataRequest(1, TEXT));
+            pipe.start(data, null);
+            announce(2);
+            for (int i = 0; i < 3; i++) {
+                advance(20);
+                assertThat(data.isOpen()).isTrue();
+                slow.pending.setSuccess();
+                data.runPendingTasks();
+            }
+            advance(29);
+            assertThat(requests).isEmpty();
+            advance(2);
+            assertThat(data.isOpen()).isFalse();
+            assertThat(requests).containsExactly(2);
+        } finally {
+            data.finishAndReleaseAll();
+        }
     }
 
     @Test

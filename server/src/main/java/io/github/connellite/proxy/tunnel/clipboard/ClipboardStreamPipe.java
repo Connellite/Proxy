@@ -16,6 +16,9 @@ import java.util.function.Consumer;
  */
 public final class ClipboardStreamPipe {
 
+    // A single large TLS write reports completion only after the entire file is flushed.
+    private static final int WRITE_CHUNK = 16 * 1024;
+    private final Runnable onProgress;
     private volatile Channel active;
     private final boolean writer;
     private final byte[] outgoing;
@@ -25,28 +28,29 @@ public final class ClipboardStreamPipe {
     private final Consumer<Throwable> onFailed;
     private final AtomicBoolean finished = new AtomicBoolean();
 
-    private ClipboardStreamPipe(boolean writer, byte[] outgoing, int expected, Runnable onWritten,
+    private ClipboardStreamPipe(boolean writer, byte[] outgoing, int expected, Runnable onProgress, Runnable onWritten,
                                 Consumer<byte[]> onRead, Consumer<Throwable> onFailed) {
         this.writer = writer;
         this.outgoing = outgoing == null ? new byte[0] : outgoing;
         this.expected = expected;
+        this.onProgress = onProgress;
         this.onWritten = onWritten;
         this.onRead = onRead;
         this.onFailed = onFailed;
     }
 
-    public static ClipboardStreamPipe write(byte[] body, Runnable onWritten, Consumer<Throwable> onFailed) {
+    public static ClipboardStreamPipe write(byte[] body, Runnable onProgress, Runnable onWritten, Consumer<Throwable> onFailed) {
         byte[] payload = body == null ? new byte[0] : body;
-        return new ClipboardStreamPipe(true, payload, payload.length, onWritten, null, onFailed);
+        return new ClipboardStreamPipe(true, payload, payload.length, onProgress, onWritten, null, onFailed);
     }
 
-    public static ClipboardStreamPipe read(int expected, Consumer<byte[]> onRead, Consumer<Throwable> onFailed) {
+    public static ClipboardStreamPipe read(int expected, Runnable onProgress, Consumer<byte[]> onRead, Consumer<Throwable> onFailed) {
         if (!ClipboardFormats.withinHardCap(expected)) {
-            ClipboardStreamPipe pipe = new ClipboardStreamPipe(false, null, 0, null, onRead, onFailed);
+            ClipboardStreamPipe pipe = new ClipboardStreamPipe(false, null, 0, onProgress, null, onRead, onFailed);
             pipe.fail(new IOException("clipboard stream is too large"));
             return pipe;
         }
-        return new ClipboardStreamPipe(false, null, expected, null, onRead, onFailed);
+        return new ClipboardStreamPipe(false, null, expected, onProgress, null, onRead, onFailed);
     }
 
     public void fail(Throwable cause) {
@@ -80,18 +84,12 @@ public final class ClipboardStreamPipe {
             channel.close();
             return;
         }
+        onProgress.run(); // STREAM_READY starts a fresh idle interval.
         if (writer) {
             if (prefix != null) {
                 prefix.release();
             }
-            channel.writeAndFlush(Unpooled.wrappedBuffer(outgoing)).addListener(future -> {
-                if (future.isSuccess()) {
-                    finishWrite();
-                } else {
-                    fail(future.cause());
-                }
-                channel.close();
-            });
+            writeNext(channel, 0);
             return;
         }
         if (expected == 0) {
@@ -115,6 +113,25 @@ public final class ClipboardStreamPipe {
         } else {
             channel.read();
         }
+    }
+
+    private void writeNext(Channel channel, int offset) {
+        if (finished.get()) {
+            return;
+        }
+        int length = Math.min(WRITE_CHUNK, expected - offset);
+        int next = offset + length;
+        channel.writeAndFlush(Unpooled.wrappedBuffer(outgoing, offset, length)).addListener(future -> {
+            if (!future.isSuccess()) {
+                fail(future.cause());
+            } else if (next == expected) {
+                finishWrite();
+                channel.close();
+            } else if (!finished.get()) {
+                onProgress.run();
+                channel.eventLoop().execute(() -> writeNext(channel, next));
+            }
+        });
     }
 
     private void finishWrite() {
@@ -144,6 +161,9 @@ public final class ClipboardStreamPipe {
             if (take > 0) {
                 in.readBytes(buf, filled, take);
                 filled += take;
+                if (filled < expected) {
+                    onProgress.run();
+                }
             }
             if (filled == expected) {
                 finishRead(buf);
