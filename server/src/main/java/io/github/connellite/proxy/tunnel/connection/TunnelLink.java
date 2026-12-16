@@ -2,7 +2,6 @@ package io.github.connellite.proxy.tunnel.connection;
 
 import io.github.connellite.proxy.tunnel.TunnelFingerprint;
 import io.github.connellite.proxy.tunnel.TunnelFrames;
-import io.github.connellite.proxy.tunnel.clipboard.AwtClipboardAccess;
 import io.github.connellite.proxy.tunnel.clipboard.ClipboardAccess;
 import io.github.connellite.proxy.tunnel.clipboard.ClipboardFormats;
 import io.github.connellite.proxy.tunnel.clipboard.ClipboardSession;
@@ -81,7 +80,7 @@ public final class TunnelLink {
     private volatile String deniedPeer = "";
     private volatile AtomicIntegerArray boundPorts = new AtomicIntegerArray(0);
     private volatile boolean clipboardEnabled;
-    private volatile ClipboardAccess clipboardAccess = AwtClipboardAccess.shared();
+    private volatile ClipboardAccess clipboardAccess;
     private volatile ClipboardSession clipboard;
     private final ScheduledExecutorService desktop = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "tunnel-clipboard");
@@ -124,7 +123,7 @@ public final class TunnelLink {
     }
 
     public void setClipboardAccess(ClipboardAccess access) {
-        clipboardAccess = access == null ? AwtClipboardAccess.shared() : access;
+        clipboardAccess = access;
         if (clipboard != null) {
             group.execute(this::startClipboard);
         }
@@ -684,7 +683,11 @@ public final class TunnelLink {
         if (!running || !clipboardEnabled || !bridgedRole()) {
             return;
         }
-        ClipboardAccess access = clipboardAccess == null ? AwtClipboardAccess.shared() : clipboardAccess;
+        ClipboardAccess access = clipboardAccess;
+        if (access == null) {
+            access = ClipboardAccess.system();
+        }
+        log.info("Tunnel clipboard enabled using {}", access.getClass().getSimpleName());
         ClipboardSession session = new ClipboardSession(access, new ClipboardWire(), group, desktop,
                 role == TunnelFrames.ROLE_VISITOR);
         clipboard = session;

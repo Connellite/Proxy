@@ -1,11 +1,13 @@
 package io.github.connellite.proxy.tunnel.clipboard;
 
 import io.github.connellite.proxy.tunnel.TunnelFrames;
+import lombok.experimental.UtilityClass;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** Clipboard mime types, size limits, and the internal stream target. */
+@UtilityClass
 public final class ClipboardFormats {
 
     public static final String TEXT = "text/plain";
@@ -18,9 +20,6 @@ public final class ClipboardFormats {
     public static final int PORT = 0;
 
     public static final int HARD_MAX = 32 * 1024 * 1024;
-
-    private ClipboardFormats() {
-    }
 
     public static boolean isMagic(String host, int port) {
         return HOST.equals(host) && port == PORT;

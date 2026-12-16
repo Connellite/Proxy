@@ -1,8 +1,11 @@
 package io.github.connellite.proxy.tunnel.clipboard;
 
 import io.github.connellite.proxy.tunnel.TunnelFrames;
+import io.github.connellite.proxy.util.jna.Win32Failure;
 import io.netty.buffer.ByteBuf;
+import lombok.extern.slf4j.Slf4j;
 
+import java.awt.*;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -21,6 +24,7 @@ import java.util.concurrent.TimeUnit;
  * Offer, request, and apply clipboard bytes for one bridge.
  * A payload that fits in a control frame is inline. A larger one uses {@link ClipboardStreamPipe}.
  */
+@Slf4j
 public final class ClipboardSession {
 
     private static final int TIMEOUT_SECONDS = 30;
@@ -39,6 +43,7 @@ public final class ClipboardSession {
     private volatile Receive incoming;
     private TunnelFrames.ClipboardFormatList queued;
     private boolean settled;
+    private boolean readFailureLogged;
 
     private static final class Send {
         final int seq;
@@ -116,7 +121,13 @@ public final class ClipboardSession {
         try {
             items = supported(access.snapshot());
             fp = fingerprint(items);
-        } catch (RuntimeException unavailable) {
+            readFailureLogged = false;
+        } catch (RuntimeException | LinkageError | AWTError unavailable) {
+            if (!readFailureLogged) {
+                String reason = failureReason(unavailable);
+                log.warn("Clipboard read failed using {} ({}), polling will continue", access.getClass().getSimpleName(), reason);
+                readFailureLogged = true;
+            }
             return;
         }
         synchronized (this) {
@@ -224,7 +235,8 @@ public final class ClipboardSession {
         }
     }
 
-    private boolean expecting(Receive rx, int seq, String mime) {
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
+    boolean expecting(Receive rx, int seq, String mime) {
         return rx != null && !rx.applying && rx.pipe == null && rx.seq == seq && rx.mime.equals(mime);
     }
 
@@ -290,7 +302,7 @@ public final class ClipboardSession {
         worker.execute(() -> {
             try {
                 for (int attempt = 0; attempt < 3 && running && incoming == rx; attempt++) {
-                    if (tryWrite(rx.mime, body)) {
+                    if (tryWrite(rx.mime, body, attempt == 2)) {
                         String fp = fingerprint(List.of(new ClipboardItem(rx.mime, body)));
                         synchronized (this) {
                             if (incoming == rx) {
@@ -312,12 +324,24 @@ public final class ClipboardSession {
         });
     }
 
-    private boolean tryWrite(String mime, byte[] body) {
+    private boolean tryWrite(String mime, byte[] body, boolean lastAttempt) {
         try {
-            return access.write(mime, body);
-        } catch (IllegalStateException busy) {
+            boolean written = access.write(mime, body);
+            if (!written && lastAttempt) {
+                log.warn("Clipboard write rejected by {}", access.getClass().getSimpleName());
+            }
+            return written;
+        } catch (RuntimeException | LinkageError | AWTError failure) {
+            if (lastAttempt) {
+                String reason = failureReason(failure);
+                log.warn("Clipboard write failed using {} ({})", access.getClass().getSimpleName(), reason);
+            }
             return false;
         }
+    }
+
+    private static String failureReason(Throwable error) {
+        return error instanceof Win32Failure ? error.getMessage() : error.getClass().getName();
     }
 
     private synchronized void finishReceive(Receive rx) {

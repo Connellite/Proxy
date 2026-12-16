@@ -102,22 +102,26 @@ public final class AwtClipboardAccess implements ClipboardAccess {
             return false;
         }
         try {
-            if (ClipboardFormats.FILES.equals(mime)) {
-                List<File> files = ClipboardFiles.materialize(body);
-                if (!files.isEmpty()) {
-                    FileSelection selection = new FileSelection(files);
-                    clipboard.setContents(selection, selection);
+            switch (mime) {
+                case ClipboardFormats.FILES -> {
+                    List<File> files = ClipboardFiles.materialize(body);
+                    if (!files.isEmpty()) {
+                        FileSelection selection = new FileSelection(files);
+                        clipboard.setContents(selection, selection);
+                        return true;
+                    }
+                }
+                case ClipboardFormats.TEXT -> {
+                    clipboard.setContents(new StringSelection(new String(body, StandardCharsets.UTF_8)), null);
                     return true;
                 }
-            } else if (ClipboardFormats.TEXT.equals(mime)) {
-                clipboard.setContents(new StringSelection(new String(body, StandardCharsets.UTF_8)), null);
-                return true;
-            } else if (ClipboardFormats.PNG.equals(mime)) {
-                BufferedImage image = readPng(body);
-                if (image != null) {
-                    ImageSelection selection = new ImageSelection(image);
-                    clipboard.setContents(selection, selection);
-                    return true;
+                case ClipboardFormats.PNG -> {
+                    BufferedImage image = readPng(body);
+                    if (image != null) {
+                        ImageSelection selection = new ImageSelection(image);
+                        clipboard.setContents(selection, selection);
+                        return true;
+                    }
                 }
             }
         } catch (Exception ex) {
@@ -136,11 +140,11 @@ public final class AwtClipboardAccess implements ClipboardAccess {
         return Toolkit.getDefaultToolkit().getSystemClipboard();
     }
 
-    private static boolean validSize(int width, int height) {
+    static boolean validSize(int width, int height) {
         return width > 0 && height > 0 && (long) width * height <= MAX_PIXELS;
     }
 
-    private static BufferedImage readPng(byte[] body) throws IOException {
+    static BufferedImage readPng(byte[] body) throws IOException {
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(body))) {
             var readers = ImageIO.getImageReadersByFormatName("png");
             if (!readers.hasNext()) {
@@ -211,7 +215,7 @@ public final class AwtClipboardAccess implements ClipboardAccess {
         return digest.digest();
     }
 
-    private byte[] pngBytes(Object value) throws Exception {
+    byte[] pngBytes(Object value) throws Exception {
         if (!(value instanceof Image image) || !validSize(image.getWidth(null), image.getHeight(null))) {
             return null;
         }
