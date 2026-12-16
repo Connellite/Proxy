@@ -22,7 +22,7 @@ public final class ClipboardFormats {
     public static final int HARD_MAX = 32 * 1024 * 1024;
 
     public static boolean isMagic(String host, int port) {
-        return HOST.equals(host) && port == PORT;
+        return HOST.equalsIgnoreCase(host) && port == PORT;
     }
 
     public static boolean withinHardCap(int size) {
@@ -47,13 +47,13 @@ public final class ClipboardFormats {
             if (format.size() == 0 || !withinHardCap(format.size())) {
                 continue;
             }
-            if (FILES.equals(format.mime())) {
+            if (FILES.equalsIgnoreCase(format.mime())) {
                 return format;
             }
-            if (text == null && TEXT.equals(format.mime())) {
+            if (text == null && TEXT.equalsIgnoreCase(format.mime())) {
                 text = format;
             }
-            if (PNG.equals(format.mime())) {
+            if (PNG.equalsIgnoreCase(format.mime())) {
                 png = format;
             }
         }
