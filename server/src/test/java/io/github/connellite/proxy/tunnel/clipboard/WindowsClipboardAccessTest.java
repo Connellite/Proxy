@@ -3,6 +3,8 @@ package io.github.connellite.proxy.tunnel.clipboard;
 import com.sun.jna.Pointer;
 import io.github.connellite.proxy.util.jna.Win32Failure;
 import io.github.connellite.proxy.util.jna.binding.WindowsClipboard;
+import io.github.connellite.proxy.util.jna.binding.WindowsKernel;
+import io.github.connellite.proxy.util.jna.binding.WindowsShell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -51,7 +53,7 @@ class WindowsClipboardAccessTest {
 
     @AfterEach
     void release() {
-        handles.values().forEach(handle -> WindowsClipboard.Kernel.instance().GlobalFree(handle));
+        handles.values().forEach(handle -> WindowsKernel.instance().GlobalFree(handle));
     }
 
     @Test
@@ -101,7 +103,7 @@ class WindowsClipboardAccessTest {
             assertThat(access.snapshot().get(0).body()).isEqualTo(body);
         } finally {
             char[] path = new char[32768];
-            int len = WindowsClipboard.Shell.instance().DragQueryFileW(handles.get(15), 0, path, path.length);
+            int len = WindowsShell.instance().DragQueryFileW(handles.get(15), 0, path, path.length);
             Path created = Path.of(new String(path, 0, len));
             assertThat(created.getParent().getFileName().toString()).startsWith("tunnel-clipboard-");
             Files.delete(created);

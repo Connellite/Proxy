@@ -5,8 +5,8 @@ import com.sun.jna.WString;
 import com.sun.jna.platform.win32.BaseTSD.SIZE_T;
 import io.github.connellite.proxy.util.jna.Win32Failure;
 import io.github.connellite.proxy.util.jna.binding.WindowsClipboard;
-import io.github.connellite.proxy.util.jna.binding.WindowsClipboard.Kernel;
-import io.github.connellite.proxy.util.jna.binding.WindowsClipboard.Shell;
+import io.github.connellite.proxy.util.jna.binding.WindowsKernel;
+import io.github.connellite.proxy.util.jna.binding.WindowsShell;
 
 import java.io.File;
 import java.io.IOException;
@@ -114,7 +114,7 @@ final class WindowsClipboardAccess implements ClipboardAccess {
     }
 
     private static byte[] copy(Pointer handle, long limit) {
-        Kernel kernel = Kernel.instance();
+        WindowsKernel kernel = WindowsKernel.instance();
         long size = kernel.GlobalSize(handle).longValue();
         if (size <= 0 || size > limit) {
             return null;
@@ -131,7 +131,7 @@ final class WindowsClipboardAccess implements ClipboardAccess {
     }
 
     private static List<Path> filePaths(Pointer drop) {
-        Shell shell = Shell.instance();
+        WindowsShell shell = WindowsShell.instance();
         int count = shell.DragQueryFileW(drop, -1, null, 0);
         if (count < 1 || count > 64) {
             return List.of();
@@ -215,7 +215,7 @@ final class WindowsClipboardAccess implements ClipboardAccess {
     }
 
     private void publish(int format, byte[] data, boolean clear) {
-        Kernel kernel = Kernel.instance();
+        WindowsKernel kernel = WindowsKernel.instance();
         Pointer handle = kernel.GlobalAlloc(GMEM_MOVEABLE, new SIZE_T(data.length));
         if (handle == null) {
             throw failure("GlobalAlloc");
