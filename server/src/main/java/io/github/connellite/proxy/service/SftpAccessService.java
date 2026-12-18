@@ -1,6 +1,9 @@
 package io.github.connellite.proxy.service;
 
+import io.github.connellite.proxy.dto.AuthenticatedSession;
+import io.github.connellite.proxy.model.ProxyGroup;
 import io.github.connellite.proxy.model.ProxyUser;
+import io.github.connellite.proxy.repository.ProxyGroupRepository;
 import io.github.connellite.proxy.model.SftpAccess;
 import io.github.connellite.proxy.proxy.ssh.sftp.SftpGrant;
 import io.github.connellite.proxy.repository.ProxyUserRepository;
@@ -15,16 +18,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
-/** Per-user SFTP folders ({@link SftpAccess}). */
+/** Personal and inherited SFTP folders. */
 @Service
 @RequiredArgsConstructor
 public class SftpAccessService {
 
     private final SftpAccessRepository repository;
     private final ProxyUserRepository userRepository;
+    private final ProxyGroupRepository groupRepository;
+    private final SettingsService settingsService;
 
     @Transactional(readOnly = true)
     public List<SftpAccess> findAll() {
@@ -61,16 +69,47 @@ public class SftpAccessService {
         }
     }
 
-    /** The user's grant if one is set and the folder still exists. */
+    @Transactional
+    public void saveGroup(long groupId, String path, boolean readOnly, int priority) {
+        ProxyGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new IllegalArgumentException("Group not found: " + groupId));
+        if (!settingsService.get().isSshEnabled() || !group.isSshAccess()) {
+            throw new IllegalStateException("Enable the SSH proxy and SSH access for this group first");
+        }
+        String root = normalizeRoot(path);
+        group.setSftpRootPath(root);
+        group.setSftpReadOnly(root != null && readOnly);
+        group.setSftpPriority(root == null ? 0 : priority);
+        groupRepository.save(group);
+    }
+
+    /** Choose the assignment before checking the disk. A missing folder must never expose another root. */
     @Transactional(readOnly = true)
-    public Optional<SftpGrant> findGrant(String userId) {
-        if (userId == null) {
+    public Optional<SftpGrant> findGrant(AuthenticatedSession session) {
+        Optional<SftpAccess> personal = repository.findById(session.userId());
+        if (personal.isPresent()) {
+            SftpAccess access = personal.get();
+            return grant(access.getRootPath(), access.isReadOnly());
+        }
+        if (session.groupExternalNames().isEmpty()) {
             return Optional.empty();
         }
-        return repository.findById(userId)
-                .filter(access -> StringUtils.isNotBlank(access.getRootPath()))
-                .map(access -> new SftpGrant(Path.of(access.getRootPath()), access.isReadOnly()))
-                .filter(grant -> Files.isDirectory(grant.root()));
+        Set<String> membership = session.groupExternalNames().stream()
+                .map(ProxyGroupService::normalize).collect(Collectors.toSet());
+        return groupRepository.findBySshAccessTrue().stream()
+                .filter(group -> StringUtils.isNotBlank(group.getSftpRootPath()))
+                .filter(group -> membership.contains(ProxyGroupService.normalize(group.getExternalName())))
+                .min(Comparator.comparingInt(ProxyGroup::getSftpPriority).reversed().thenComparing(ProxyGroup::getId))
+                .flatMap(group -> grant(group.getSftpRootPath(), group.isSftpReadOnly()));
+    }
+
+    private static Optional<SftpGrant> grant(String path, boolean readOnly) {
+        if (StringUtils.isBlank(path)) {
+            return Optional.empty();
+        }
+        Path root = Path.of(path);
+        return root.isAbsolute() && ServerDirectoryUtils.isBrowsable(root)
+                ? Optional.of(new SftpGrant(root, readOnly)) : Optional.empty();
     }
 
     static String normalizeRoot(String value) {

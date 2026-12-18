@@ -10,4 +10,7 @@ public interface SftpServiceAsync {
     void saveSftpAccess(String userId, String path, boolean readOnly, AsyncCallback<Void> callback);
 
     void removeSftpAccess(String userId, AsyncCallback<Void> callback);
+    void saveGroupSftpAccess(long groupId, String path, boolean readOnly, int priority, AsyncCallback<Void> callback);
+
+    void removeGroupSftpAccess(long groupId, AsyncCallback<Void> callback);
 }

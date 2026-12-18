@@ -587,7 +587,9 @@ input[type="date"].date-input::-webkit-calendar-picker-indicator {
 .sftp-table { min-width: 760px; }
 .sftp-table td:nth-child(1) { width: 22%; }
 .sftp-table td:nth-child(3) { width: 12%; white-space: nowrap; }
-.sftp-table td:nth-child(4) { width: 26%; }
+.sftp-table td:last-child { width: 26%; }
+.sftp-group-table { min-width: 860px; }
+.sftp-group-table td:nth-child(4) { width: 7rem; }
 .sftp-table td:nth-child(1) .badge { margin-left: 0.4rem; min-width: 0; }
 .sftp-table .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .sftp-table input[type="text"] { font: inherit; padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 6px; }

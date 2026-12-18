@@ -70,6 +70,7 @@ class ProxyAuthServiceGssapiTest {
 
         assertThat(session).isPresent();
         assertThat(session.get().userId()).isEqualTo("alice");
+        assertThat(session.get().groupExternalNames()).containsExactly(GROUP_SID);
         ArgumentCaptor<ProxyUser> saved = ArgumentCaptor.forClass(ProxyUser.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().getExternalName()).isEqualTo(USER_SID);
@@ -183,6 +184,7 @@ class ProxyAuthServiceGssapiTest {
 
         assertThat(session).isPresent();
         assertThat(session.get().userId()).isEqualTo("alice");
+        assertThat(session.get().groupExternalNames()).containsExactly(GROUP_SID);
     }
 
     @Test

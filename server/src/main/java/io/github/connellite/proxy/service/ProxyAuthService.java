@@ -233,7 +233,7 @@ public class ProxyAuthService {
                     method, who, user.getId());
             return Optional.empty();
         }
-        return Optional.of(new AuthenticatedSession(user));
+        return Optional.of(new AuthenticatedSession(user, adUser.groupExternalNames()));
     }
 
     /**

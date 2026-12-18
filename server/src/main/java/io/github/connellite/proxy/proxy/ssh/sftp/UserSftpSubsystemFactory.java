@@ -1,7 +1,9 @@
 package io.github.connellite.proxy.proxy.ssh.sftp;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.sshd.common.AttributeRepository;
+import org.apache.sshd.common.file.FileSystemFactory;
+import org.apache.sshd.common.session.SessionContext;
+import org.apache.sshd.sftp.server.SftpSubsystem;
 import org.apache.sshd.server.channel.ChannelSession;
 import org.apache.sshd.server.command.Command;
 import org.apache.sshd.server.session.ServerSession;
@@ -22,13 +24,15 @@ import java.util.function.Function;
 @Slf4j
 public final class UserSftpSubsystemFactory implements SubsystemFactory {
 
-    /** Grant resolved for the session's latest SFTP channel; read by the file system factory and accessor. */
-    public static final AttributeRepository.AttributeKey<SftpGrant> SFTP_GRANT_KEY = new AttributeRepository.AttributeKey<>();
-
     private final Function<ServerSession, Optional<SftpGrant>> grantResolver;
-    private final SftpSubsystemFactory delegate = new SftpSubsystemFactory.Builder()
-            .withFileSystemAccessor(ReadOnlyAwareSftpFileSystemAccessor.INSTANCE)
-            .build();
+    private final SftpSubsystemFactory readOnly = configurator(true);
+    private final SftpSubsystemFactory writable = configurator(false);
+
+    private static SftpSubsystemFactory configurator(boolean readOnly) {
+        return new SftpSubsystemFactory.Builder()
+                .withFileSystemAccessor(new ReadOnlyAwareSftpFileSystemAccessor(readOnly))
+                .build();
+    }
 
     public UserSftpSubsystemFactory(Function<ServerSession, Optional<SftpGrant>> grantResolver) {
         this.grantResolver = Objects.requireNonNull(grantResolver, "grantResolver");
@@ -46,8 +50,15 @@ public final class UserSftpSubsystemFactory implements SubsystemFactory {
         if (grant.isEmpty()) {
             return new SftpNoticeSubsystem();
         }
-        session.setAttribute(SFTP_GRANT_KEY, grant.get());
-        return delegate.createSubsystem(channel);
+        // Each channel keeps its own root and permissions, even if an administrator changes
+        // the assignment before the next channel opens on this same SSH connection.
+        SftpGrant selected = grant.get();
+        return new SftpSubsystem(channel, selected.readOnly() ? readOnly : writable) {
+            @Override
+            public void setFileSystemFactory(FileSystemFactory ignored, SessionContext context) throws IOException {
+                setFileSystem(new SftpRootFileSystemFactory(selected.root()).createFileSystem(context));
+            }
+        };
     }
 
     private Optional<SftpGrant> resolve(ServerSession session) {

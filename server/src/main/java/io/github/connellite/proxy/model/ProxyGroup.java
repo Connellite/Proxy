@@ -37,7 +37,7 @@ import org.hibernate.annotations.ColumnDefault;
 import java.time.Instant;
 
 /**
- * Directory group imported from AD. Membership is not stored: it is read from AD on each Kerberos login.
+ * Directory group imported from AD. Membership is not stored: it is read from AD on each domain login.
  */
 @Getter
 @Setter
@@ -87,6 +87,22 @@ public class ProxyGroup {
     @Type(type = "true_false")
 #endif
     private boolean uiAccess = false;
+
+    @Column(name = "SFTP_ROOT_PATH", length = 1024)
+    private String sftpRootPath;
+
+    @Column(name = "SFTP_READ_ONLY", nullable = false)
+    @ColumnDefault("'F'")
+#if SPRING_BOOT_3
+    @Convert(converter = TrueFalseConverter.class)
+#else
+    @Type(type = "true_false")
+#endif
+    private boolean sftpReadOnly;
+
+    @Column(name = "SFTP_PRIORITY", nullable = false)
+    @ColumnDefault("0")
+    private int sftpPriority;
 
     @Column(name = "CREATED_AT", nullable = false)
     @ColumnDefault("CURRENT_TIMESTAMP")

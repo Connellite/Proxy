@@ -39,7 +39,7 @@ import java.time.Instant;
 
 /**
  * SFTP access of one proxy user: a server folder exposed as {@code /} over SFTP.
- * No row means SFTP is off for that user. Keyed by the user id ({@code USR_ID}).
+ * Without a row, domain accounts may inherit a group folder. Keyed by the user id ({@code USR_ID}).
  */
 @Getter
 @Setter

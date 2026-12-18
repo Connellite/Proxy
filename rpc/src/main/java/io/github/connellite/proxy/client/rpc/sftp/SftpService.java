@@ -10,8 +10,11 @@ public interface SftpService extends RemoteService {
 
     SftpPageGWTDTO getSftpAccess();
 
-    /** Grants or changes SFTP access. A blank {@code path} turns SFTP off for the user. */
+    /** Grants or changes SFTP access. A blank {@code path} removes the personal assignment. */
     void saveSftpAccess(String userId, String path, boolean readOnly) throws AdminRpcException;
 
     void removeSftpAccess(String userId) throws AdminRpcException;
+    void saveGroupSftpAccess(long groupId, String path, boolean readOnly, int priority) throws AdminRpcException;
+
+    void removeGroupSftpAccess(long groupId) throws AdminRpcException;
 }

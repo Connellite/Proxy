@@ -1,6 +1,5 @@
 package io.github.connellite.proxy.proxy.ssh.sftp;
 
-import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.server.FileHandle;
 import org.apache.sshd.sftp.server.SftpFileSystemAccessor;
 import org.apache.sshd.sftp.server.SftpSubsystemProxy;
@@ -26,11 +25,11 @@ import java.util.Set;
 /**
  * Every SFTP change (open for write, mkdir, link, rename, copy, delete, set attributes) goes through
  * {@link SftpFileSystemAccessor}; this one refuses them with {@code SSH_FX_PERMISSION_DENIED} when the
- * session's {@link SftpGrant} is read-only. Reads use the stock implementation.
+ * channel's {@link SftpGrant} is read-only. Reads use the stock implementation.
  */
 public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystemAccessor {
 
-    public static final ReadOnlyAwareSftpFileSystemAccessor INSTANCE = new ReadOnlyAwareSftpFileSystemAccessor();
+    private final boolean readOnly;
 
     private static final Set<StandardOpenOption> WRITE_OPTIONS = EnumSet.of(
             StandardOpenOption.WRITE,
@@ -40,7 +39,8 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
             StandardOpenOption.TRUNCATE_EXISTING,
             StandardOpenOption.DELETE_ON_CLOSE);
 
-    private ReadOnlyAwareSftpFileSystemAccessor() {
+    ReadOnlyAwareSftpFileSystemAccessor(boolean readOnly) {
+        this.readOnly = readOnly;
     }
 
     /**
@@ -64,7 +64,7 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
             throws IOException {
         for (OpenOption option : options) {
             if (WRITE_OPTIONS.contains(option)) {
-                denyIfReadOnly(subsystem, file);
+                denyIfReadOnly(file);
                 break;
             }
         }
@@ -76,7 +76,7 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
             SftpSubsystemProxy subsystem, Path file, Map<String, byte[]> extensions, LinkOption... options)
             throws IOException {
         if (extensions != null && !extensions.isEmpty()) {
-            denyIfReadOnly(subsystem, file);
+            denyIfReadOnly(file);
         }
         SftpFileSystemAccessor.super.applyExtensionFileAttributes(subsystem, file, extensions, options);
     }
@@ -85,21 +85,21 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
     public void setFileAttribute(
             SftpSubsystemProxy subsystem, Path file, String view, String attribute, Object value,
             LinkOption... options) throws IOException {
-        denyIfReadOnly(subsystem, file);
+        denyIfReadOnly(file);
         SftpFileSystemAccessor.super.setFileAttribute(subsystem, file, view, attribute, value, options);
     }
 
     @Override
     public void setFileOwner(SftpSubsystemProxy subsystem, Path file, Principal value, LinkOption... options)
             throws IOException {
-        denyIfReadOnly(subsystem, file);
+        denyIfReadOnly(file);
         SftpFileSystemAccessor.super.setFileOwner(subsystem, file, value, options);
     }
 
     @Override
     public void setGroupOwner(SftpSubsystemProxy subsystem, Path file, Principal value, LinkOption... options)
             throws IOException {
-        denyIfReadOnly(subsystem, file);
+        denyIfReadOnly(file);
         SftpFileSystemAccessor.super.setGroupOwner(subsystem, file, value, options);
     }
 
@@ -107,7 +107,7 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
     public void setFilePermissions(
             SftpSubsystemProxy subsystem, Path file, Set<PosixFilePermission> perms, LinkOption... options)
             throws IOException {
-        denyIfReadOnly(subsystem, file);
+        denyIfReadOnly(file);
         SftpFileSystemAccessor.super.setFilePermissions(subsystem, file, perms, options);
     }
 
@@ -115,40 +115,40 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
     public void setFileAccessControl(
             SftpSubsystemProxy subsystem, Path file, List<AclEntry> acl, LinkOption... options)
             throws IOException {
-        denyIfReadOnly(subsystem, file);
+        denyIfReadOnly(file);
         SftpFileSystemAccessor.super.setFileAccessControl(subsystem, file, acl, options);
     }
 
     @Override
     public void createDirectory(SftpSubsystemProxy subsystem, Path path) throws IOException {
-        denyIfReadOnly(subsystem, path);
+        denyIfReadOnly(path);
         SftpFileSystemAccessor.super.createDirectory(subsystem, path);
     }
 
     @Override
     public void createLink(SftpSubsystemProxy subsystem, Path link, Path existing, boolean symLink)
             throws IOException {
-        denyIfReadOnly(subsystem, link);
+        denyIfReadOnly(link);
         SftpFileSystemAccessor.super.createLink(subsystem, link, existing, symLink);
     }
 
     @Override
     public void renameFile(SftpSubsystemProxy subsystem, Path oldPath, Path newPath, Collection<CopyOption> opts)
             throws IOException {
-        denyIfReadOnly(subsystem, oldPath);
+        denyIfReadOnly(oldPath);
         SftpFileSystemAccessor.super.renameFile(subsystem, oldPath, newPath, opts);
     }
 
     @Override
     public void copyFile(SftpSubsystemProxy subsystem, Path src, Path dst, Collection<CopyOption> opts)
             throws IOException {
-        denyIfReadOnly(subsystem, dst);
+        denyIfReadOnly(dst);
         SftpFileSystemAccessor.super.copyFile(subsystem, src, dst, opts);
     }
 
     @Override
     public void removeFile(SftpSubsystemProxy subsystem, Path path, boolean isDirectory) throws IOException {
-        denyIfReadOnly(subsystem, path);
+        denyIfReadOnly(path);
         SftpFileSystemAccessor.super.removeFile(subsystem, path, isDirectory);
     }
 
@@ -157,11 +157,8 @@ public final class ReadOnlyAwareSftpFileSystemAccessor implements SftpFileSystem
         return getClass().getSimpleName();
     }
 
-    private static void denyIfReadOnly(SftpSubsystemProxy subsystem, Path path) throws AccessDeniedException {
-        ServerSession session = subsystem == null ? null : subsystem.getServerSession();
-        SftpGrant grant = session == null ? null : session.getAttribute(UserSftpSubsystemFactory.SFTP_GRANT_KEY);
-        // No grant means the file system could not have been created; fail closed anyway.
-        if (grant == null || grant.readOnly()) {
+    private void denyIfReadOnly(Path path) throws AccessDeniedException {
+        if (readOnly) {
             throw new AccessDeniedException(String.valueOf(path), null, "Read-only SFTP access");
         }
     }

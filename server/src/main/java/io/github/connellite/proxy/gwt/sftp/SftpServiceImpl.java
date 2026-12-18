@@ -1,15 +1,18 @@
 package io.github.connellite.proxy.gwt.sftp;
 
 import io.github.connellite.proxy.client.rpc.AdminRpcException;
+import io.github.connellite.proxy.client.rpc.dto.SftpGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.sftp.SftpService;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.gwt.AdminRpcSupport;
 import io.github.connellite.proxy.gwt.GwtRemoteServiceServlet;
+import io.github.connellite.proxy.model.ProxyGroup;
 import io.github.connellite.proxy.model.ProxyUser;
 import io.github.connellite.proxy.model.SftpAccess;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
+import io.github.connellite.proxy.service.ProxyGroupService;
 import io.github.connellite.proxy.service.ProxyUserService;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.SftpAccessService;
@@ -24,6 +27,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SftpServiceImpl extends GwtRemoteServiceServlet implements SftpService {
 
+    private final ProxyGroupService groupService;
     private final ProxyUserService userService;
     private final SftpAccessService sftpAccessService;
     private final SettingsService settingsService;
@@ -38,6 +42,16 @@ public class SftpServiceImpl extends GwtRemoteServiceServlet implements SftpServ
         page.setSshEnabled(settings.isSshEnabled());
         page.setSshRunning(proxyServerManager.isSshRunning());
         page.setSshPort(settings.getSshPort());
+        for (ProxyGroup group : groupService.findAll()) {
+            SftpGroupRowGWTDTO row = new SftpGroupRowGWTDTO();
+            row.setGroupId(group.getId());
+            row.setName(group.getName());
+            row.setSshAccess(group.isSshAccess());
+            row.setRoot(group.getSftpRootPath());
+            row.setReadOnly(group.isSftpReadOnly());
+            row.setPriority(group.getSftpPriority());
+            page.getGroups().add(row);
+        }
         Map<String, SftpAccess> access = new HashMap<>();
         for (SftpAccess row : sftpAccessService.findAll()) {
             access.put(row.getUserId(), row);
@@ -45,6 +59,7 @@ public class SftpServiceImpl extends GwtRemoteServiceServlet implements SftpServ
         for (ProxyUser user : userService.findAll()) {
             SftpUserRowGWTDTO row = new SftpUserRowGWTDTO();
             row.setUserId(user.getId());
+            row.setDomainAccount(user.isDomainAccount());
             boolean overQuota = trafficStatsService.isOverTrafficLimit(user.getId(), user.getTrafficLimitBytes());
             row.setUsable(user.isUsable() && !overQuota && user.hasUserRole());
             SftpAccess granted = access.get(user.getId());
@@ -71,5 +86,18 @@ public class SftpServiceImpl extends GwtRemoteServiceServlet implements SftpServ
         } catch (RuntimeException ex) {
             throw rpc.toRpcException("Failed to remove SFTP access", ex);
         }
+    }
+    @Override
+    public void saveGroupSftpAccess(long groupId, String path, boolean readOnly, int priority) throws AdminRpcException {
+        try {
+            sftpAccessService.saveGroup(groupId, path, readOnly, priority);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to update group SFTP access", ex);
+        }
+    }
+
+    @Override
+    public void removeGroupSftpAccess(long groupId) throws AdminRpcException {
+        saveGroupSftpAccess(groupId, null, false, 0);
     }
 }

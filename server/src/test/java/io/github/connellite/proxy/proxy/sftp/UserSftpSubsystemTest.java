@@ -1,8 +1,8 @@
 package io.github.connellite.proxy.proxy.sftp;
 
 import io.github.connellite.proxy.proxy.ssh.sftp.SftpGrant;
-import io.github.connellite.proxy.proxy.ssh.sftp.SftpNoticeSubsystem;
 import io.github.connellite.proxy.proxy.ssh.sftp.SftpRootFileSystemFactory;
+import io.github.connellite.proxy.proxy.ssh.sftp.SftpNoticeSubsystem;
 import io.github.connellite.proxy.proxy.ssh.sftp.UserSftpSubsystemFactory;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.channel.ClientChannel;
@@ -41,6 +41,7 @@ class UserSftpSubsystemTest {
     @TempDir
     static Path tempDir;
 
+    private static volatile SftpGrant assignment;
     private static Path root;
     private static Path outside;
     private static SshServer sshd;
@@ -59,6 +60,7 @@ class UserSftpSubsystemTest {
         sshd.setKeyPairProvider(new SimpleGeneratorHostKeyProvider());
         sshd.setPasswordAuthenticator((user, password, session) -> "secret".equals(password));
         UserSftpSubsystemFactory sftp = new UserSftpSubsystemFactory(session -> switch (session.getUsername()) {
+            case "domain" -> Optional.of(assignment);
             case "dave" -> Optional.of(new SftpGrant(root, false));
             case "rita" -> Optional.of(new SftpGrant(root, true));
             default -> Optional.empty();
@@ -80,6 +82,22 @@ class UserSftpSubsystemTest {
         }
         if (sshd != null) {
             sshd.stop(true);
+        }
+    }
+
+    @Test
+    void newChannelDoesNotChangeTheFirstChannelsPermissions() throws IOException {
+        assignment = new SftpGrant(root, true);
+        try (ClientSession session = login("domain");
+             SftpClient first = SftpClientFactory.instance().createSftpClient(session)) {
+            assignment = new SftpGrant(outside, false);
+            try (SftpClient second = SftpClientFactory.instance().createSftpClient(session)) {
+                assertThat(names(second, "/")).contains("secret.txt");
+                assertThat(names(first, "/")).contains("existing.txt").doesNotContain("secret.txt");
+                assertThatThrownBy(() -> first.mkdir("/blocked")).isInstanceOf(SftpException.class);
+                second.mkdir("/allowed");
+                second.rmdir("/allowed");
+            }
         }
     }
 

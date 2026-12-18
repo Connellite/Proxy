@@ -125,7 +125,7 @@ public class ProxyGroupService {
         return true;
     }
 
-    private static String normalize(String sid) {
+    static String normalize(String sid) {
         return sid == null ? "" : sid.trim().toUpperCase(Locale.ROOT);
     }
 }

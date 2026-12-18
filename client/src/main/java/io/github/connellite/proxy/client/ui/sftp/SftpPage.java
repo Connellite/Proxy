@@ -1,11 +1,7 @@
 package io.github.connellite.proxy.client.ui.sftp;
 
 import com.google.gwt.core.client.GWT;
-import com.google.gwt.event.dom.client.ClickEvent;
-import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.dom.client.KeyCodes;
-import com.google.gwt.event.dom.client.KeyDownEvent;
-import com.google.gwt.event.dom.client.KeyDownHandler;
 import com.google.gwt.safehtml.client.SafeHtmlTemplates;
 import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.Window;
@@ -22,6 +18,7 @@ import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.SftpMessages;
 import io.github.connellite.proxy.client.ui.AppShell;
 import io.github.connellite.proxy.client.ui.UiTemplates;
+import io.github.connellite.proxy.client.rpc.dto.SftpGroupRowGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpPageGWTDTO;
 import io.github.connellite.proxy.client.rpc.dto.SftpUserRowGWTDTO;
 import io.github.connellite.proxy.client.util.CellCopy;
@@ -29,10 +26,7 @@ import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
 import io.github.connellite.proxy.client.util.picker.DirectoryPickerDialog;
 
-/**
- * Per-user SFTP folders. The folder becomes the user's {@code /} over SFTP, either read-only or
- * read/write; users without a folder are refused. Editing is available only while the SSH proxy is enabled.
- */
+/** Personal and inherited SFTP root folders and access modes. */
 public class SftpPage extends Composite {
 
     private final AppShell shell;
@@ -68,7 +62,6 @@ public class SftpPage extends Composite {
         notice.setVisible(false);
         root.add(notice);
 
-        tableHost.setStyleName("table-wrap");
         root.add(tableHost);
 
         initWidget(root);
@@ -104,105 +97,143 @@ public class SftpPage extends Composite {
         }
 
         tableHost.clear();
-        FlexTable table = new FlexTable();
-        table.setStyleName("users-table sftp-table");
-        String[] headers = {text.colUser(), text.colFolder(), text.colAccess(), text.colActions()};
-        Tables.header(table, headers);
-
+        tableHost.add(new HTML(UiTemplates.HEADINGS.h2(text.groups())));
+        Label hint = new Label(text.priorityHint());
+        hint.setStyleName("hint");
+        tableHost.add(hint);
+        FlexTable groups = new FlexTable();
+        groups.setStyleName("users-table sftp-table sftp-group-table");
+        Tables.header(groups, text.colGroup(), text.colFolder(), text.colAccess(),
+                text.priority(), text.colActions());
         int row = 1;
-        if (page.getUsers() != null) {
-            for (SftpUserRowGWTDTO user : page.getUsers()) {
-                addRow(table, row++, user, editable);
-            }
+        for (SftpGroupRowGWTDTO group : page.getGroups()) {
+            addRow(groups, row++, group.getName(), group.getRoot(), group.isReadOnly(),
+                    group.isSshAccess(), editable && group.isSshAccess(), false, group);
         }
-        if (row == 1) {
-            table.setText(1, 0, text.noUsers());
-            table.getFlexCellFormatter().setColSpan(1, 0, headers.length);
+        showTable(groups, 5, text.noGroups());
+
+        tableHost.add(new HTML(UiTemplates.HEADINGS.h2(text.users())));
+        FlexTable users = new FlexTable();
+        users.setStyleName("users-table sftp-table");
+        Tables.header(users, new String[]{text.colUser(), text.colFolder(), text.colAccess(), text.colActions()});
+        row = 1;
+        for (SftpUserRowGWTDTO user : page.getUsers()) {
+            addRow(users, row++, user.getUserId(), user.getRoot(), user.isReadOnly(),
+                    user.isUsable(), editable, user.isDomainAccount(), null);
+        }
+        showTable(users, 4, text.noUsers());
+    }
+
+    private void showTable(FlexTable table, int columns, String empty) {
+        if (table.getRowCount() == 1) {
+            table.setText(1, 0, empty);
+            table.getFlexCellFormatter().setColSpan(1, 0, columns);
             table.getCellFormatter().setStyleName(1, 0, "empty");
         }
         CellCopy.install(table);
-        tableHost.add(table);
+        FlowPanel wrap = new FlowPanel();
+        wrap.setStyleName("table-wrap");
+        wrap.add(table);
+        tableHost.add(wrap);
     }
 
-    private void addRow(FlexTable table, int row, final SftpUserRowGWTDTO user, boolean editable) {
+    private void addRow(FlexTable table, int row, String name, String root, boolean restricted,
+                        boolean usable, boolean editable, boolean domain, SftpGroupRowGWTDTO group) {
         SftpMessages text = AppMessages.SFTP;
         SafeHtml status;
-        if (user.getRoot() == null) {
-            status = TEMPLATES.off(user.getUserId(), text.off());
-        } else if (!user.isUsable()) {
-            status = TEMPLATES.inactive(user.getUserId(), text.userInactive());
-        } else if (user.isReadOnly()) {
-            status = TEMPLATES.readOnly(user.getUserId(), text.readOnly());
+        if (group != null && !usable) {
+            status = TEMPLATES.inactive(name, text.groupInactive());
+        } else if (root == null) {
+            status = TEMPLATES.off(name, domain ? text.inherited() : text.off());
+        } else if (!usable) {
+            status = TEMPLATES.inactive(name, text.userInactive());
         } else {
-            status = TEMPLATES.readWrite(user.getUserId(), text.readWrite());
+            status = restricted ? TEMPLATES.readOnly(name, text.readOnly()) : TEMPLATES.readWrite(name, text.readWrite());
         }
         table.setHTML(row, 0, status);
 
-        final CheckBox readOnly = new CheckBox(text.readOnly());
-        readOnly.setValue(user.getRoot() != null && user.isReadOnly());
-        readOnly.setTitle(text.readOnlyTitle());
-        readOnly.setEnabled(editable);
-
-        final TextBox folder = new TextBox();
-        folder.setText(user.getRoot() == null ? "" : user.getRoot());
-        folder.getElement().setAttribute("placeholder", text.folderPlaceholder());
+        TextBox folder = new TextBox();
+        folder.setText(root == null ? "" : root);
+        folder.getElement().setAttribute("placeholder", group != null ? text.groupPlaceholder()
+                : domain ? text.inherited() : text.folderPlaceholder());
         folder.getElement().setAttribute("maxlength", "1024");
         folder.setWidth("100%");
         folder.setEnabled(editable);
-        folder.addKeyDownHandler(new KeyDownHandler() {
-            @Override
-            public void onKeyDown(KeyDownEvent event) {
-                if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
-                    save(user.getUserId(), folder.getText(), readOnly.getValue());
+        table.setWidget(row, 1, folder);
+
+        CheckBox readOnly = new CheckBox(text.readOnly());
+        readOnly.setValue(restricted);
+        readOnly.setTitle(text.readOnlyTitle());
+        readOnly.setEnabled(editable);
+        table.setWidget(row, 2, readOnly);
+
+        TextBox priority = group == null ? null : new TextBox();
+        if (group != null) {
+            priority.setText(Integer.toString(group.getPriority()));
+            priority.setWidth("100%");
+            priority.setTitle(text.priorityHint());
+            priority.setEnabled(editable);
+            table.setWidget(row, 3, priority);
+        }
+
+        Runnable remove = () -> {
+            if (group != null) {
+                if (Window.confirm(text.groupConfirm(name))) {
+                    shell.getSftp().removeGroupSftpAccess(group.getGroupId(), refreshed(text.groupRemoved(name)));
+                }
+            } else if (Window.confirm(domain ? text.inheritConfirm(name) : text.turnOffConfirm(name))) {
+                shell.getSftp().removeSftpAccess(name, refreshed(domain ? text.inheritSaved(name) : text.turnedOff(name)));
+            }
+        };
+        Runnable submit = () -> {
+            String path = folder.getText().trim();
+            if (path.isEmpty()) {
+                if (root != null) {
+                    remove.run();
+                }
+                return;
+            }
+            boolean ro = readOnly.getValue();
+            AsyncCallback<Void> callback = refreshed(ro ? text.savedReadOnly(name) : text.savedReadWrite(name));
+            if (group == null) {
+                shell.getSftp().saveSftpAccess(name, path, ro, callback);
+            } else {
+                try {
+                    int value = Integer.parseInt(priority.getText().trim());
+                    shell.getSftp().saveGroupSftpAccess(group.getGroupId(), path, ro, value, callback);
+                } catch (NumberFormatException ex) {
+                    Window.alert(text.invalidPriority());
+                    priority.setFocus(true);
                 }
             }
+        };
+        folder.addKeyDownHandler(event -> {
+            if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
+                submit.run();
+            }
         });
-        table.setWidget(row, 1, folder);
-        table.setWidget(row, 2, readOnly);
 
         FlowPanel actions = new FlowPanel();
         actions.setStyleName("actions");
         Button browse = new Button(text.browse());
-        browse.addClickHandler(new ClickHandler() {
-            @Override
-            public void onClick(ClickEvent event) {
-                new DirectoryPickerDialog(shell.getFiles(), folder.getText(), new DirectoryPickerDialog.Callback() {
-                    @Override
-                    public void onSelected(String path) {
-                        folder.setText(path);
-                    }
-                });
-            }
-        });
+        browse.addClickHandler(event -> new DirectoryPickerDialog(shell.getFiles(), folder.getText(), folder::setText));
         Button save = new Button(AppMessages.COMMON.save());
         save.setStyleName("primary");
-        save.addClickHandler(new ClickHandler() {
-            @Override
-            public void onClick(ClickEvent event) {
-                save(user.getUserId(), folder.getText(), readOnly.getValue());
-            }
-        });
-        Button clear = new Button(text.disable());
+        save.addClickHandler(event -> submit.run());
+        Button clear = new Button(domain || group != null ? text.removeFolder() : text.disable());
         clear.setStyleName("danger");
-        clear.addClickHandler(new ClickHandler() {
-            @Override
-            public void onClick(ClickEvent event) {
-                if (Window.confirm(text.turnOffConfirm(user.getUserId()))) {
-                    remove(user.getUserId());
-                }
-            }
-        });
+        clear.addClickHandler(event -> remove.run());
         browse.setEnabled(editable);
         save.setEnabled(editable);
-        clear.setEnabled(editable && user.getRoot() != null);
+        clear.setEnabled(editable && root != null);
         actions.add(browse);
         actions.add(save);
         actions.add(clear);
-        table.setWidget(row, 3, actions);
+        table.setWidget(row, group == null ? 3 : 4, actions);
     }
 
-    private void remove(final String userId) {
-        shell.getSftp().removeSftpAccess(userId, new AsyncCallback<Void>() {
+    private AsyncCallback<Void> refreshed(String message) {
+        return new AsyncCallback<>() {
             @Override
             public void onFailure(Throwable caught) {
                 Rpc.showFailure(caught);
@@ -210,28 +241,9 @@ public class SftpPage extends Composite {
 
             @Override
             public void onSuccess(Void result) {
-                shell.showFlash(AppMessages.SFTP.turnedOff(userId), true);
+                shell.showFlash(message, true);
                 load();
             }
-        });
-    }
-
-    private void save(final String userId, String path, final boolean readOnly) {
-        final boolean clearing = path == null || path.trim().isEmpty();
-        shell.getSftp().saveSftpAccess(userId, path, readOnly, new AsyncCallback<>() {
-            @Override
-            public void onFailure(Throwable caught) {
-                Rpc.showFailure(caught);
-            }
-
-            @Override
-            public void onSuccess(Void result) {
-                SftpMessages text = AppMessages.SFTP;
-                shell.showFlash(clearing
-                        ? text.turnedOff(userId)
-                        : (readOnly ? text.savedReadOnly(userId) : text.savedReadWrite(userId)), true);
-                load();
-            }
-        });
+        };
     }
 }

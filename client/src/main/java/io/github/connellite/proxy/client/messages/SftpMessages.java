@@ -69,4 +69,48 @@ public interface SftpMessages extends Messages {
 
     @Key("savedReadWrite")
     String savedReadWrite(String userId);
+    @Key("groups")
+    String groups();
+
+    @Key("users")
+    String users();
+
+    @Key("colGroup")
+    String colGroup();
+
+    @Key("priority")
+    String priority();
+
+    @Key("priorityHint")
+    String priorityHint();
+
+    @Key("invalidPriority")
+    String invalidPriority();
+
+    @Key("noGroups")
+    String noGroups();
+
+    @Key("groupInactive")
+    String groupInactive();
+
+    @Key("inherited")
+    String inherited();
+
+    @Key("removeFolder")
+    String removeFolder();
+
+    @Key("inheritConfirm")
+    String inheritConfirm(String name);
+
+    @Key("inheritSaved")
+    String inheritSaved(String name);
+
+    @Key("groupConfirm")
+    String groupConfirm(String name);
+
+    @Key("groupRemoved")
+    String groupRemoved(String name);
+
+    @Key("groupPlaceholder")
+    String groupPlaceholder();
 }

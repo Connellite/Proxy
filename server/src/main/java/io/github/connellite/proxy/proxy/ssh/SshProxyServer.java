@@ -64,7 +64,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * An interactive shell is rejected with a GitHub-style notice. An exec command is served as
  * SFTP whatever the command text is, including a configured path such as {@code sudo /usr/lib/sftp-server}.
  * SFTP is served from the user's SFTP folder (chrooted as {@code /}, read-only or read/write) when the user has
- * {@link io.github.connellite.proxy.model.SftpAccess}, otherwise rejected the same way.
+ * a personal or group SFTP folder, otherwise rejected the same way.
  * Auth and connection/traffic limits reuse {@link io.github.connellite.proxy.model.ProxyUser}
  * via {@link ProxyAuthService}.
  */
@@ -215,7 +215,7 @@ public final class SshProxyServer implements ServerListener, AutoCloseable {
 
     private Optional<SftpGrant> sftpGrant(ServerSession session) {
         AuthenticatedSession auth = session.getAttribute(AUTH_KEY);
-        return auth == null ? Optional.empty() : sftpAccessService.findGrant(auth.userId());
+        return auth == null ? Optional.empty() : sftpAccessService.findGrant(auth);
     }
 
     private boolean allowForward(Session session) {

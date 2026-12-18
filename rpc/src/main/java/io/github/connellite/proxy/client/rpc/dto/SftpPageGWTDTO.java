@@ -16,5 +16,6 @@ public class SftpPageGWTDTO implements IsSerializable {
     private boolean sshEnabled;
     private boolean sshRunning;
     private int sshPort;
+    private List<SftpGroupRowGWTDTO> groups = new ArrayList<>();
     private List<SftpUserRowGWTDTO> users = new ArrayList<>();
 }
