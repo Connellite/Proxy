@@ -9,7 +9,7 @@ import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.channel.socket.nio.NioSocketChannel;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import io.netty.handler.codec.LengthFieldPrepender;
 import io.netty.handler.ssl.SslContext;
@@ -17,7 +17,6 @@ import io.netty.handler.ssl.SslContextBuilder;
 import org.xbill.DNS.Message;
 
 import javax.net.ssl.SSLException;
-import java.net.InetSocketAddress;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -45,9 +44,7 @@ public final class DotResolver extends AbstractUpstreamDnsResolver {
         byte[] wire = query.toWire(65535);
         int expectedId = query.getHeader().getID();
         SslContext ssl = TlsHolder.CONTEXT;
-        Bootstrap bootstrap = new Bootstrap()
-                .group(group())
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(group())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Math.min(Integer.MAX_VALUE, timeoutMs()))
                 .handler(new ChannelInitializer<SocketChannel>() {
                     @Override
@@ -77,7 +74,7 @@ public final class DotResolver extends AbstractUpstreamDnsResolver {
                         });
                     }
                 });
-        ChannelFuture connect = bootstrap.connect(new InetSocketAddress(host, port));
+        ChannelFuture connect = bootstrap.connect(host, port);
         future.whenComplete((r, e) -> connect.channel().close());
         connect.addListener((ChannelFuture done) -> {
             if (!done.isSuccess()) {

@@ -127,6 +127,24 @@ public interface UpstreamMessages extends Messages {
     @Key("outboundTtlHint")
     String outboundTtlHint();
 
+    @Key("outboundInterface")
+    String outboundInterface();
+
+    @Key("outboundInterfaceHint")
+    String outboundInterfaceHint();
+
+    @Key("outboundInterfaceSystem")
+    String outboundInterfaceSystem();
+
+    @Key("outboundInterfaceDns")
+    String outboundInterfaceDns();
+
+    @Key("outboundInterfaceDnsHint")
+    String outboundInterfaceDnsHint();
+
+    @Key("outboundInterfaceDnsServer")
+    String outboundInterfaceDnsServer();
+
     @Key("clientHelloSplitTunnel")
     String clientHelloSplitTunnel();
 

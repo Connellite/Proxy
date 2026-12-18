@@ -17,7 +17,7 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.socket.nio.NioSocketChannel;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.handler.ssl.AbstractSniHandler;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.concurrent.Future;
@@ -127,8 +127,7 @@ final class TcpAcceptHandler extends AbstractSniHandler<InetSocketAddress> {
             connectViaUpstream(ctx, target.getHostString(), target.getPort());
             return;
         }
-        Bootstrap bootstrap = new Bootstrap().group(ctx.channel().eventLoop())
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(ctx.channel().eventLoop())
                 .option(ChannelOption.AUTO_READ, false)
                 .option(ChannelOption.TCP_NODELAY, true)
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.max(1, properties.getConnectTimeoutMs()))

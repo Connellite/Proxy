@@ -4,7 +4,9 @@ import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.mapper.AppSettingsMapper;
 import io.github.connellite.proxy.model.ConfigEntry;
+import io.github.connellite.proxy.directory.AdLdapClient;
 import io.github.connellite.proxy.proxy.outbound.ClientHelloSplitMode;
+import io.github.connellite.proxy.proxy.outbound.OutboundInterfaceSettings;
 import io.github.connellite.proxy.proxy.outbound.TlsRecordSplitter;
 import io.github.connellite.proxy.proxy.ssh.SshAuthMode;
 import io.github.connellite.proxy.repository.ConfigRepository;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +31,7 @@ public class SettingsService {
     private final ConfigRepository repository;
     private final ProxyProperties properties;
     private final AppSettingsMapper appSettingsMapper;
+    private final AdLdapClient ldapClient;
 
     /** Last committed settings; {@code null} until loaded or after a save. */
     private volatile AppSettings cached;
@@ -62,6 +66,8 @@ public class SettingsService {
         if (settings.getOutboundTtl() < 0 || settings.getOutboundTtl() > 255) {
             throw new IllegalArgumentException("Outbound TTL must be between 0 and 255 (0 = OS default)");
         }
+        OutboundInterfaceSettings.normalize(settings);
+        boolean dropLdap = outboundRouteChanged(cached, settings);
         checkSplitPosition(settings.getClientHelloSplitTunnelPosition());
         checkSplitPosition(settings.getClientHelloSplitUpstreamPosition());
         settings.setClientHelloSplitTunnelMode(ClientHelloSplitMode.fromWire(settings.getClientHelloSplitTunnelMode()).name());
@@ -76,6 +82,9 @@ public class SettingsService {
             @Override
             public void afterCommit() {
                 store(seen, committed);
+                if (dropLdap) {
+                    ldapClient.discardPool();
+                }
             }
 
             @Override
@@ -272,6 +281,11 @@ public class SettingsService {
         settings.setSiteBindHost(ParseUtils.parseString(map.get(ConfigEntry.SITE_BIND_HOST), settings.getSiteBindHost()));
         settings.setSitePort(ParseUtils.parseInt(map.get(ConfigEntry.SITE_PORT), settings.getSitePort()));
         settings.setOutboundTtl(ParseUtils.parseInt(map.get(ConfigEntry.OUTBOUND_TTL), settings.getOutboundTtl()));
+        settings.setOutboundInterface(StringUtils.trimToEmpty(map.get(ConfigEntry.OUTBOUND_INTERFACE)));
+        settings.setOutboundInterfaceDns(ParseUtils.parseBoolean(map.get(ConfigEntry.OUTBOUND_INTERFACE_DNS),
+                settings.isOutboundInterfaceDns()));
+        settings.setOutboundInterfaceDnsServer(ParseUtils.parseString(map.get(ConfigEntry.OUTBOUND_INTERFACE_DNS_SERVER),
+                settings.getOutboundInterfaceDnsServer()));
         settings.setClientHelloSplitTunnelEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED), settings.isClientHelloSplitTunnelEnabled()));
         settings.setClientHelloSplitTunnelMode(ParseUtils.parseString(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE), settings.getClientHelloSplitTunnelMode()));
         settings.setClientHelloSplitTunnelPosition(ParseUtils.parseInt(map.get(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_POSITION), settings.getClientHelloSplitTunnelPosition()));
@@ -380,6 +394,10 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.SITE_BIND_HOST, settings.getSiteBindHost()));
         entries.add(new ConfigEntry(ConfigEntry.SITE_PORT, Integer.toString(settings.getSitePort())));
         entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_TTL, Integer.toString(settings.getOutboundTtl())));
+        entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_INTERFACE, StringUtils.trimToEmpty(settings.getOutboundInterface())));
+        entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_INTERFACE_DNS, Boolean.toString(settings.isOutboundInterfaceDns())));
+        entries.add(new ConfigEntry(ConfigEntry.OUTBOUND_INTERFACE_DNS_SERVER,
+                StringUtils.trimToEmpty(settings.getOutboundInterfaceDnsServer())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_ENABLED, Boolean.toString(settings.isClientHelloSplitTunnelEnabled())));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_MODE, settings.getClientHelloSplitTunnelMode()));
         entries.add(new ConfigEntry(ConfigEntry.CLIENT_HELLO_SPLIT_TUNNEL_POSITION, Integer.toString(settings.getClientHelloSplitTunnelPosition())));
@@ -405,6 +423,17 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_PASSWORD, settings.getTunnelStationPassword()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIPBOARD_ENABLED, Boolean.toString(settings.isTunnelClipboardEnabled())));
         return entries;
+    }
+
+    private static boolean outboundRouteChanged(AppSettings before, AppSettings after) {
+        if (before == null) {
+            return !StringUtils.trimToEmpty(after.getOutboundInterface()).isEmpty() || after.isOutboundInterfaceDns();
+        }
+        return !Objects.equals(StringUtils.trimToEmpty(before.getOutboundInterface()),
+                StringUtils.trimToEmpty(after.getOutboundInterface()))
+                || before.isOutboundInterfaceDns() != after.isOutboundInterfaceDns()
+                || !Objects.equals(StringUtils.trimToEmpty(before.getOutboundInterfaceDnsServer()),
+                StringUtils.trimToEmpty(after.getOutboundInterfaceDnsServer()));
     }
 
     private static void checkSplitPosition(int position) {

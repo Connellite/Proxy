@@ -12,7 +12,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 
 import java.io.FileDescriptor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.net.Socket;
 
 /**
  * GraalVM reflection/JNI metadata for {@link io.github.connellite.proxy.proxy.outbound.OutboundIpTtl}.
@@ -33,7 +35,19 @@ public class OutboundIpTtlNativeConfiguration {
 
             registerGetFd(hints, classLoader, "sun.nio.ch.SocketChannelImpl");
             registerGetFd(hints, classLoader, "sun.nio.ch.DatagramChannelImpl");
+            registerGetFd(hints, classLoader, "sun.nio.ch.NioSocketImpl");
             registerSetIntOption0(hints, classLoader);
+            registerDescriptorField(hints, classLoader, "sun.nio.ch.WindowsAsynchronousSocketChannelImpl");
+            registerDescriptorField(hints, classLoader, "sun.nio.ch.UnixAsynchronousSocketChannelImpl");
+            registerDescriptorField(hints, classLoader, "sun.nio.ch.AsynchronousSocketChannelImpl");
+            registerDescriptorField(hints, classLoader, "sun.nio.ch.NioSocketImpl");
+            registerDeclaredField(hints, FileDescriptor.class, "fd");
+            registerDeclaredField(hints, FileDescriptor.class, "handle");
+            registerDeclaredMethod(hints, Socket.class, "getImpl");
+            registerDeclaredField(hints, classLoader,
+                    "org.apache.sshd.common.io.nio2.Nio2ServiceFactory", "group");
+            registerDeclaredField(hints, classLoader,
+                    "org.apache.sshd.common.io.nio2.Nio2ServiceFactory", "resuming");
         }
 
         private static void registerJavaChannel(RuntimeHints hints, Class<?> type) {
@@ -52,6 +66,37 @@ public class OutboundIpTtlNativeConfiguration {
                 }
             } catch (ClassNotFoundException ignored) {
                 // JDK / platform variant without this channel impl
+            }
+        }
+
+        private static void registerDescriptorField(RuntimeHints hints, ClassLoader classLoader, String className) {
+            registerDeclaredField(hints, classLoader, className, "fd");
+        }
+
+        private static void registerDeclaredField(RuntimeHints hints, Class<?> type, String name) {
+            try {
+                Field field = type.getDeclaredField(name);
+                hints.reflection().registerField(field);
+            } catch (NoSuchFieldException ignored) {
+                // The field exists only on one JDK or OS.
+            }
+        }
+
+        private static void registerDeclaredField(RuntimeHints hints, ClassLoader classLoader, String className,
+                                                  String name) {
+            try {
+                Class<?> type = Class.forName(className, false, classLoader);
+                registerDeclaredField(hints, type, name);
+            } catch (ClassNotFoundException ignored) {
+                // Optional JDK or SSHD type.
+            }
+        }
+
+        private static void registerDeclaredMethod(RuntimeHints hints, Class<?> type, String name) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getName().equals(name)) {
+                    hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
+                }
             }
         }
 

@@ -3,6 +3,7 @@ package io.github.connellite.proxy.proxy.ssh;
 import io.github.connellite.proxy.config.ProxyProperties;
 import io.github.connellite.proxy.dto.UpstreamSnapshot;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.github.connellite.proxy.proxy.outbound.TunnelCallback;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
@@ -10,7 +11,6 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.channel.socket.nio.NioSocketChannel;
 #if SPRING_BOOT_3
 import jakarta.annotation.PreDestroy;
 #else
@@ -140,9 +140,7 @@ public class SshUpstreamClient {
                                  ClientSession session,
                                  SshdSocketAddress bound,
                                  TunnelCallback callback) {
-        Bootstrap bootstrap = new Bootstrap()
-                .group(inbound.eventLoop())
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(inbound.eventLoop())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, properties.getConnectTimeoutMs())
                 .option(ChannelOption.SO_KEEPALIVE, true)
                 .option(ChannelOption.TCP_NODELAY, true)

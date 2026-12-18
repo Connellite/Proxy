@@ -106,6 +106,12 @@ public class ConfigEntry {
     public static final String SITE_PORT = "site_port";
     /** Outbound IP TTL (0 = OS default, 1–255 = override on proxy→direct/upstream sockets). */
     public static final String OUTBOUND_TTL = "outbound_ttl";
+    /** OS interface name for outbound sockets. Empty follows the system route. */
+    public static final String OUTBOUND_INTERFACE = "outbound_interface";
+    /** When true, names are resolved by a DNS query sent on {@link #OUTBOUND_INTERFACE}. */
+    public static final String OUTBOUND_INTERFACE_DNS = "outbound_interface_dns";
+    /** IP literal of the DNS server used when {@link #OUTBOUND_INTERFACE_DNS} is set. */
+    public static final String OUTBOUND_INTERFACE_DNS_SERVER = "outbound_interface_dns_server";
     public static final String CLIENT_HELLO_SPLIT_TUNNEL_ENABLED = "client_hello_split_tunnel_enabled";
     public static final String CLIENT_HELLO_SPLIT_TUNNEL_MODE = "client_hello_split_tunnel_mode";
     public static final String CLIENT_HELLO_SPLIT_TUNNEL_POSITION = "client_hello_split_tunnel_position";

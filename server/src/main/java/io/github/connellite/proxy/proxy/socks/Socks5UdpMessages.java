@@ -29,7 +29,8 @@ final class Socks5UdpMessages {
         String host = Socks5AddressDecoder.DEFAULT.decodeAddress(atyp, content);
         int port = content.readUnsignedShort();
         ByteBuf data = content.readRetainedSlice(content.readableBytes());
-        return new Decoded(new InetSocketAddress(host, port), data);
+        // Leave the name unresolved so the outbound route, not this decode, chooses the resolver.
+        return new Decoded(InetSocketAddress.createUnresolved(host, port), data);
     }
 
     static ByteBuf encode(ByteBuf allocatorBuf, InetSocketAddress source, ByteBuf payload) throws Exception {

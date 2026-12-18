@@ -199,6 +199,17 @@ public class AppSettings {
      */
     private int outboundTtl = 0;
 
+    /**
+     * OS interface name for outbound sockets. Empty follows the system route, including a VPN.
+     */
+    private String outboundInterface = "";
+
+    /** Resolve names with a DNS query sent on {@link #outboundInterface}. */
+    private boolean outboundInterfaceDns = false;
+
+    /** IP literal queried when {@link #outboundInterfaceDns} is set. */
+    private String outboundInterfaceDnsServer = "1.1.1.1";
+
     /** Cut the site's first ClientHello after the handshake with an HTTP or SOCKS5 upstream. */
     private boolean clientHelloSplitTunnelEnabled = false;
 

@@ -14,7 +14,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.socket.nio.NioSocketChannel;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.HttpClientCodec;
 import io.netty.handler.codec.http.HttpHeaderNames;
@@ -31,9 +31,9 @@ import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -193,8 +193,8 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
         }
         CompletableFuture.supplyAsync(() -> {
                     try {
-                        return InetAddress.getByName(host);
-                    } catch (UnknownHostException ex) {
+                        return OutboundRoute.resolveNow(host, port).getAddress();
+                    } catch (IOException ex) {
                         throw new CompletionException(ex);
                     }
                 }, resolver)
@@ -212,8 +212,7 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
             releasePending();
             return;
         }
-        Bootstrap bootstrap = new Bootstrap().group(client.eventLoop())
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(client.eventLoop())
                 .option(ChannelOption.TCP_NODELAY, true)
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.max(1, properties.getConnectTimeoutMs()))
                 .handler(new ChannelInitializer<>() {

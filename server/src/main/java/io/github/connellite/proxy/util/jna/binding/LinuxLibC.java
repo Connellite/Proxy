@@ -16,4 +16,10 @@ public interface LinuxLibC extends Library {
 
     int statvfs(String path, Statvfs buf);
 
+    /**
+     * {@code setsockopt}. {@code optval} is the option bytes; the return is 0, or -1 with errno in
+     * {@link com.sun.jna.Native#getLastError()}.
+     */
+    int setsockopt(int fd, int level, int option, byte[] value, int valueLength);
+
 }

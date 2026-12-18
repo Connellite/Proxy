@@ -25,7 +25,7 @@ import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
-import io.netty.channel.socket.nio.NioSocketChannel;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
@@ -284,8 +284,7 @@ public final class TunnelLink {
     }
 
     private void connectOnce() {
-        Bootstrap bootstrap = new Bootstrap().group(group)
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(group)
                 .option(ChannelOption.TCP_NODELAY, true)
                 .handler(new ChannelInitializer<SocketChannel>() {
                     @Override
@@ -416,8 +415,7 @@ public final class TunnelLink {
     }
 
     private void openData(long streamId, Channel other) {
-        Bootstrap bootstrap = new Bootstrap().group(group)
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(group)
                 .option(ChannelOption.TCP_NODELAY, true)
                 .option(ChannelOption.AUTO_READ, false)
                 .handler(new ChannelInitializer<SocketChannel>() {
@@ -441,8 +439,7 @@ public final class TunnelLink {
     }
 
     private void dialAgent(long streamId, String host, int port) {
-        Bootstrap bootstrap = new Bootstrap().group(group)
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(group)
                 .option(ChannelOption.TCP_NODELAY, true)
                 .option(ChannelOption.AUTO_READ, false)
                 .handler(new ChannelInitializer<SocketChannel>() {
@@ -769,8 +766,7 @@ public final class TunnelLink {
     }
 
     private void openClipboardData(long streamId, ClipboardStreamPipe pipe) {
-        Bootstrap bootstrap = new Bootstrap().group(group)
-                .channel(NioSocketChannel.class)
+        Bootstrap bootstrap = OutboundRoute.tcp(group)
                 .option(ChannelOption.TCP_NODELAY, true)
                 .option(ChannelOption.AUTO_READ, false)
                 .handler(new ChannelInitializer<SocketChannel>() {
@@ -812,7 +808,7 @@ public final class TunnelLink {
      * Reads one length-prefixed {@code STREAM_READY}, then hands any bytes already buffered to the pipe.
      * A frame decoder would drop those bytes when it is removed.
      */
-    private final class ClipboardDataHandler extends ChannelInboundHandlerAdapter {
+    private static final class ClipboardDataHandler extends ChannelInboundHandlerAdapter {
         private final ClipboardStreamPipe pipe;
         private ByteBuf cumulation;
         private boolean ready;

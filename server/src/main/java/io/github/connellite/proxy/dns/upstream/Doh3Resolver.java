@@ -6,6 +6,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
+import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
 import io.netty.channel.socket.nio.NioDatagramChannel;
 import io.netty.handler.codec.http3.DefaultHttp3DataFrame;
 import io.netty.handler.codec.http3.DefaultHttp3Headers;
@@ -68,14 +69,20 @@ public final class Doh3Resolver extends AbstractUpstreamDnsResolver {
         Channel datagram = new Bootstrap()
                 .group(group())
                 .channel(NioDatagramChannel.class)
-                .handler(Http3.newQuicClientCodecBuilder()
-                        .sslContext(ssl)
-                        .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))
-                        .maxIdleTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                        .initialMaxData(10_000_000)
-                        .initialMaxStreamDataBidirectionalLocal(1_000_000)
-                        .initialMaxStreamsBidirectional(100)
-                        .build())
+                .handler(new ChannelInitializer<NioDatagramChannel>() {
+                    @Override
+                    protected void initChannel(NioDatagramChannel ch) {
+                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(Http3.newQuicClientCodecBuilder()
+                                .sslContext(ssl)
+                                .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))
+                                .maxIdleTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                                .initialMaxData(10_000_000)
+                                .initialMaxStreamDataBidirectionalLocal(1_000_000)
+                                .initialMaxStreamsBidirectional(100)
+                                .build());
+                    }
+                })
                 .bind(0).sync().channel();
         future.whenComplete((r, e) -> datagram.close());
         if (future.isDone()) {

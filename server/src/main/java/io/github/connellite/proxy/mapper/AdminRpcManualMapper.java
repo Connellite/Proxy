@@ -56,6 +56,9 @@ public class AdminRpcManualMapper {
     public OutboundSettingsGWTDTO toOutboundGWTDTO(AppSettings settings) {
         OutboundSettingsGWTDTO dto = new OutboundSettingsGWTDTO();
         dto.setOutboundTtl(settings.getOutboundTtl());
+        dto.setOutboundInterface(StringUtils.trimToEmpty(settings.getOutboundInterface()));
+        dto.setOutboundInterfaceDns(settings.isOutboundInterfaceDns());
+        dto.setOutboundInterfaceDnsServer(StringUtils.defaultIfBlank(settings.getOutboundInterfaceDnsServer(), "1.1.1.1"));
         dto.setClientHelloSplitTunnelEnabled(settings.isClientHelloSplitTunnelEnabled());
         dto.setClientHelloSplitTunnelMode(ClientHelloSplitModeGWT.fromWire(settings.getClientHelloSplitTunnelMode()));
         dto.setClientHelloSplitTunnelPosition(settings.getClientHelloSplitTunnelPosition());
@@ -68,6 +71,9 @@ public class AdminRpcManualMapper {
 
     public void applyOutbound(AppSettings settings, OutboundSettingsGWTDTO form) {
         settings.setOutboundTtl(form.getOutboundTtl());
+        settings.setOutboundInterface(StringUtils.trimToEmpty(form.getOutboundInterface()));
+        settings.setOutboundInterfaceDns(form.isOutboundInterfaceDns());
+        settings.setOutboundInterfaceDnsServer(StringUtils.trimToEmpty(form.getOutboundInterfaceDnsServer()));
         settings.setClientHelloSplitTunnelEnabled(form.isClientHelloSplitTunnelEnabled());
         ClientHelloSplitModeGWT tunnelMode = form.getClientHelloSplitTunnelMode();
         settings.setClientHelloSplitTunnelMode(ClientHelloSplitMode.fromWire(tunnelMode == null ? null : tunnelMode.name()).name());

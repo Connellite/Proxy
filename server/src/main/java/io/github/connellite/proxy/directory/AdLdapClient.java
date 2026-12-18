@@ -25,6 +25,8 @@ import com.unboundid.ldap.sdk.extensions.StartTLSExtendedRequest;
 import com.unboundid.util.ssl.HostNameSSLSocketVerifier;
 import com.unboundid.util.ssl.JVMDefaultTrustManager;
 import com.unboundid.util.ssl.SSLUtil;
+import io.github.connellite.proxy.proxy.outbound.OutboundSocketFactory;
+import io.github.connellite.proxy.proxy.outbound.OutboundSslSocketFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
@@ -139,6 +141,11 @@ public class AdLdapClient implements DisposableBean {
         return created;
     }
 
+    /** Drops pooled sockets so the next lookup opens them on the current outbound interface. */
+    public synchronized void discardPool() {
+        closePool();
+    }
+
     private void closePool() {
         if (pool != null) {
             pool.close();
@@ -179,7 +186,9 @@ public class AdLdapClient implements DisposableBean {
             if (ldaps && settings.startTls()) {
                 throw new LDAPException(ResultCode.PARAM_ERROR, "StartTLS cannot be combined with ldaps://");
             }
-            SocketFactory socketFactory = ldaps ? sslContext.getSocketFactory() : SocketFactory.getDefault();
+            SocketFactory socketFactory = ldaps
+                    ? new OutboundSslSocketFactory(sslContext.getSocketFactory())
+                    : new OutboundSocketFactory();
             servers.add(new SingleServerSet(parsed.getHost(), parsed.getPort(), socketFactory, options));
         }
         return servers.size() == 1 ? servers.get(0) : new FailoverServerSet(servers.toArray(new ServerSet[0]));

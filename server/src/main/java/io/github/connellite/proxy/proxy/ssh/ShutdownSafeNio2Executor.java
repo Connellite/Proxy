@@ -2,7 +2,7 @@ package io.github.connellite.proxy.proxy.ssh;
 
 import org.apache.sshd.common.Factory;
 import org.apache.sshd.common.future.CloseFuture;
-import org.apache.sshd.common.io.nio2.Nio2ServiceFactoryFactory;
+import org.apache.sshd.common.io.IoServiceFactoryFactory;
 import org.apache.sshd.common.util.threads.CloseableExecutorService;
 import org.apache.sshd.common.util.threads.NoCloseExecutor;
 import org.apache.sshd.common.util.threads.ThreadUtils;
@@ -27,12 +27,12 @@ final class ShutdownSafeNio2Executor extends NoCloseExecutor {
         super(delegate);
     }
 
-    static Nio2ServiceFactoryFactory serviceFactoryFactory() {
+    static IoServiceFactoryFactory serviceFactoryFactory() {
         Factory<CloseableExecutorService> executors = () -> {
             int workers = Math.max(2, Runtime.getRuntime().availableProcessors() + 1);
             return new ShutdownSafeNio2Executor(ThreadUtils.newFixedThreadPool("proxy-sshd-nio2", workers));
         };
-        return new Nio2ServiceFactoryFactory(executors);
+        return new PinningNio2ServiceFactoryFactory(executors);
     }
 
     @Override

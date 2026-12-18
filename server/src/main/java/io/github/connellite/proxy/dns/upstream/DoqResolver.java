@@ -4,6 +4,7 @@ import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
+import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.socket.nio.NioDatagramChannel;
@@ -48,15 +49,21 @@ public final class DoqResolver extends AbstractUpstreamDnsResolver {
         Channel datagram = new Bootstrap()
                 .group(group())
                 .channel(NioDatagramChannel.class)
-                .handler(new QuicClientCodecBuilder()
-                        .sslContext(ssl)
-                        .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))
-                        .maxIdleTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                        .initialMaxData(1_000_000)
-                        .initialMaxStreamDataBidirectionalLocal(1_000_000)
-                        .initialMaxStreamDataBidirectionalRemote(1_000_000)
-                        .initialMaxStreamsBidirectional(1)
-                        .build())
+                .handler(new ChannelInitializer<NioDatagramChannel>() {
+                    @Override
+                    protected void initChannel(NioDatagramChannel ch) {
+                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(new QuicClientCodecBuilder()
+                                .sslContext(ssl)
+                                .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))
+                                .maxIdleTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                                .initialMaxData(1_000_000)
+                                .initialMaxStreamDataBidirectionalLocal(1_000_000)
+                                .initialMaxStreamDataBidirectionalRemote(1_000_000)
+                                .initialMaxStreamsBidirectional(1)
+                                .build());
+                    }
+                })
                 .bind(0).sync().channel();
         future.whenComplete((r, e) -> datagram.close());
         if (future.isDone()) {

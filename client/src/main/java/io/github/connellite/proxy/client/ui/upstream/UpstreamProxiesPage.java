@@ -18,6 +18,8 @@ import com.google.gwt.user.client.ui.FlexTable;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
+import com.google.gwt.user.client.ui.ListBox;
+import com.google.gwt.user.client.ui.TextBox;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.UpstreamMessages;
 import io.github.connellite.proxy.client.rpc.dto.ClientHelloSplitModeGWT;
@@ -33,6 +35,8 @@ import io.github.connellite.proxy.client.util.PlainIntegerBox;
 import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
 
+import java.util.List;
+
 public class UpstreamProxiesPage extends Composite {
 
     private final AppShell shell;
@@ -46,6 +50,9 @@ public class UpstreamProxiesPage extends Composite {
     private final EnumListBox<ClientHelloSplitModeGWT> upstreamMode = splitModeBox();
     private final PlainIntegerBox upstreamPosition = new PlainIntegerBox();
     private final CheckBox httpHeaderMangle = Forms.checkbox(AppMessages.UPSTREAM.httpHeaderMangle());
+    private final ListBox outboundInterface = new ListBox();
+    private final CheckBox outboundInterfaceDns = Forms.checkbox(AppMessages.UPSTREAM.outboundInterfaceDns());
+    private final TextBox outboundInterfaceDnsServer = new TextBox();
     private static final Templates TEMPLATES = GWT.create(Templates.class);
 
     interface Templates extends SafeHtmlTemplates {
@@ -101,6 +108,7 @@ public class UpstreamProxiesPage extends Composite {
         root.add(status);
         root.add(tableHost);
         root.add(ttlPanel(text));
+        root.add(interfacePanel(text));
         root.add(splitPanel(text.clientHelloSplitTunnel(), text.clientHelloSplitTunnelHint(),
                 tunnelSplit, tunnelMode, tunnelPosition));
         root.add(splitPanel(text.clientHelloSplitUpstream(), text.clientHelloSplitUpstreamHint(),
@@ -130,6 +138,74 @@ public class UpstreamProxiesPage extends Composite {
         ttlHint.setStyleName("field-hint");
         panel.add(ttlHint);
         return panel;
+    }
+
+    private FlowPanel interfacePanel(UpstreamMessages text) {
+        FlowPanel panel = new FlowPanel();
+        panel.setStyleName("panel form");
+        panel.add(new HTML(UiTemplates.HEADINGS.h2(text.outboundInterface())));
+        outboundInterface.addChangeHandler(new ChangeHandler() {
+            @Override
+            public void onChange(ChangeEvent event) {
+                updateInterfaceFields();
+            }
+        });
+        panel.add(Forms.field(text.outboundInterface(), outboundInterface, text.outboundInterfaceHint()));
+        outboundInterfaceDns.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
+            @Override
+            public void onValueChange(ValueChangeEvent<Boolean> event) {
+                updateInterfaceFields();
+            }
+        });
+        panel.add(outboundInterfaceDns);
+        Label dnsHint = new Label(text.outboundInterfaceDnsHint());
+        dnsHint.setStyleName("muted");
+        panel.add(dnsHint);
+        panel.add(Forms.field(text.outboundInterfaceDnsServer(), outboundInterfaceDnsServer));
+        return panel;
+    }
+
+    private void updateInterfaceFields() {
+        boolean selected = outboundInterface.getSelectedIndex() > 0
+                && !outboundInterface.getValue(outboundInterface.getSelectedIndex()).isEmpty();
+        outboundInterfaceDns.setEnabled(selected);
+        if (!selected) {
+            outboundInterfaceDns.setValue(false);
+        }
+        outboundInterfaceDnsServer.setEnabled(selected && outboundInterfaceDns.getValue());
+    }
+
+    private void fillInterfaces(OutboundSettingsGWTDTO outbound) {
+        outboundInterface.clear();
+        outboundInterface.addItem(AppMessages.UPSTREAM.outboundInterfaceSystem(), "");
+        List<String> names = outbound.getInterfaceNames();
+        List<String> labels = outbound.getInterfaceLabels();
+        String selected = outbound.getOutboundInterface() == null ? "" : outbound.getOutboundInterface().trim();
+        boolean found = selected.isEmpty();
+        if (names != null) {
+            for (int i = 0; i < names.size(); i++) {
+                String name = names.get(i);
+                if (name == null || name.isEmpty()) {
+                    continue;
+                }
+                String label = labels != null && i < labels.size() && labels.get(i) != null && !labels.get(i).isEmpty()
+                        ? labels.get(i)
+                        : name;
+                outboundInterface.addItem(label, name);
+                if (name.equals(selected)) {
+                    found = true;
+                }
+            }
+        }
+        if (!found) {
+            outboundInterface.addItem(selected, selected);
+        }
+        for (int i = 0; i < outboundInterface.getItemCount(); i++) {
+            if (outboundInterface.getValue(i).equals(selected)) {
+                outboundInterface.setSelectedIndex(i);
+                return;
+            }
+        }
     }
 
     private FlowPanel splitPanel(String title, String hint, CheckBox enabled,
@@ -172,6 +248,12 @@ public class UpstreamProxiesPage extends Composite {
         upstreamMode.select(outbound.getClientHelloSplitUpstreamMode());
         upstreamPosition.setIntValue(outbound.getClientHelloSplitUpstreamPosition());
         httpHeaderMangle.setValue(outbound.isHttpHeaderMangleEnabled());
+        fillInterfaces(outbound);
+        outboundInterfaceDns.setValue(outbound.isOutboundInterfaceDns());
+        outboundInterfaceDnsServer.setText(outbound.getOutboundInterfaceDnsServer() == null
+                ? "1.1.1.1"
+                : outbound.getOutboundInterfaceDnsServer());
+        updateInterfaceFields();
         updateSplitFields(tunnelSplit, tunnelMode, tunnelPosition);
         updateSplitFields(upstreamSplit, upstreamMode, upstreamPosition);
     }
@@ -187,6 +269,10 @@ public class UpstreamProxiesPage extends Composite {
         dto.setClientHelloSplitUpstreamMode(upstreamMode.selected());
         dto.setClientHelloSplitUpstreamPosition(positionOf(upstreamPosition));
         dto.setHttpHeaderMangleEnabled(httpHeaderMangle.getValue());
+        int interfaceIndex = outboundInterface.getSelectedIndex();
+        dto.setOutboundInterface(interfaceIndex < 0 ? "" : outboundInterface.getValue(interfaceIndex));
+        dto.setOutboundInterfaceDns(outboundInterfaceDns.getValue());
+        dto.setOutboundInterfaceDnsServer(outboundInterfaceDnsServer.getText());
         return dto;
     }
 

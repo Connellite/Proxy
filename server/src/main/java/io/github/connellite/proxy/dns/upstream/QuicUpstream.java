@@ -6,9 +6,12 @@ import io.netty.handler.codec.quic.QuicChannel;
 import io.netty.handler.codec.quic.QuicSslContext;
 import io.netty.handler.codec.quic.QuicSslContextBuilder;
 import io.netty.handler.codec.quic.QuicSslEngine;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import lombok.experimental.UtilityClass;
 
 import javax.net.ssl.TrustManagerFactory;
+
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.security.KeyStore;
@@ -48,11 +51,19 @@ final class QuicUpstream {
      * QUIC needs a resolved address; {@link InetSocketAddress#getHostString()} keeps {@code host} for SNI.
      */
     static InetSocketAddress resolve(String host, int port) throws UnknownHostException {
-        InetSocketAddress address = new InetSocketAddress(host, port);
-        if (address.isUnresolved()) {
-            throw new UnknownHostException(host);
+        try {
+            InetSocketAddress address = OutboundRoute.resolveNow(host, port);
+            if (address.getAddress() == null) {
+                throw new UnknownHostException(host);
+            }
+            return new InetSocketAddress(address.getAddress(), port);
+        } catch (UnknownHostException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            UnknownHostException failure = new UnknownHostException(host);
+            failure.initCause(ex);
+            throw failure;
         }
-        return address;
     }
 
     private static QuicSslContext clientContext(String... applicationProtocols) {

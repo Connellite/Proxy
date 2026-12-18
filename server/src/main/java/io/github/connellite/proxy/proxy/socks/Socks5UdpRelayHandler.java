@@ -1,7 +1,9 @@
 package io.github.connellite.proxy.proxy.socks;
 
+import com.google.common.net.InetAddresses;
 import io.github.connellite.proxy.dto.AuthenticatedSession;
 import io.github.connellite.proxy.proxy.RelayHandler;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.UserConnectionLog;
 import io.netty.buffer.ByteBuf;
@@ -12,8 +14,11 @@ import io.netty.channel.socket.DatagramPacket;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Relays SOCKS5 UDP ASSOCIATE datagrams for one TCP control connection.
@@ -28,6 +33,7 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
     private final String userId;
 
     private volatile InetSocketAddress clientEndpoint;
+    private volatile Channel remoteUdp;
     private UserConnectionLog.Tracker tracker;
 
     Socks5UdpRelayHandler(Channel tcpControl, AuthenticatedSession session, ProxyMetrics metrics,
@@ -41,6 +47,14 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
 
     String getProtocol() {
         return "SOCKS5-UDP";
+    }
+
+    void setRemote(Channel remoteUdp) {
+        this.remoteUdp = remoteUdp;
+    }
+
+    Channel remote() {
+        return remoteUdp;
     }
 
     void opened() {
@@ -61,10 +75,14 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
     protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket packet) {
         InetSocketAddress sender = packet.sender();
         InetSocketAddress client = clientEndpoint;
+        if (remoteUdp != null) {
+            handleFromClient(ctx, packet, sender);
+            return;
+        }
         if (client == null || client.equals(sender)) {
             handleFromClient(ctx, packet, sender);
         } else {
-            handleFromRemote(ctx, packet, sender, client);
+            handleFromRemote(ctx.channel(), packet, sender, client);
         }
     }
 
@@ -88,7 +106,8 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
                 RelayHandler.closeOnFlush(tcpControl);
                 return;
             }
-            ctx.writeAndFlush(new DatagramPacket(decoded.data().retain(), decoded.destination()));
+            sendToTarget(ctx, remoteUdp != null ? remoteUdp : ctx.channel(), decoded.destination(),
+                    decoded.data().retain());
         } catch (Exception ex) {
             log.debug("Dropping invalid SOCKS5 UDP datagram from {}: {}", sender, ex.toString());
         } finally {
@@ -98,7 +117,49 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
         }
     }
 
-    private void handleFromRemote(ChannelHandlerContext ctx, DatagramPacket packet,
+    void handleRemote(Channel clientUdp, DatagramPacket packet) {
+        InetSocketAddress client = clientEndpoint;
+        if (client == null) {
+            return;
+        }
+        handleFromRemote(clientUdp, packet, packet.sender(), client);
+    }
+
+    private void sendToTarget(ChannelHandlerContext ctx, Channel target, InetSocketAddress destination, ByteBuf payload) {
+        if (destination.isUnresolved()) {
+            String host = destination.getHostString();
+            int port = destination.getPort();
+            if (InetAddresses.isInetAddress(host)) {
+                try {
+                    target.writeAndFlush(new DatagramPacket(payload, OutboundRoute.resolveNow(host, port)));
+                } catch (IOException ex) {
+                    payload.release();
+                    log.debug("SOCKS5 UDP address {} failed: {}", host, ex.toString());
+                }
+                return;
+            }
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return OutboundRoute.resolveNow(host, port);
+                } catch (IOException ex) {
+                    throw new CompletionException(ex);
+                }
+            }).whenComplete((address, error) -> ctx.executor().execute(() -> {
+                if (error != null || !target.isActive()) {
+                    payload.release();
+                    if (error != null) {
+                        log.debug("SOCKS5 UDP resolve {} failed: {}", host, error.toString());
+                    }
+                    return;
+                }
+                target.writeAndFlush(new DatagramPacket(payload, address));
+            }));
+            return;
+        }
+        target.writeAndFlush(new DatagramPacket(payload, destination));
+    }
+
+    private void handleFromRemote(Channel replyOn, DatagramPacket packet,
                                   InetSocketAddress sender, InetSocketAddress client) {
         ByteBuf payload = packet.content();
         ByteBuf framed = null;
@@ -111,12 +172,12 @@ final class Socks5UdpRelayHandler extends SimpleChannelInboundHandler<DatagramPa
                 }
             }
             if (!metrics.allowMoreTraffic(session)) {
-                ctx.close();
+                replyOn.close();
                 RelayHandler.closeOnFlush(tcpControl);
                 return;
             }
             framed = Socks5UdpMessages.encode(payload, sender, payload);
-            ctx.writeAndFlush(new DatagramPacket(framed.retain(), client));
+            replyOn.writeAndFlush(new DatagramPacket(framed.retain(), client));
         } catch (Exception ex) {
             log.debug("Failed to wrap SOCKS5 UDP response from {}: {}", sender, ex.toString());
         } finally {

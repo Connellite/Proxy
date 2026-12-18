@@ -5,6 +5,8 @@ import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.UserTrafficShaping;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
 import io.github.connellite.proxy.proxy.outbound.OutboundIpTtl;
+import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.SettingsService;
@@ -152,34 +154,83 @@ final class Socks5ClientHandler extends AbstractSocksClientHandler {
                         .addListener(ChannelFutureListener.CLOSE);
                 return;
             }
-            relay.get().opened();
-            Channel udpChannel = future.channel();
-            InetSocketAddress bound = (InetSocketAddress) udpChannel.localAddress();
-            Socks5AddressType bndType = Socks5UdpMessages.addressType(bound.getAddress());
-            String bndHost = Socks5UdpMessages.normalizeHost(bound.getAddress());
-            inbound.writeAndFlush(new DefaultSocks5CommandResponse(
-                            Socks5CommandStatus.SUCCESS, bndType, bndHost, bound.getPort()))
-                    .addListener((ChannelFutureListener) written -> {
-                        if (!written.isSuccess()) {
-                            udpChannel.close();
-                            inbound.close();
-                            return;
-                        }
-                        stripSocksHandlers(inbound.pipeline());
-                        inbound.pipeline().addLast(new ChannelInboundHandlerAdapter() {
-                            @Override
-                            public void channelInactive(ChannelHandlerContext c) {
-                                udpChannel.close();
-                            }
-
-                            @Override
-                            public void exceptionCaught(ChannelHandlerContext c, Throwable cause) {
-                                udpChannel.close();
-                                c.close();
-                            }
-                        });
-                        QuietCloseHandlerAdapter.installLast(inbound.pipeline());
-                    });
+            Socks5UdpRelayHandler boundRelay = relay.get();
+            if (!OutboundRoute.active()) {
+                finishAssociate(ctx, request, inbound, future.channel(), boundRelay, null);
+                return;
+            }
+            openRemoteUdp(ctx, request, inbound, future.channel(), boundRelay);
         });
+    }
+
+    private void openRemoteUdp(ChannelHandlerContext ctx, Socks5CommandRequest request, Channel inbound,
+                               Channel clientUdp, Socks5UdpRelayHandler relay) {
+        Bootstrap remoteBootstrap = new Bootstrap();
+        remoteBootstrap.group(inbound.eventLoop())
+                .channel(NioDatagramChannel.class)
+                .handler(new ChannelInitializer<NioDatagramChannel>() {
+                    @Override
+                    protected void initChannel(NioDatagramChannel ch) {
+                        OutboundIpTtl.apply(ch, settingsService.get().getOutboundTtl());
+                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(new Socks5UdpRemoteHandler(relay, clientUdp));
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
+                    }
+                });
+        remoteBootstrap.bind(new InetSocketAddress(0)).addListener((ChannelFutureListener) remoteFuture -> {
+            if (!remoteFuture.isSuccess()) {
+                log.debug("UDP ASSOCIATE remote bind failed: {}", remoteFuture.cause().toString());
+                clientUdp.close();
+                inbound.writeAndFlush(new DefaultSocks5CommandResponse(
+                                Socks5CommandStatus.FAILURE, request.dstAddrType()))
+                        .addListener(ChannelFutureListener.CLOSE);
+                return;
+            }
+            Channel remote = remoteFuture.channel();
+            relay.setRemote(remote);
+            clientUdp.closeFuture().addListener(future -> remote.close());
+            remote.closeFuture().addListener(future -> clientUdp.close());
+            finishAssociate(ctx, request, inbound, clientUdp, relay, remote);
+        });
+    }
+
+    private void finishAssociate(ChannelHandlerContext ctx, Socks5CommandRequest request, Channel inbound,
+                                 Channel udpChannel, Socks5UdpRelayHandler relay, Channel remote) {
+        if (!udpChannel.isActive()) {
+            if (remote != null) {
+                remote.close();
+            }
+            inbound.writeAndFlush(new DefaultSocks5CommandResponse(
+                            Socks5CommandStatus.FAILURE, request.dstAddrType()))
+                    .addListener(ChannelFutureListener.CLOSE);
+            return;
+        }
+        relay.opened();
+        InetSocketAddress bound = (InetSocketAddress) udpChannel.localAddress();
+        Socks5AddressType bndType = Socks5UdpMessages.addressType(bound.getAddress());
+        String bndHost = Socks5UdpMessages.normalizeHost(bound.getAddress());
+        inbound.writeAndFlush(new DefaultSocks5CommandResponse(
+                        Socks5CommandStatus.SUCCESS, bndType, bndHost, bound.getPort()))
+                .addListener((ChannelFutureListener) written -> {
+                    if (!written.isSuccess()) {
+                        udpChannel.close();
+                        inbound.close();
+                        return;
+                    }
+                    stripSocksHandlers(inbound.pipeline());
+                    inbound.pipeline().addLast(new ChannelInboundHandlerAdapter() {
+                        @Override
+                        public void channelInactive(ChannelHandlerContext c) {
+                            udpChannel.close();
+                        }
+
+                        @Override
+                        public void exceptionCaught(ChannelHandlerContext c, Throwable cause) {
+                            udpChannel.close();
+                            c.close();
+                        }
+                    });
+                    QuietCloseHandlerAdapter.installLast(inbound.pipeline());
+                });
     }
 }

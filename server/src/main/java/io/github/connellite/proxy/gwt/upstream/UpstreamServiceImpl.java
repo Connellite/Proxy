@@ -14,6 +14,7 @@ import io.github.connellite.proxy.mapper.AdminRpcManualMapper;
 import io.github.connellite.proxy.mapper.UpstreamProxyFormMapper;
 import io.github.connellite.proxy.model.UpstreamProxy;
 import io.github.connellite.proxy.model.UpstreamProxyType;
+import io.github.connellite.proxy.proxy.outbound.OutboundInterfaces;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.UpstreamProxyService;
 import lombok.RequiredArgsConstructor;
@@ -51,7 +52,9 @@ public class UpstreamServiceImpl extends GwtRemoteServiceServlet implements Upst
                 page.setSelectedId(proxy.getId());
             }
         }
-        page.setOutbound(adminRpcManualMapper.toOutboundGWTDTO(settingsService.get()));
+        OutboundSettingsGWTDTO outbound = adminRpcManualMapper.toOutboundGWTDTO(settingsService.get());
+        OutboundInterfaces.fill(outbound);
+        page.setOutbound(outbound);
         return page;
     }
 

@@ -13,7 +13,6 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.util.NetUtil;
@@ -145,9 +144,7 @@ public class OutboundConnector {
     }
 
     private Bootstrap newBootstrap(Channel inbound) {
-        return new Bootstrap()
-                .group(inbound.eventLoop())
-                .channel(NioSocketChannel.class)
+        return OutboundRoute.tcp(inbound.eventLoop())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, properties.getConnectTimeoutMs())
                 .option(ChannelOption.SO_KEEPALIVE, true)
                 .option(ChannelOption.TCP_NODELAY, true);
