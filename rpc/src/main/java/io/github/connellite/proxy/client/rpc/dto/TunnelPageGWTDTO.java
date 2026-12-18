@@ -26,6 +26,7 @@ public class TunnelPageGWTDTO implements IsSerializable {
     private String stationUuid;
     private String stationPassword;
     private boolean clientEnabled;
+    private boolean clipboardEnabled;
     private String clientServer;
     private String clientToken;
     private String clientFingerprint;

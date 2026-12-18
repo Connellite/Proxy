@@ -2,6 +2,10 @@ package io.github.connellite.proxy.tunnel.connection;
 
 import io.github.connellite.proxy.tunnel.TunnelFingerprint;
 import io.github.connellite.proxy.tunnel.TunnelFrames;
+import io.github.connellite.proxy.tunnel.clipboard.ClipboardAccess;
+import io.github.connellite.proxy.tunnel.clipboard.ClipboardFormats;
+import io.github.connellite.proxy.tunnel.clipboard.ClipboardSession;
+import io.github.connellite.proxy.tunnel.clipboard.ClipboardStreamPipe;
 
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
@@ -27,10 +31,14 @@ import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerArray;
@@ -71,6 +79,19 @@ public final class TunnelLink {
     private volatile Map<String, String> peerPasswords = Map.of();
     private volatile String deniedPeer = "";
     private volatile AtomicIntegerArray boundPorts = new AtomicIntegerArray(0);
+    private volatile boolean clipboardEnabled;
+    private volatile ClipboardAccess clipboardAccess;
+    private volatile ClipboardSession clipboard;
+    private final ScheduledExecutorService desktop = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "tunnel-clipboard");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private ScheduledFuture<?> clipboardPoll;
+    private final Map<Long, ClipboardStreamPipe> clipboardByMark = new ConcurrentHashMap<>();
+    private volatile ClipboardStreamPipe agentClipboardPipe;
+    private ScheduledFuture<?> agentClipboardTimeout;
+    private final Set<Channel> clipboardChannels = ConcurrentHashMap.newKeySet();
     private long backoffMs = 1000L;
     private Channel control;
 
@@ -101,13 +122,48 @@ public final class TunnelLink {
         scheduleConnect(0L);
     }
 
+    public void setClipboardAccess(ClipboardAccess access) {
+        clipboardAccess = access;
+        if (clipboard != null) {
+            group.execute(this::startClipboard);
+        }
+    }
+
+    public void setClipboardEnabled(boolean enabled) {
+        clipboardEnabled = enabled;
+        group.execute(() -> {
+            if (clipboardEnabled && bridgedRole()) {
+                startClipboard();
+            } else {
+                stopClipboard();
+            }
+        });
+    }
+
+    /** Writes one control frame. An unknown type is closed by the relay. */
+    public void writeControl(int type, byte[] body) {
+        send(type, body);
+    }
+
+    public boolean clipboardOffered() {
+        ClipboardSession session = clipboard;
+        return session != null && session.offered();
+    }
+
+    public boolean clipboardSettled() {
+        ClipboardSession session = clipboard;
+        return session != null && session.settled();
+    }
+
     public void close() {
         running = false;
+        stopClipboard();
         Channel current = control;
         if (current != null) {
             current.close();
         }
         closeLocal();
+        desktop.shutdownNow();
         group.shutdownGracefully(0, 1, TimeUnit.SECONDS);
     }
 
@@ -167,6 +223,7 @@ public final class TunnelLink {
         bridged = false;
         role = 0;
         activePeer = "";
+        stopClipboard();
         closeLocal();
         if (peer != null && !peer.isEmpty()) {
             send(TunnelFrames.DISCONNECT, TunnelFrames.oneUuid(peer));
@@ -440,8 +497,12 @@ public final class TunnelLink {
                     case TunnelFrames.DISCONNECT -> {
                         incomingPeer = "";
                         role = 0;
+                        stopClipboard();
                     }
                     case TunnelFrames.OPEN_STREAM -> onOpenStream(buf);
+                    case TunnelFrames.CLIPBOARD_FORMAT_LIST, TunnelFrames.CLIPBOARD_DATA_REQUEST,
+                            TunnelFrames.CLIPBOARD_DATA_RESPONSE, TunnelFrames.CLIPBOARD_DATA_BEGIN,
+                            TunnelFrames.CLIPBOARD_DATA_END -> onClipboard(type, buf);
                     default -> ctx.close();
                 }
             } catch (RuntimeException ex) {
@@ -464,6 +525,7 @@ public final class TunnelLink {
                 role = 0;
                 activePeer = "";
                 incomingPeer = "";
+                stopClipboard();
                 closeLocal();
                 scheduleReconnect();
             }
@@ -493,11 +555,13 @@ public final class TunnelLink {
             bridged = false;
             role = 0;
             activePeer = "";
+            stopClipboard();
             closeLocal();
         }
         if (!online && peer.equals(incomingPeer)) {
             incomingPeer = "";
             role = 0;
+            stopClipboard();
         }
         if (online && peer.equals(autoPeer) && !bridged) {
             requestConnect(peer);
@@ -522,6 +586,7 @@ public final class TunnelLink {
             bridged = false;
             incomingPeer = peer;
         }
+        startClipboard();
     }
 
     private void onDenied(ByteBuf buf) {
@@ -532,6 +597,7 @@ public final class TunnelLink {
             bridged = false;
             role = 0;
             activePeer = "";
+            stopClipboard();
             closeLocal();
         }
     }
@@ -544,6 +610,7 @@ public final class TunnelLink {
             if (peer.equals(activePeer)) {
                 activePeer = "";
                 role = 0;
+                stopClipboard();
                 closeLocal();
             }
         }
@@ -555,12 +622,21 @@ public final class TunnelLink {
             return;
         }
         if (role == TunnelFrames.ROLE_VISITOR) {
+            ClipboardStreamPipe pipe = clipboardByMark.remove(request.mark());
+            if (pipe != null) {
+                openClipboardData(request.id(), pipe);
+                return;
+            }
             Channel local = pending.remove(request.mark());
             if (local == null) {
                 return;
             }
             openData(request.id(), local);
         } else if (role == TunnelFrames.ROLE_AGENT) {
+            if (ClipboardFormats.isMagic(request.host(), request.port())) {
+                attachAgentClipboard(request.id());
+                return;
+            }
             if (!dialAllowed(request.host(), request.port())) {
                 log.info("SSH bridge refused to dial {}:{}: address is not allowed", request.host(), request.port());
                 return;
@@ -589,6 +665,237 @@ public final class TunnelLink {
             }
         }
         return true;
+    }
+
+    private boolean bridgedRole() {
+        return role == TunnelFrames.ROLE_VISITOR || role == TunnelFrames.ROLE_AGENT;
+    }
+
+    private void onClipboard(int type, ByteBuf buf) {
+        ClipboardSession session = clipboard;
+        if (session != null) {
+            session.onFrame(type, buf);
+        }
+    }
+
+    private synchronized void startClipboard() {
+        stopClipboard();
+        if (!running || !clipboardEnabled || !bridgedRole()) {
+            return;
+        }
+        ClipboardAccess access = clipboardAccess;
+        if (access == null) {
+            access = ClipboardAccess.system();
+        }
+        log.info("Tunnel clipboard enabled using {}", access.getClass().getSimpleName());
+        ClipboardSession session = new ClipboardSession(access, new ClipboardWire(), group, desktop,
+                role == TunnelFrames.ROLE_VISITOR);
+        clipboard = session;
+        session.start();
+        clipboardPoll = desktop.scheduleWithFixedDelay(session::poll, 0, 200, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void stopClipboard() {
+        ScheduledFuture<?> poll = clipboardPoll;
+        clipboardPoll = null;
+        if (poll != null) {
+            poll.cancel(false);
+        }
+        ClipboardSession session = clipboard;
+        clipboard = null;
+        if (session != null) {
+            session.stop();
+        }
+        for (ClipboardStreamPipe pipe : clipboardByMark.values()) {
+            pipe.fail(new IOException("clipboard stopped"));
+        }
+        clipboardByMark.clear();
+        ClipboardStreamPipe agentPipe = takeAgentClipboard();
+        if (agentPipe != null) {
+            agentPipe.fail(new IOException("clipboard stopped"));
+        }
+        for (Channel channel : clipboardChannels) {
+            channel.close();
+        }
+        clipboardChannels.clear();
+    }
+
+    private void clipboardTransfer(ClipboardStreamPipe pipe) {
+        if (role == TunnelFrames.ROLE_VISITOR) {
+            long mark = marks.incrementAndGet();
+            clipboardByMark.put(mark, pipe);
+            send(TunnelFrames.OPEN_STREAM, TunnelFrames.openStream(0, mark, ClipboardFormats.HOST, ClipboardFormats.PORT));
+            group.schedule(() -> {
+                ClipboardStreamPipe pendingPipe = clipboardByMark.remove(mark);
+                if (pendingPipe != null) {
+                    pendingPipe.fail(new IOException("clipboard stream timed out"));
+                }
+            }, 15, TimeUnit.SECONDS);
+            return;
+        }
+        if (role == TunnelFrames.ROLE_AGENT) {
+            ClipboardStreamPipe previous = takeAgentClipboard();
+            agentClipboardPipe = pipe;
+            agentClipboardTimeout = group.schedule(() -> {
+                if (agentClipboardPipe == pipe) {
+                    agentClipboardPipe = null;
+                    agentClipboardTimeout = null;
+                    pipe.fail(new IOException("clipboard stream timed out"));
+                }
+            }, 15, TimeUnit.SECONDS);
+            if (previous != null) {
+                previous.fail(new IOException("clipboard stream replaced"));
+            }
+            return;
+        }
+        pipe.fail(new IOException("clipboard bridge is down"));
+    }
+
+    private ClipboardStreamPipe takeAgentClipboard() {
+        if (agentClipboardTimeout != null) {
+            agentClipboardTimeout.cancel(false);
+            agentClipboardTimeout = null;
+        }
+        ClipboardStreamPipe pipe = agentClipboardPipe;
+        agentClipboardPipe = null;
+        return pipe;
+    }
+
+    private void attachAgentClipboard(long streamId) {
+        ClipboardStreamPipe pipe = takeAgentClipboard();
+        if (pipe != null) {
+            openClipboardData(streamId, pipe);
+        }
+    }
+
+    private void openClipboardData(long streamId, ClipboardStreamPipe pipe) {
+        Bootstrap bootstrap = new Bootstrap().group(group)
+                .channel(NioSocketChannel.class)
+                .option(ChannelOption.TCP_NODELAY, true)
+                .option(ChannelOption.AUTO_READ, false)
+                .handler(new ChannelInitializer<SocketChannel>() {
+                    @Override
+                    protected void initChannel(SocketChannel ch) {
+                        ch.pipeline().addLast("ssl", ssl.newHandler(ch.alloc(), relayHost, relayPort));
+                        ch.pipeline().addLast("tunnel", new ClipboardDataHandler(pipe));
+                        QuietCloseHandlerAdapter.installLast(ch.pipeline());
+                    }
+                });
+        ChannelFuture connection = bootstrap.connect(relayHost, relayPort);
+        pipe.attach(connection.channel());
+        connection.addListener((ChannelFutureListener) future -> {
+            if (!future.isSuccess()) {
+                pipe.fail(future.cause());
+                return;
+            }
+            Channel channel = future.channel();
+            clipboardChannels.add(channel);
+            channel.closeFuture().addListener(closed -> clipboardChannels.remove(channel));
+            channel.writeAndFlush(TunnelFrames.encode(channel.alloc().buffer(), TunnelFrames.STREAM_HELLO,
+                    TunnelFrames.streamHello(token, uuid, streamId)));
+        });
+    }
+
+    private final class ClipboardWire implements ClipboardSession.Wire {
+        @Override
+        public void send(int type, byte[] body) {
+            TunnelLink.this.send(type, body);
+        }
+
+        @Override
+        public void transfer(ClipboardStreamPipe pipe) {
+            clipboardTransfer(pipe);
+        }
+    }
+
+    /**
+     * Reads one length-prefixed {@code STREAM_READY}, then hands any bytes already buffered to the pipe.
+     * A frame decoder would drop those bytes when it is removed.
+     */
+    private final class ClipboardDataHandler extends ChannelInboundHandlerAdapter {
+        private final ClipboardStreamPipe pipe;
+        private ByteBuf cumulation;
+        private boolean ready;
+
+        private ClipboardDataHandler(ClipboardStreamPipe pipe) {
+            this.pipe = pipe;
+        }
+
+        @Override
+        public void channelActive(ChannelHandlerContext ctx) {
+            ctx.read();
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            ByteBuf in = (ByteBuf) msg;
+            if (cumulation == null) {
+                cumulation = ctx.alloc().buffer(in.readableBytes());
+                cumulation.writeBytes(in);
+                in.release();
+            } else if (cumulation.writableBytes() < in.readableBytes()) {
+                ByteBuf grown = ctx.alloc().buffer(cumulation.readableBytes() + in.readableBytes());
+                grown.writeBytes(cumulation);
+                grown.writeBytes(in);
+                cumulation.release();
+                in.release();
+                cumulation = grown;
+            } else {
+                cumulation.writeBytes(in);
+                in.release();
+            }
+            if (cumulation.readableBytes() < 4) {
+                ctx.read();
+                return;
+            }
+            int frameLength = cumulation.getInt(cumulation.readerIndex());
+            if (frameLength < 1 || frameLength > TunnelFrames.MAX_BODY) {
+                pipe.fail(new IOException("clipboard handshake was rejected"));
+                ctx.close();
+                return;
+            }
+            if (cumulation.readableBytes() < 4 + frameLength) {
+                ctx.read();
+                return;
+            }
+            cumulation.skipBytes(4);
+            int type = cumulation.readUnsignedByte();
+            if (frameLength > 1) {
+                cumulation.skipBytes(frameLength - 1);
+            }
+            if (type != TunnelFrames.STREAM_READY) {
+                pipe.fail(new IOException("clipboard stream was not ready"));
+                ctx.close();
+                return;
+            }
+            ByteBuf prefix = cumulation.isReadable() ? cumulation.readRetainedSlice(cumulation.readableBytes()) : null;
+            cumulation.release();
+            cumulation = null;
+            ready = true;
+            ctx.pipeline().remove(this);
+            pipe.start(ctx.channel(), prefix);
+        }
+
+        @Override
+        public void channelInactive(ChannelHandlerContext ctx) {
+            if (!ready) {
+                pipe.fail(new IOException("clipboard stream closed"));
+            }
+        }
+
+        @Override
+        public void handlerRemoved(ChannelHandlerContext ctx) {
+            if (cumulation != null) {
+                cumulation.release();
+                cumulation = null;
+            }
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+            pipe.fail(cause);
+            QuietCloseHandlerAdapter.handle(ctx, cause);
+        }
     }
 
     private static final class DataHandler extends ChannelInboundHandlerAdapter {

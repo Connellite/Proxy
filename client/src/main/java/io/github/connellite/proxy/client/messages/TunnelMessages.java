@@ -189,4 +189,13 @@ public interface TunnelMessages extends Messages {
 
     @Key("peerConnecting")
     String peerConnecting();
+
+    @Key("clipboard")
+    String clipboard();
+
+    @Key("clipboardHint")
+    String clipboardHint();
+
+    @Key("clipboardEnabled")
+    String clipboardEnabled();
 }

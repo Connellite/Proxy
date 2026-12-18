@@ -15,6 +15,11 @@ import java.util.List;
 public class DashboardHostGWTDTO implements IsSerializable {
 
     private double cpuPercent;
+    private double cpuUserPercent;
+    private double cpuSystemPercent;
+    private double cpuIowaitPercent;
+    private double cpuStealPercent;
+    private double cpuIdlePercent;
     private int logicalProcessors;
     private long memoryUsed;
     private long memoryTotal;

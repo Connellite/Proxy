@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
+import oshi.hardware.CentralProcessor.TickType;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 import oshi.hardware.NetworkIF;
@@ -77,7 +78,7 @@ public class SystemMetricsService {
             CentralProcessor processor = SuppressExceptions.call(hardware::getProcessor);
             if (processor != null) {
                 snapshot.setLogicalProcessors(SuppressExceptions.call(processor::getLogicalProcessorCount));
-                snapshot.setCpuPercent(cpuPercent(processor));
+                fillCpu(snapshot, processor);
                 fillLoad(snapshot, SuppressExceptions.call(() -> processor.getSystemLoadAverage(3)));
             }
             fillMemory(snapshot, SuppressExceptions.call(hardware::getMemory));
@@ -92,21 +93,58 @@ public class SystemMetricsService {
         return snapshot;
     }
 
-    private double cpuPercent(CentralProcessor processor) {
+    /**
+     * Busy percent and the five ring slices from one tick pair. Busy is everything except idle and iowait.
+     * The first sample has nothing to compare, so every value stays zero.
+     */
+    private void fillCpu(HostSnapshot snapshot, CentralProcessor processor) {
         long[] ticks = SuppressExceptions.call(processor::getSystemCpuLoadTicks);
         if (ticks == null) {
-            return 0;
+            return;
         }
-        double fraction = 0;
-        if (previousTicks != null) {
-            long[] earlier = previousTicks;
-            fraction = SuppressExceptions.call(() -> processor.getSystemCpuLoadBetweenTicks(earlier), 0d);
-        }
+        long[] earlier = previousTicks;
         previousTicks = ticks;
-        if (fraction < 0) {
+        if (earlier == null) {
+            return;
+        }
+        int length = Math.min(ticks.length, earlier.length);
+        long[] delta = new long[length];
+        long total = 0;
+        for (int i = 0; i < length; i++) {
+            long change = ticks[i] - earlier[i];
+            if (change < 0) {
+                change = 0;
+            }
+            delta[i] = change;
+            total += change;
+        }
+        if (total <= 0) {
+            return;
+        }
+        double user = tickShare(delta, total, TickType.USER) + tickShare(delta, total, TickType.NICE);
+        double system = tickShare(delta, total, TickType.SYSTEM) + tickShare(delta, total, TickType.IRQ)
+                + tickShare(delta, total, TickType.SOFTIRQ);
+        double iowait = tickShare(delta, total, TickType.IOWAIT);
+        double steal = tickShare(delta, total, TickType.STEAL);
+        double idle = tickShare(delta, total, TickType.IDLE);
+        snapshot.setCpuUserPercent(user);
+        snapshot.setCpuSystemPercent(system);
+        snapshot.setCpuIowaitPercent(iowait);
+        snapshot.setCpuStealPercent(steal);
+        snapshot.setCpuIdlePercent(idle);
+        double busy = 100.0 - idle - iowait;
+        if (busy < 0) {
+            busy = 0;
+        }
+        snapshot.setCpuPercent(Math.min(100, busy));
+    }
+
+    private static double tickShare(long[] delta, long total, TickType type) {
+        int index = type.getIndex();
+        if (index >= delta.length) {
             return 0;
         }
-        return Math.min(100, fraction * 100.0);
+        return delta[index] * 100.0 / total;
     }
 
     private static void fillMemory(HostSnapshot snapshot, GlobalMemory memory) {

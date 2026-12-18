@@ -46,6 +46,7 @@ class TunnelConnectionPage extends Composite {
     private String stationPassword = "";
     private boolean passwordShown;
     private final CheckBox clientEnabled = Forms.checkbox(text.connectToRelay());
+    private final CheckBox clipboardEnabled = Forms.checkbox(text.clipboardEnabled());
     private final TextBox clientServer = new TextBox();
     private final TextBox clientToken = new TextBox();
     private final TextBox clientFingerprint = new TextBox();
@@ -85,6 +86,7 @@ class TunnelConnectionPage extends Composite {
         FlowPanel root = new FlowPanel();
         root.add(identityPanel());
         root.add(clientPanel());
+        root.add(clipboardPanel());
         root.add(forwardsPanel());
         root.add(dialPanel());
         root.add(peersPanel());
@@ -99,6 +101,7 @@ class TunnelConnectionPage extends Composite {
         stationPassword = page.getStationPassword() == null ? "" : page.getStationPassword();
         paintPassword();
         clientEnabled.setValue(page.isClientEnabled());
+        clipboardEnabled.setValue(page.isClipboardEnabled(), false);
         clientServer.setText(page.getClientServer() == null ? "" : page.getClientServer());
         clientToken.setText(page.getClientToken() == null ? "" : page.getClientToken());
         clientFingerprint.setText(page.getClientFingerprint() == null ? "" : page.getClientFingerprint());
@@ -183,6 +186,24 @@ class TunnelConnectionPage extends Composite {
         box.add(Forms.formActions(save));
         box.add(clientState);
         box.add(incoming);
+        return box;
+    }
+
+    private FlowPanel clipboardPanel() {
+        FlowPanel box = panel(text.clipboard());
+        Label hint = new Label(text.clipboardHint());
+        hint.setStyleName("field-hint clipboard-hint");
+        box.add(hint);
+        clipboardEnabled.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
+            @Override
+            public void onValueChange(ValueChangeEvent<Boolean> event) {
+                if (rendering) {
+                    return;
+                }
+                shell.getTunnel().saveClipboard(Boolean.TRUE.equals(event.getValue()), tunnel.reload(text.settingsSaved()));
+            }
+        });
+        box.add(clipboardEnabled);
         return box;
     }
 

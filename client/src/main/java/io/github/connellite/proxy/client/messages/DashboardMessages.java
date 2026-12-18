@@ -134,6 +134,21 @@ public interface DashboardMessages extends Messages {
     @Key("hostCpu")
     String hostCpu(int cores);
 
+    @Key("hostCpuUser")
+    String hostCpuUser();
+
+    @Key("hostCpuSystem")
+    String hostCpuSystem();
+
+    @Key("hostCpuIowait")
+    String hostCpuIowait();
+
+    @Key("hostCpuSteal")
+    String hostCpuSteal();
+
+    @Key("hostCpuIdle")
+    String hostCpuIdle();
+
     @Key("hostRam")
     String hostRam(String used, String total);
 

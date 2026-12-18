@@ -19,6 +19,8 @@ public interface TunnelServiceAsync {
 
     void saveClient(boolean enabled, String server, String token, String fingerprint, AsyncCallback<Void> callback);
 
+    void saveClipboard(boolean enabled, AsyncCallback<Void> callback);
+
     void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort,
                      AsyncCallback<Void> callback);
 

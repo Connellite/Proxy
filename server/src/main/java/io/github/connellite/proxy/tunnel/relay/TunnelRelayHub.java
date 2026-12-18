@@ -296,6 +296,20 @@ public final class TunnelRelayHub {
         }
     }
 
+    /** Clipboard bytes stay on the stations. The relay only copies the frame to the paired peer. */
+    private void forwardClipboard(Control control, int type, ByteBuf body) {
+        if (control.role == 0 || control.peer == null) {
+            return;
+        }
+        Control other = controls.get(control.peer);
+        if (other == null || other.channel == null || !other.channel.isActive() || !control.uuid.equals(other.peer)) {
+            return;
+        }
+        byte[] payload = new byte[body.readableBytes()];
+        body.readBytes(payload);
+        send(other.channel, type, payload);
+    }
+
     private void onOpenStream(Control visitor, ByteBuf body) {
         TunnelFrames.OpenStream request = TunnelFrames.readOpenStream(body);
         if (visitor.role != TunnelFrames.ROLE_VISITOR || visitor.peer == null) {
@@ -560,6 +574,9 @@ public final class TunnelRelayHub {
                     case TunnelFrames.STATION_PASSWORD -> onStationPassword(control, buf);
                     case TunnelFrames.DISCONNECT -> onDisconnect(control, buf);
                     case TunnelFrames.OPEN_STREAM -> onOpenStream(control, buf);
+                    case TunnelFrames.CLIPBOARD_FORMAT_LIST, TunnelFrames.CLIPBOARD_DATA_REQUEST,
+                            TunnelFrames.CLIPBOARD_DATA_RESPONSE, TunnelFrames.CLIPBOARD_DATA_BEGIN,
+                            TunnelFrames.CLIPBOARD_DATA_END -> forwardClipboard(control, type, buf);
                     default -> ctx.close();
                 }
             } catch (RuntimeException ex) {

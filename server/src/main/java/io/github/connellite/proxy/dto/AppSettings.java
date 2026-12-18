@@ -260,4 +260,7 @@ public class AppSettings {
 
     /** Password another station must present to connect here. Assigned once, then changeable. */
     private String tunnelStationPassword = "";
+
+    /** When true, this station offers its clipboard across the bridge. Default off. */
+    private boolean tunnelClipboardEnabled = false;
 }

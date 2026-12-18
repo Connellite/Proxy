@@ -295,6 +295,8 @@ public class SettingsService {
         settings.setTunnelClientFingerprint(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT)));
         settings.setTunnelStationUuid(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_UUID)));
         settings.setTunnelStationPassword(StringUtils.trimToEmpty(map.get(ConfigEntry.TUNNEL_STATION_PASSWORD)));
+        settings.setTunnelClipboardEnabled(ParseUtils.parseBoolean(map.get(ConfigEntry.TUNNEL_CLIPBOARD_ENABLED),
+                settings.isTunnelClipboardEnabled()));
         return settings;
     }
 
@@ -401,6 +403,7 @@ public class SettingsService {
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIENT_FINGERPRINT, settings.getTunnelClientFingerprint()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_UUID, settings.getTunnelStationUuid()));
         entries.add(new ConfigEntry(ConfigEntry.TUNNEL_STATION_PASSWORD, settings.getTunnelStationPassword()));
+        entries.add(new ConfigEntry(ConfigEntry.TUNNEL_CLIPBOARD_ENABLED, Boolean.toString(settings.isTunnelClipboardEnabled())));
         return entries;
     }
 

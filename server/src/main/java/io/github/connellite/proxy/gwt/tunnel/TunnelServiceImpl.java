@@ -137,6 +137,18 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
     }
 
     @Override
+    public void saveClipboard(boolean enabled) throws AdminRpcException {
+        try {
+            AppSettings settings = identityService.ensureStation(settingsService.get());
+            settings.setTunnelClipboardEnabled(enabled);
+            settingsService.save(settings);
+            clientRuntime.restart(settings);
+        } catch (RuntimeException ex) {
+            throw rpc.toRpcException("Failed to save the clipboard", ex);
+        }
+    }
+
+    @Override
     public void saveForward(String label, String listenHost, int listenPort, String targetHost, int targetPort)
             throws AdminRpcException {
         try {
@@ -273,6 +285,7 @@ public class TunnelServiceImpl extends GwtRemoteServiceServlet implements Tunnel
         dto.setStationUuid(settings.getTunnelStationUuid());
         dto.setStationPassword(settings.getTunnelStationPassword());
         dto.setClientEnabled(settings.isTunnelClientEnabled());
+        dto.setClipboardEnabled(settings.isTunnelClipboardEnabled());
         dto.setClientServer(settings.getTunnelClientServer());
         dto.setClientToken(settings.getTunnelClientToken());
         dto.setClientFingerprint(settings.getTunnelClientFingerprint());
