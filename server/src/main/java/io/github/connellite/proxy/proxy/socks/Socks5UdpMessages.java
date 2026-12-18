@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.proxy.socks;
 
+import com.google.common.net.InetAddresses;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.socksx.v5.Socks5AddressDecoder;
 import io.netty.handler.codec.socksx.v5.Socks5AddressEncoder;
@@ -29,8 +30,11 @@ final class Socks5UdpMessages {
         String host = Socks5AddressDecoder.DEFAULT.decodeAddress(atyp, content);
         int port = content.readUnsignedShort();
         ByteBuf data = content.readRetainedSlice(content.readableBytes());
-        // Leave the name unresolved so the outbound route, not this decode, chooses the resolver.
-        return new Decoded(InetSocketAddress.createUnresolved(host, port), data);
+        // An IP is a real address. A name stays unresolved so the outbound route chooses the resolver.
+        InetSocketAddress destination = InetAddresses.isInetAddress(host)
+                ? new InetSocketAddress(InetAddresses.forString(host), port)
+                : InetSocketAddress.createUnresolved(host, port);
+        return new Decoded(destination, data);
     }
 
     static ByteBuf encode(ByteBuf allocatorBuf, InetSocketAddress source, ByteBuf payload) throws Exception {
