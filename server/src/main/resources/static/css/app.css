@@ -584,6 +584,7 @@ input[type="date"].date-input::-webkit-calendar-picker-indicator {
 }
 
 /* SFTP page */
+.sftp-hint { margin-bottom: 1.25rem; }
 .sftp-table { min-width: 760px; }
 .sftp-table td:nth-child(1) { width: 22%; }
 .sftp-table td:nth-child(3) { width: 12%; white-space: nowrap; }

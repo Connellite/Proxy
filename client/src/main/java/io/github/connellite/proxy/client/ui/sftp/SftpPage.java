@@ -55,7 +55,7 @@ public class SftpPage extends Composite {
         SftpMessages text = AppMessages.SFTP;
         root.add(new HTML(UiTemplates.HEADINGS.h1(text.title())));
         Label hint = new Label(text.hint());
-        hint.setStyleName("hint");
+        hint.setStyleName("hint sftp-hint");
         root.add(hint);
 
         notice.setStyleName("flash warn");
@@ -97,10 +97,6 @@ public class SftpPage extends Composite {
         }
 
         tableHost.clear();
-        tableHost.add(new HTML(UiTemplates.HEADINGS.h2(text.groups())));
-        Label hint = new Label(text.priorityHint());
-        hint.setStyleName("hint");
-        tableHost.add(hint);
         FlexTable groups = new FlexTable();
         groups.setStyleName("users-table sftp-table sftp-group-table");
         Tables.header(groups, text.colGroup(), text.colFolder(), text.colAccess(),
@@ -110,9 +106,8 @@ public class SftpPage extends Composite {
             addRow(groups, row++, group.getName(), group.getRoot(), group.isReadOnly(),
                     group.isSshAccess(), editable && group.isSshAccess(), false, group);
         }
-        showTable(groups, 5, text.noGroups());
+        showTable(text.groups(), text.priorityHint(), groups, 5, text.noGroups());
 
-        tableHost.add(new HTML(UiTemplates.HEADINGS.h2(text.users())));
         FlexTable users = new FlexTable();
         users.setStyleName("users-table sftp-table");
         Tables.header(users, new String[]{text.colUser(), text.colFolder(), text.colAccess(), text.colActions()});
@@ -121,10 +116,19 @@ public class SftpPage extends Composite {
             addRow(users, row++, user.getUserId(), user.getRoot(), user.isReadOnly(),
                     user.isUsable(), editable, user.isDomainAccount(), null);
         }
-        showTable(users, 4, text.noUsers());
+        showTable(text.users(), null, users, 4, text.noUsers());
     }
 
-    private void showTable(FlexTable table, int columns, String empty) {
+    private void showTable(String title, String description, FlexTable table, int columns, String empty) {
+        FlowPanel panel = new FlowPanel();
+        panel.setStyleName("panel");
+        panel.add(new HTML(UiTemplates.HEADINGS.h2(title)));
+        if (description != null) {
+            Label hint = new Label(description);
+            hint.setStyleName("field-hint");
+            panel.add(hint);
+        }
+
         if (table.getRowCount() == 1) {
             table.setText(1, 0, empty);
             table.getFlexCellFormatter().setColSpan(1, 0, columns);
@@ -134,7 +138,8 @@ public class SftpPage extends Composite {
         FlowPanel wrap = new FlowPanel();
         wrap.setStyleName("table-wrap");
         wrap.add(table);
-        tableHost.add(wrap);
+        panel.add(wrap);
+        tableHost.add(panel);
     }
 
     private void addRow(FlexTable table, int row, String name, String root, boolean restricted,
