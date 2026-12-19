@@ -3,10 +3,11 @@ package io.github.connellite.proxy.config.hint;
 #if SPRING_BOOT_3
 import com.github.benmanes.caffeine.jcache.spi.CaffeineCachingProvider;
 import io.github.connellite.proxy.config.ReferenceJCacheRegionFactory;
+import io.github.connellite.proxy.config.SqliteDialect;
 import io.github.connellite.proxy.config.SqliteDialectResolver;
 import io.github.connellite.proxy.model.SiteCertificate;
 import io.github.connellite.proxy.model.SiteCertificateSource;
-import org.hibernate.community.dialect.SQLiteDialect;
+import org.hibernate.engine.jdbc.dialect.spi.DialectResolver;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -32,7 +33,8 @@ public class HibernateNativeConfiguration {
                     MemberCategory.INVOKE_DECLARED_METHODS,
                     MemberCategory.DECLARED_FIELDS
             };
-            hints.reflection().registerType(SQLiteDialect.class, categories);
+            hints.reflection().registerType(SqliteDialect.class, categories);
+            hints.resources().registerPattern("META-INF/services/" + DialectResolver.class.getName());
             hints.reflection().registerType(SqliteDialectResolver.class, categories);
             hints.reflection().registerType(ReferenceJCacheRegionFactory.class, categories);
             hints.reflection().registerType(CaffeineCachingProvider.class, categories);

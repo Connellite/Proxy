@@ -338,7 +338,7 @@
             <properties>
                 <manifold.spring.symbol>SPRING_BOOT_3</manifold.spring.symbol>
                 <spring.boot.compat.version>3.5.13</spring.boot.compat.version>
-                <sqlite.dialect>org.hibernate.community.dialect.SQLiteDialect</sqlite.dialect>
+                <sqlite.dialect>io.github.connellite.proxy.config.SqliteDialect</sqlite.dialect>
                 <gwt.servlet.artifactId>gwt-servlet-jakarta</gwt.servlet.artifactId>
                 <gwt.servlet.version>2.11.0</gwt.servlet.version>
                 <tomcat.scope>provided</tomcat.scope>
@@ -367,7 +367,7 @@
             <properties>
                 <manifold.spring.symbol>SPRING_BOOT_3</manifold.spring.symbol>
                 <spring.boot.compat.version>3.5.13</spring.boot.compat.version>
-                <sqlite.dialect>org.hibernate.community.dialect.SQLiteDialect</sqlite.dialect>
+                <sqlite.dialect>io.github.connellite.proxy.config.SqliteDialect</sqlite.dialect>
                 <gwt.servlet.artifactId>gwt-servlet-jakarta</gwt.servlet.artifactId>
                 <gwt.servlet.version>2.11.0</gwt.servlet.version>
                 <tomcat.scope>compile</tomcat.scope>

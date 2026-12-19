@@ -6,8 +6,8 @@ import org.hibernate.engine.jdbc.dialect.spi.DialectResolver;
 
 /**
  * Resolves SQLite from JDBC metadata. Boot 2 has no SQLite entry in
- * {@code org.hibernate.dialect.Database}. Boot 3's community dialects do, and this
- * resolver covers the same product name so the class stays reachable in a native image.
+ * {@code org.hibernate.dialect.Database}. Boot 3 uses our dialect to preserve
+ * table-level unique constraints when Hibernate creates a table during schema update.
  */
 public class SqliteDialectResolver implements DialectResolver {
 
@@ -17,7 +17,7 @@ public class SqliteDialectResolver implements DialectResolver {
             return null;
         }
 #if SPRING_BOOT_3
-        return new org.hibernate.community.dialect.SQLiteDialect(info);
+        return new SqliteDialect(info);
 #else
         return new org.sqlite.hibernate.dialect.SQLiteDialect();
 #endif
