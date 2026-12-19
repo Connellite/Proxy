@@ -6,7 +6,7 @@ import io.github.connellite.proxy.proxy.IdleCloseHandler;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.proxy.outbound.TunnelCallback;
+import io.github.connellite.proxy.proxy.outbound.upstream.TunnelCallback;
 import io.github.connellite.proxy.dns.DnsRelayCatalog;
 import io.github.connellite.proxy.dns.DnsRelaySnapshot;
 import io.github.connellite.proxy.dns.upstream.UpstreamResolver;

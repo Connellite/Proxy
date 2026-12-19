@@ -2,9 +2,9 @@ package io.github.connellite.proxy.proxy.http;
 
 import com.google.common.net.HostAndPort;
 import io.github.connellite.proxy.dto.AuthenticatedSession;
-import io.github.connellite.proxy.proxy.outbound.HttpHeaderMangleEncoder;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.proxy.outbound.TunnelCallback;
+import io.github.connellite.proxy.proxy.outbound.tweaks.HttpHeaderMangleEncoder;
+import io.github.connellite.proxy.proxy.outbound.upstream.TunnelCallback;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.RelayHandler;
 import io.github.connellite.proxy.proxy.UserTrafficShaping;

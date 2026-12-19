@@ -7,7 +7,7 @@ import io.github.connellite.proxy.client.rpc.dto.SettingsGWTDTO;
 import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.EncryptionForm;
 import io.github.connellite.proxy.proxy.ProxyServerManager;
-import io.github.connellite.proxy.proxy.outbound.ClientHelloSplitMode;
+import io.github.connellite.proxy.proxy.outbound.tls.ClientHelloSplitMode;
 import io.github.connellite.proxy.tls.AcmeCertificateService;
 import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.util.LocalBindAddresses;

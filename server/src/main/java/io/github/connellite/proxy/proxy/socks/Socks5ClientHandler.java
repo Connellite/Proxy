@@ -4,9 +4,8 @@ import io.github.connellite.proxy.dto.AuthenticatedSession;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
 import io.github.connellite.proxy.proxy.UserTrafficShaping;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
-import io.github.connellite.proxy.proxy.outbound.OutboundIpTtl;
-import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
 import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
+import io.github.connellite.proxy.proxy.outbound.routing.OutboundIpTtl;
 import io.github.connellite.proxy.service.ProxyAuthService;
 import io.github.connellite.proxy.service.ProxyMetrics;
 import io.github.connellite.proxy.service.SettingsService;
@@ -172,7 +171,7 @@ final class Socks5ClientHandler extends AbstractSocksClientHandler {
                     @Override
                     protected void initChannel(NioDatagramChannel ch) {
                         OutboundIpTtl.apply(ch, settingsService.get().getOutboundTtl());
-                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(OutboundRoute.pinHandler());
                         ch.pipeline().addLast(new Socks5UdpRemoteHandler(relay, clientUdp));
                         QuietCloseHandlerAdapter.installLast(ch.pipeline());
                     }

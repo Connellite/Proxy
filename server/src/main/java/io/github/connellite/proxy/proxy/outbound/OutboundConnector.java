@@ -1,9 +1,11 @@
 package io.github.connellite.proxy.proxy.outbound;
 
 import io.github.connellite.proxy.config.ProxyProperties;
-import io.github.connellite.proxy.dto.AppSettings;
 import io.github.connellite.proxy.dto.UpstreamSnapshot;
 import io.github.connellite.proxy.proxy.QuietCloseHandlerAdapter;
+import io.github.connellite.proxy.proxy.outbound.routing.OutboundIpTtl;
+import io.github.connellite.proxy.proxy.outbound.upstream.TunnelCallback;
+import io.github.connellite.proxy.proxy.outbound.upstream.UpstreamHandlers;
 import io.github.connellite.proxy.proxy.ssh.SshUpstreamClient;
 import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.UpstreamProxyService;
@@ -16,8 +18,6 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.util.NetUtil;
-import io.netty.handler.codec.socksx.v5.Socks5ClientEncoder;
-import io.netty.handler.codec.socksx.v5.Socks5InitialResponseDecoder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -87,14 +87,8 @@ public class OutboundConnector {
         }
         String scheme = tls ? "HTTPS" : "HTTP";
         String authority = NetUtil.toSocketAddressString(targetHost, targetPort);
-        AppSettings settings = settingsService.get();
-        int outboundTtl = settings.getOutboundTtl();
-        OutboundTweaks tweaks = OutboundTweaks.from(settings);
-        HttpConnectUpstreamHandler handler = tls
-                ? new HttpsConnectUpstreamHandler(sslContext, upstream, authority, callback, outboundTtl, tweaks)
-                : new HttpConnectUpstreamHandler(upstream, authority, callback, outboundTtl, tweaks);
         Bootstrap bootstrap = newBootstrap(inbound);
-        bootstrap.handler(handler);
+        bootstrap.handler(UpstreamHandlers.http(upstream, authority, callback, settingsService.get(), sslContext));
         bootstrap.connect(upstream.host(), upstream.port()).addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
                 callback.onFailure(future.cause() != null
@@ -106,21 +100,8 @@ public class OutboundConnector {
 
     private void connectViaSocks5(Channel inbound, UpstreamSnapshot upstream,
                                   String targetHost, int targetPort, TunnelCallback callback) {
-        boolean wantAuth = upstream.hasAuth();
-        AppSettings settings = settingsService.get();
-        OutboundTweaks tweaks = OutboundTweaks.from(settings);
         Bootstrap bootstrap = newBootstrap(inbound);
-        bootstrap.handler(new ChannelInitializer<SocketChannel>() {
-            @Override
-            protected void initChannel(SocketChannel ch) {
-                OutboundIpTtl.apply(ch, settings.getOutboundTtl());
-                tweaks.install(ch.pipeline(), false);
-                ch.pipeline().addLast(Socks5ClientEncoder.DEFAULT);
-                ch.pipeline().addLast(new Socks5InitialResponseDecoder());
-                ch.pipeline().addLast(new Socks5UpstreamHandler(upstream, targetHost, targetPort, wantAuth, callback));
-                QuietCloseHandlerAdapter.installLast(ch.pipeline());
-            }
-        });
+        bootstrap.handler(UpstreamHandlers.socks5(upstream, targetHost, targetPort, callback, settingsService.get()));
         bootstrap.connect(upstream.host(), upstream.port()).addListener((ChannelFutureListener) future -> {
             if (!future.isSuccess()) {
                 callback.onFailure(future.cause() != null

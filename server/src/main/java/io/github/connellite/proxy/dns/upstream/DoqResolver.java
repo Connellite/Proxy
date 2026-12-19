@@ -4,7 +4,7 @@ import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
-import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.socket.nio.NioDatagramChannel;
@@ -52,7 +52,7 @@ public final class DoqResolver extends AbstractUpstreamDnsResolver {
                 .handler(new ChannelInitializer<NioDatagramChannel>() {
                     @Override
                     protected void initChannel(NioDatagramChannel ch) {
-                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(OutboundRoute.pinHandler());
                         ch.pipeline().addLast(new QuicClientCodecBuilder()
                                 .sslContext(ssl)
                                 .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))

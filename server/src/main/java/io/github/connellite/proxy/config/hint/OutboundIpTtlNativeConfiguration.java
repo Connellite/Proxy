@@ -17,7 +17,7 @@ import java.lang.reflect.Method;
 import java.net.Socket;
 
 /**
- * GraalVM reflection/JNI metadata for {@link io.github.connellite.proxy.proxy.outbound.OutboundIpTtl}.
+ * GraalVM reflection/JNI metadata for {@link io.github.connellite.proxy.proxy.outbound.routing.OutboundIpTtl}.
  * Without these hints, {@code Class.getDeclaredMethod("javaChannel")} fails at runtime in native
  * images with {@link NoSuchMethodException} even though the method exists on the JVM.
  */

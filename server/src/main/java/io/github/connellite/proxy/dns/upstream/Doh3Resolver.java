@@ -6,7 +6,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
-import io.github.connellite.proxy.proxy.outbound.OutboundPinHandler;
+import io.github.connellite.proxy.proxy.outbound.OutboundRoute;
 import io.netty.channel.socket.nio.NioDatagramChannel;
 import io.netty.handler.codec.http3.DefaultHttp3DataFrame;
 import io.netty.handler.codec.http3.DefaultHttp3Headers;
@@ -72,7 +72,7 @@ public final class Doh3Resolver extends AbstractUpstreamDnsResolver {
                 .handler(new ChannelInitializer<NioDatagramChannel>() {
                     @Override
                     protected void initChannel(NioDatagramChannel ch) {
-                        ch.pipeline().addLast(new OutboundPinHandler());
+                        ch.pipeline().addLast(OutboundRoute.pinHandler());
                         ch.pipeline().addLast(Http3.newQuicClientCodecBuilder()
                                 .sslContext(ssl)
                                 .sslEngineProvider(QuicUpstream.engineFor(ssl, host, port))
