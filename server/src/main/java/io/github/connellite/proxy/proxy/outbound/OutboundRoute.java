@@ -51,7 +51,7 @@ public class OutboundRoute {
     public static Bootstrap tcp(EventLoopGroup group) {
         Bootstrap bootstrap = new Bootstrap()
                 .group(group)
-                .channel(RoutedNioSocketChannel.class);
+                .channelFactory(RoutedNioSocketChannel::new);
         if (dnsOn()) {
             bootstrap.resolver(resolverGroup());
         }

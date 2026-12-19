@@ -124,9 +124,11 @@ public class OutboundPin {
         }
     }
 
-    private static Object javaChannel(Channel channel) throws IOException {
+    static Object javaChannel(Channel channel) throws IOException {
         try {
-            Method method = channel.getClass().getDeclaredMethod("javaChannel");
+            // Use the declaring types registered in OutboundIpTtlNativeConfiguration.
+            Class<?> type = channel instanceof NioSocketChannel ? NioSocketChannel.class : NioDatagramChannel.class;
+            Method method = type.getDeclaredMethod("javaChannel");
             method.setAccessible(true);
             return method.invoke(channel);
         } catch (ReflectiveOperationException ex) {

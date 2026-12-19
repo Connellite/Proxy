@@ -67,7 +67,7 @@ public final class OutboundIpTtl {
                 datagramChannel.config().setTimeToLive(ttl);
                 if (channel instanceof NioDatagramChannel) {
                     try {
-                        applyNioChannel(invokeJavaChannel(channel), ttl);
+                        applyNioChannel(OutboundPin.javaChannel(channel), ttl);
                     } catch (Throwable ignored) {
                         // IPv4 TTL already set via DatagramChannelConfig; native IPv6 is best-effort.
                     }
@@ -75,23 +75,13 @@ public final class OutboundIpTtl {
                 return;
             }
             if (channel instanceof NioSocketChannel) {
-                applyNioChannel(invokeJavaChannel(channel), ttl);
+                applyNioChannel(OutboundPin.javaChannel(channel), ttl);
                 return;
             }
             warnOnce("Outbound TTL is not supported for channel type " + channel.getClass().getName());
         } catch (Throwable ex) {
             warnOnce("Unable to set outbound TTL " + ttl + ": " + ex);
         }
-    }
-
-    /**
-     * Reach the JDK {@code SocketChannel}/{@code DatagramChannel} behind Netty NIO.
-     * {@code NioSocketChannel#javaChannel()} is protected, so reflection is required.
-     */
-    private static Object invokeJavaChannel(Channel channel) throws Exception {
-        Method method = channel.getClass().getDeclaredMethod("javaChannel");
-        method.setAccessible(true);
-        return method.invoke(channel);
     }
 
     /**

@@ -1,6 +1,9 @@
 package io.github.connellite.proxy.proxy.outbound;
 
 import io.github.connellite.proxy.dto.AppSettings;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.nio.NioEventLoopGroup;
 import org.junit.jupiter.api.Test;
 import org.xbill.DNS.ARecord;
 import org.xbill.DNS.DClass;
@@ -11,11 +14,33 @@ import org.xbill.DNS.Type;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.nio.channels.SocketChannel;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OutboundInterfaceTest {
+
+    @Test
+    void routedTcpConnectsAndExposesTheSocketForPinningAndTtl() throws Exception {
+        NioEventLoopGroup group = new NioEventLoopGroup(1);
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Channel channel = OutboundRoute.tcp(group)
+                    .handler(new ChannelInboundHandlerAdapter())
+                    .connect(server.getLocalSocketAddress()).sync().channel();
+            try {
+                assertThat(channel).isInstanceOf(RoutedNioSocketChannel.class);
+                SocketChannel socket = (SocketChannel) OutboundPin.javaChannel(channel);
+                assertThat(socket.getRemoteAddress()).isEqualTo(server.getLocalSocketAddress());
+            } finally {
+                channel.close().sync();
+            }
+        } finally {
+            group.shutdownGracefully(0, 5, TimeUnit.SECONDS).sync();
+        }
+    }
 
     @Test
     void ipv4IndexIsNetworkByteOrder() {
