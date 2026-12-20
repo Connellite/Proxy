@@ -35,6 +35,8 @@ java -jar server/target/proxy-*.jar
 - Admin UI: http://localhost:8080/ (`admin` / `admin`)
 - HTTP `:3128` · HTTPS TLS-to-proxy `:3129` (off by default) · SOCKS4/5 `:1080`
 
+For WAR deployments in external Tomcat, add `--add-opens=java.base/sun.nio.ch=ALL-UNNAMED` to the Tomcat JVM options.
+
 ## Protocols / ZeroOmega
 
 

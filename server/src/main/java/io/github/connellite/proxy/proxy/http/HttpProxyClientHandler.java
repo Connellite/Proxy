@@ -1,5 +1,6 @@
 package io.github.connellite.proxy.proxy.http;
 
+import com.google.common.base.Throwables;
 import com.google.common.net.HostAndPort;
 import io.github.connellite.proxy.dto.AuthenticatedSession;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
@@ -40,6 +41,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
+import java.lang.reflect.InaccessibleObjectException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -183,7 +185,7 @@ public class HttpProxyClientHandler extends SimpleChannelInboundHandler<FullHttp
             @Override
             public void onFailure(Throwable cause) {
                 tracker.finish("Failed");
-                log.debug("CONNECT failed to {}:{} — {}", host, port, cause.toString());
+                logFailure("CONNECT", host, port, cause);
                 sendError(ctx, HttpResponseStatus.BAD_GATEWAY, "Unable to connect to target");
             }
         });
@@ -307,10 +309,19 @@ public class HttpProxyClientHandler extends SimpleChannelInboundHandler<FullHttp
             public void onFailure(Throwable cause) {
                 tracker.finish("Failed");
                 outboundRequest.release();
-                log.debug("HTTP forward failed to {}:{} — {}", host, port, cause.toString());
+                logFailure("HTTP forward", host, port, cause);
                 sendError(ctx, HttpResponseStatus.BAD_GATEWAY, "Unable to connect to target");
             }
         });
+    }
+
+    static void logFailure(String operation, String host, int port, Throwable cause) {
+        Throwable root = Throwables.getRootCause(cause);
+        if (root instanceof InaccessibleObjectException) {
+            log.error("{} failed to {}:{} — {}", operation, host, port, root.toString());
+        } else {
+            log.debug("{} failed to {}:{} — {}", operation, host, port, cause.toString());
+        }
     }
 
     private void sendProxyAuthRequired(ChannelHandlerContext ctx) {
