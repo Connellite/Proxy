@@ -9,6 +9,7 @@ import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.FileDescriptor;
+import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -79,6 +80,8 @@ public final class OutboundIpTtl {
                 return;
             }
             warnOnce("Outbound TTL is not supported for channel type " + channel.getClass().getName());
+        } catch (InaccessibleObjectException ignored) {
+            // OutboundPin already logged the denied access. TTL is best-effort.
         } catch (Throwable ex) {
             warnOnce("Unable to set outbound TTL " + ttl + ": " + ex);
         }
@@ -94,7 +97,7 @@ public final class OutboundIpTtl {
      */
     private static void applyNioChannel(Object javaChannel, int ttl) throws Exception {
         Method getFd = javaChannel.getClass().getDeclaredMethod("getFD");
-        getFd.setAccessible(true);
+        OutboundPin.makeAccessible(getFd);
         FileDescriptor fd = (FileDescriptor) getFd.invoke(javaChannel);
         setIpTtl(fd, ttl);
     }
@@ -121,7 +124,7 @@ public final class OutboundIpTtl {
                 int.class,
                 int.class,
                 boolean.class);
-        setInt.setAccessible(true);
+        OutboundPin.makeAccessible(setInt);
         // mayNeedConversion=true matches JDK Net usage for TTL-like options.
         setInt.invoke(null, fd, false, IPPROTO_IP, IP_TTL, ttl, true);
         try {

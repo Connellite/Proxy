@@ -7,10 +7,14 @@ import io.netty.channel.Channel;
 import io.netty.channel.socket.nio.NioDatagramChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import lombok.experimental.UtilityClass;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
+import java.lang.reflect.InaccessibleObjectException;
+import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.net.Socket;
 import java.net.SocketImpl;
@@ -22,6 +26,7 @@ import java.nio.charset.StandardCharsets;
  * Pins one socket to a network interface. Windows uses {@code IP_UNICAST_IF}. Linux uses
  * {@code SO_BINDTODEVICE}, which needs {@code CAP_NET_RAW}.
  */
+@Slf4j
 @UtilityClass
 class OutboundPin {
 
@@ -69,6 +74,17 @@ class OutboundPin {
         apply(socketDescriptor(socket), interfaceName, index, ipv6);
     }
 
+    static <T extends AccessibleObject & Member> void makeAccessible(T member) {
+        try {
+            member.setAccessible(true);
+        } catch (InaccessibleObjectException ex) {
+            Class<?> owner = member.getDeclaringClass();
+            log.error("Outbound socket access denied. Add --add-opens={}/{}=ALL-UNNAMED to the JVM options. {}",
+                    owner.getModule().getName(), owner.getPackageName(), ex.toString());
+            throw ex;
+        }
+    }
+
     private static void applyWindows(FileDescriptor fd, int index, boolean ipv6) throws IOException {
         if (ipv6) {
             setIntOption(fd, true, IPPROTO_IPV6, IP_UNICAST_IF, index);
@@ -113,7 +129,7 @@ class OutboundPin {
                     int.class,
                     int.class,
                     boolean.class);
-            setInt.setAccessible(true);
+            makeAccessible(setInt);
             setInt.invoke(null, fd, ipv6, level, option, value, true);
         } catch (Throwable ex) {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
@@ -129,7 +145,7 @@ class OutboundPin {
             // Use the declaring types registered in OutboundIpTtlNativeConfiguration.
             Class<?> type = channel instanceof NioSocketChannel ? NioSocketChannel.class : NioDatagramChannel.class;
             Method method = type.getDeclaredMethod("javaChannel");
-            method.setAccessible(true);
+            makeAccessible(method);
             return method.invoke(channel);
         } catch (ReflectiveOperationException ex) {
             throw new IOException("Cannot read the socket of " + channel.getClass().getName(), ex);
@@ -141,7 +157,7 @@ class OutboundPin {
         while (type != null) {
             try {
                 Method getFd = type.getDeclaredMethod("getFD");
-                getFd.setAccessible(true);
+                makeAccessible(getFd);
                 return (FileDescriptor) getFd.invoke(javaChannel);
             } catch (NoSuchMethodException ignored) {
                 type = type.getSuperclass();
@@ -157,7 +173,7 @@ class OutboundPin {
         while (type != null) {
             try {
                 Field field = type.getDeclaredField("fd");
-                field.setAccessible(true);
+                makeAccessible(field);
                 Object value = field.get(channel);
                 if (value instanceof FileDescriptor descriptor) {
                     return descriptor;
@@ -175,7 +191,7 @@ class OutboundPin {
     private static FileDescriptor socketDescriptor(Socket socket) throws IOException {
         try {
             Method getImpl = Socket.class.getDeclaredMethod("getImpl");
-            getImpl.setAccessible(true);
+            makeAccessible(getImpl);
             SocketImpl impl = (SocketImpl) getImpl.invoke(socket);
             return declaredDescriptor(impl);
         } catch (ReflectiveOperationException ex) {
@@ -186,7 +202,7 @@ class OutboundPin {
     private static int unixFd(FileDescriptor descriptor) throws IOException {
         try {
             Field field = FileDescriptor.class.getDeclaredField("fd");
-            field.setAccessible(true);
+            makeAccessible(field);
             return field.getInt(descriptor);
         } catch (ReflectiveOperationException ex) {
             throw new IOException("Cannot read the numeric socket descriptor", ex);
