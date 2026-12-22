@@ -16,6 +16,9 @@ public interface SitesMessages extends Messages {
     @Key("enableSites")
     String enableSites();
 
+    @Key("proxyRedirect")
+    String proxyRedirect();
+
     @Key("sitesBind")
     String sitesBind();
 

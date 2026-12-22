@@ -18,6 +18,7 @@ public class SiteForm {
     private String name;
     private String upstreamHost;
     private Integer upstreamPort;
+    private boolean proxyRedirect;
     private boolean enabled = true;
     private SiteCertificateSource certificateSource = SiteCertificateSource.MANUAL;
     private String certificateChain;

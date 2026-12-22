@@ -18,6 +18,7 @@ public class SiteRowGWTDTO implements IsSerializable, PemMaterialGWT, SelfSigned
     private String name;
     private String upstreamHost;
     private String upstreamPort;
+    private boolean proxyRedirect;
     private boolean enabled;
     private SiteCertificateSourceGWT certificateSource;
     private String certificateChain;

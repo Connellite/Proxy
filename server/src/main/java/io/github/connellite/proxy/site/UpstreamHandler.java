@@ -32,6 +32,9 @@ final class UpstreamHandler extends ChannelInboundHandlerAdapter {
             return;
         }
         if (msg instanceof HttpResponse response) {
+            if (response.status().code() >= 300 && response.status().code() < 400) {
+                siteHandler.rewriteLocation(response.headers());
+            }
             switching = HttpResponseStatus.SWITCHING_PROTOCOLS.equals(response.status());
         }
         client.write(msg).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);

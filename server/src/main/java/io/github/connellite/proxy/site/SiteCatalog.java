@@ -94,6 +94,7 @@ public class SiteCatalog {
                     route.getName(),
                     route.getUpstreamHost(),
                     route.getUpstreamPort(),
+                    route.isProxyRedirect(),
                     networks(route.getName(), cidrsByRoute.getOrDefault(route.getId(), List.of())),
                     List.copyOf(headersByRoute.getOrDefault(route.getId(), List.of())),
                     tls.context()));

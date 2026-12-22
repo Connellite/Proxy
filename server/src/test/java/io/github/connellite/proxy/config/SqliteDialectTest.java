@@ -44,6 +44,30 @@ class SqliteDialectTest {
     }
 
     @Test
+    void redirectIsOptInForExistingAndNewSites() throws SQLException {
+        String url = "jdbc:sqlite:" + temp.resolve("sites.db");
+        try (Connection db = DriverManager.getConnection(url);
+             var sql = db.createStatement()) {
+            sql.execute("create table RELAY_ROUTE (ID integer primary key, NAME text unique, MODE text,"
+                    + " UPSTREAM_HOST text, UPSTREAM_PORT integer, ANSWER_ADDRESS text, ENABLED char default 'T')");
+            sql.executeUpdate("insert into RELAY_ROUTE (ID, NAME, MODE) values (1, 'old.test', 'HTTPS')");
+        }
+        try (SessionFactory factory = update(url);
+             var session = factory.openSession()) {
+            var transaction = session.beginTransaction();
+            RelayRoute existing = session.get(RelayRoute.class, 1L);
+            assertThat(existing.isProxyRedirect()).isFalse();
+            existing.setProxyRedirect(true);
+            transaction.commit();
+        }
+        try (SessionFactory factory = update(url);
+             var session = factory.openSession()) {
+            assertThat(session.get(RelayRoute.class, 1L).isProxyRedirect()).isTrue();
+            assertThat(new RelayRoute().isProxyRedirect()).isFalse();
+        }
+    }
+
+    @Test
     void repeatedUpdatePreservesRowsAndEnforcesUniquenessPerRoute() throws SQLException {
         String url = "jdbc:sqlite:" + temp.resolve("restart.db");
         try (SessionFactory ignored = update(url);

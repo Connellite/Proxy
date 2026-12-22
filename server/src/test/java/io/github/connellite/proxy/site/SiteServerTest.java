@@ -77,7 +77,8 @@ class SiteServerTest {
             writeBytes(out, body);
         });
 
-        String response = exchange(NAME, "GET /path?q=1 HTTP/1.1\r\nHost: " + NAME + "\r\n"
+        String response = exchange(NAME, "GET /path?q=1 HTTP/1.1\r\nHost: spoofed\r\n"
+                + "Forwarded: host=spoofed\r\nX-Forwarded-Prefix: /spoofed\r\nX-Forwarded-Port: 9999\r\n"
                 + "X-Forwarded-For: 203.0.113.9\r\nConnection: close\r\n\r\n");
 
         assertThat(response).startsWith("HTTP/1.1 200 OK");
@@ -87,7 +88,9 @@ class SiteServerTest {
         assertThat(response).doesNotContain("203.0.113.9");
         assertThat(response).containsIgnoringCase("x-real-ip: 127.0.0.1");
         assertThat(response).containsIgnoringCase("x-forwarded-proto: https");
-        assertThat(response).containsIgnoringCase("x-forwarded-host: " + NAME);
+        assertThat(response).containsIgnoringCase("x-forwarded-host: " + NAME + ":" + port);
+        assertThat(response).containsIgnoringCase("x-forwarded-port: " + port);
+        assertThat(response).doesNotContain("spoofed");
     }
 
     @Test
@@ -110,7 +113,7 @@ class SiteServerTest {
     }
 
     @Test
-    void removedDefaultLeavesTheClientHeader() throws Exception {
+    void removedDefaultDoesNotTrustClientForwardingHeaders() throws Exception {
         site = site(AllowNetworks.everyone(), List.of(new SiteHeaders.Rule("X-Forwarded-Proto", SiteHeaders.SCHEME)));
         serveOnce((request, out) -> {
             byte[] body = request.getBytes(StandardCharsets.US_ASCII);
@@ -121,8 +124,29 @@ class SiteServerTest {
         String response = exchange(NAME, "GET / HTTP/1.1\r\nHost: " + NAME + "\r\n"
                 + "X-Forwarded-For: 203.0.113.9\r\nConnection: close\r\n\r\n");
 
-        assertThat(response).containsIgnoringCase("x-forwarded-for: 203.0.113.9");
+        assertThat(response).doesNotContainIgnoringCase("x-forwarded-for:");
         assertThat(response).doesNotContainIgnoringCase("x-real-ip");
+    }
+
+    @Test
+    void rewritesOnlyMatchingRedirectsWhenEnabled() throws Exception {
+        String suffix = "/twinby/login?next=%2Fa%26b#part";
+        String origin = "http://127.0.0.1:" + upstream.getLocalPort();
+        site = site(AllowNetworks.everyone(), SiteHeaders.defaults());
+        checkRedirect(origin + suffix, origin + suffix);
+        site = new Site(1L, NAME, "127.0.0.1", upstream.getLocalPort(), true,
+                AllowNetworks.everyone(), SiteHeaders.defaults(), context);
+        checkRedirect(origin + suffix, "https://" + NAME + ":" + port + suffix);
+        checkRedirect(suffix, suffix);
+        checkRedirect("https://example.org/", "https://example.org/");
+        checkRedirect("http://127.0.0.1:1/", "http://127.0.0.1:1/");
+    }
+
+    private void checkRedirect(String location, String expected) throws Exception {
+        serveOnce((request, out) -> write(out, "HTTP/1.1 302 Found\r\nLocation: " + location
+                + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+        String response = exchange(NAME, "GET / HTTP/1.1\r\nHost: spoofed\r\nConnection: close\r\n\r\n");
+        assertThat(response).startsWith("HTTP/1.1 302").containsIgnoringCase("location: " + expected + "\r\n");
     }
 
     @Test
@@ -165,7 +189,7 @@ class SiteServerTest {
     }
 
     private Site site(AllowNetworks allow, List<SiteHeaders.Rule> headers) {
-        return new Site(1L, NAME, "127.0.0.1", upstream.getLocalPort(), allow, headers, context);
+        return new Site(1L, NAME, "127.0.0.1", upstream.getLocalPort(), false, allow, headers, context);
     }
 
     private void serveOnce(BiConsumer<String, OutputStream> respond) {

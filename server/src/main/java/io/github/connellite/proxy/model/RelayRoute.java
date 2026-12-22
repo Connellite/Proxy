@@ -70,6 +70,15 @@ public class RelayRoute {
     @Column(name = "ANSWER_ADDRESS", length = 64)
     private String answerAddress;
 
+    @Column(name = "PROXY_REDIRECT", nullable = false)
+    @ColumnDefault("'F'")
+#if SPRING_BOOT_3
+    @Convert(converter = TrueFalseConverter.class)
+#else
+    @Type(type = "true_false")
+#endif
+    private boolean proxyRedirect;
+
     @Column(name = "ENABLED", nullable = false)
     @ColumnDefault("'T'")
 #if SPRING_BOOT_3

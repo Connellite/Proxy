@@ -163,6 +163,7 @@ public class RelayServiceImpl extends GwtRemoteServiceServlet implements RelaySe
             site.setUpstreamHost(form.getUpstreamHost());
             site.setUpstreamPort(portOrNull(form.getUpstreamPort()));
             site.setEnabled(form.isEnabled());
+            site.setProxyRedirect(form.isProxyRedirect());
             site.setCertificateSource(form.getCertificateSource() == null
                     ? SiteCertificateSource.MANUAL : SiteCertificateSource.valueOf(form.getCertificateSource().name()));
             site.setCertificateChain(form.getCertificateChain());
@@ -416,6 +417,7 @@ public class RelayServiceImpl extends GwtRemoteServiceServlet implements RelaySe
 
     private SiteRowGWTDTO toSiteRow(RelayRoute route) {
         SiteRowGWTDTO row = new SiteRowGWTDTO();
+        row.setProxyRedirect(route.isProxyRedirect());
         row.setId(route.getId());
         row.setName(route.getName());
         row.setUpstreamHost(route.getUpstreamHost() == null ? "" : route.getUpstreamHost());

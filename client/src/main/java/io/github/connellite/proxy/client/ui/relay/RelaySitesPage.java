@@ -60,6 +60,7 @@ public class RelaySitesPage extends Composite {
     private final TextBox publicName = new TextBox();
     private final TextBox upstreamHost = new TextBox();
     private final TextBox upstreamPort = new TextBox();
+    private final CheckBox proxyRedirect = Forms.checkbox(text.proxyRedirect());
     private final CheckBox enabled = Forms.checkbox(AppMessages.COMMON.enabled());
 
     private final Anchor manualTab = new Anchor(encryption.tabManual());
@@ -161,6 +162,7 @@ public class RelaySitesPage extends Composite {
                 Forms.field(text.upstreamHost(), upstreamHost, text.upstreamHostHint()),
                 Forms.field(text.upstreamPort(), upstreamPort, text.upstreamPortHint())));
         panel.add(enabled);
+        panel.add(proxyRedirect);
 
         panel.add(new HTML(UiTemplates.HEADINGS.h3(text.certificate())));
         FlowPanel tabs = new FlowPanel();
@@ -568,6 +570,7 @@ public class RelaySitesPage extends Composite {
         upstreamHost.setText(value(site.getUpstreamHost()));
         upstreamPort.setText(value(site.getUpstreamPort()));
         enabled.setValue(site.isEnabled());
+        proxyRedirect.setValue(site.isProxyRedirect());
         manualPage.apply(site);
         selfSignedPage.apply(site);
         showSource(site.getCertificateSource());
@@ -589,6 +592,7 @@ public class RelaySitesPage extends Composite {
         upstreamHost.setText("");
         upstreamPort.setText("80");
         enabled.setValue(true);
+        proxyRedirect.setValue(false);
         manualPage.apply(new SiteRowGWTDTO());
         selfSignedPage.apply(new SiteRowGWTDTO());
         showManual();
@@ -665,6 +669,7 @@ public class RelaySitesPage extends Composite {
         form.setUpstreamHost(upstreamHost.getText());
         form.setUpstreamPort(upstreamPort.getText());
         form.setEnabled(enabled.getValue());
+        form.setProxyRedirect(proxyRedirect.getValue());
         form.setCertificateSource(source);
         manualPage.write(form);
         selfSignedPage.write(form);

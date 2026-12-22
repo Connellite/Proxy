@@ -15,6 +15,7 @@ public record Site(long routeId,
                    String name,
                    String upstreamHost,
                    int upstreamPort,
+                   boolean proxyRedirect,
                    AllowNetworks allow,
                    List<SiteHeaders.Rule> headers,
                    SslContext context) {

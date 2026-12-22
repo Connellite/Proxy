@@ -84,6 +84,7 @@ public class SiteService {
         route.setUpstreamHost(form.getUpstreamHost());
         route.setUpstreamPort(form.getUpstreamPort());
         route.setEnabled(form.isEnabled());
+        route.setProxyRedirect(form.isProxyRedirect());
         RelayRoute saved = routeService.saveRoute(route);
 
         SiteCertificate certificate = certificates.findByRoute_Id(saved.getId()).orElseGet(() -> {

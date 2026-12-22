@@ -152,6 +152,7 @@ public class DnsRelayRouteService {
         row.setUpstreamHost(upstreamHost);
         row.setUpstreamPort(upstreamPort);
         row.setAnswerAddress(answer);
+        row.setProxyRedirect(mode == RelayRouteMode.HTTPS && form.isProxyRedirect());
         row.setEnabled(form.isEnabled());
         RelayRoute saved = repository.save(row);
         afterCommit(false, false, false, false, false, false);

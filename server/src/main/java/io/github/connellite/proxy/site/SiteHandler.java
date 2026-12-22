@@ -34,6 +34,8 @@ import org.apache.commons.lang3.StringUtils;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -60,6 +62,8 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
     private Channel client;
     private Site site;
     private String remoteAddr;
+    private int publicPort;
+    private String publicAuthority;
     private Channel upstream;
     private boolean connecting;
     private boolean upgrading;
@@ -76,6 +80,7 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) {
         client = ctx.channel();
+        publicPort = ((InetSocketAddress) client.localAddress()).getPort();
         if (client.remoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
             remoteAddr = inet.getAddress().getHostAddress();
         }
@@ -102,6 +107,8 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
                 ctx.close();
                 return;
             }
+            // Use the accepted TLS endpoint, never a client-supplied Host or Forwarded value.
+            publicAuthority = site.name() + (publicPort == 443 ? "" : ":" + publicPort);
             rewrite(request.headers());
         }
         if (upstream != null) {
@@ -172,14 +179,59 @@ final class SiteHandler extends ChannelInboundHandlerAdapter {
     }
 
     private void rewrite(HttpHeaders headers) {
+        for (String name : headers.names()) {
+            if (name.equalsIgnoreCase("Forwarded") || StringUtils.startsWithIgnoreCase(name, "X-Forwarded-")) {
+                headers.remove(name);
+            }
+        }
         headers.set(HttpHeaderNames.HOST, site.hostHeader());
+        boolean defaultHost = false;
+        boolean explicitPort = false;
         for (SiteHeaders.Rule rule : site.headers()) {
             String value = SiteHeaders.expand(rule.value(), remoteAddr, site.name());
+            if ("X-Forwarded-Host".equalsIgnoreCase(rule.name()) && SiteHeaders.HOST.equals(rule.value())) {
+                // Also applies to the default rule already saved by older versions.
+                value = publicAuthority;
+                defaultHost = true;
+            }
+            if ("X-Forwarded-Port".equalsIgnoreCase(rule.name())) {
+                explicitPort = true;
+            }
             if (StringUtils.isEmpty(value)) {
                 headers.remove(rule.name());
             } else {
                 headers.set(rule.name(), value);
             }
+        }
+        if (defaultHost && !explicitPort) {
+            headers.setInt("X-Forwarded-Port", publicPort);
+        }
+    }
+
+    void rewriteLocation(HttpHeaders headers) {
+        if (!site.proxyRedirect()) {
+            return;
+        }
+        String location = headers.get(HttpHeaderNames.LOCATION);
+        if (location == null) {
+            return;
+        }
+        try {
+            URI uri = new URI(location);
+            String scheme = uri.getScheme();
+            if (scheme != null && !"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                return;
+            }
+            int port = uri.getPort() < 0 ? ("https".equalsIgnoreCase(scheme) ? 443 : 80) : uri.getPort();
+            if (uri.getRawUserInfo() != null || port != site.upstreamPort()
+                    || !site.upstreamHost().equalsIgnoreCase(StringUtils.strip(uri.getHost(), "[]"))) {
+                return;
+            }
+            // Keep the original escaped path, query and fragment byte for byte.
+            int end = location.indexOf("//") + 2 + uri.getRawAuthority().length();
+            headers.set(HttpHeaderNames.LOCATION, "https://" + publicAuthority + location.substring(end));
+        } catch (URISyntaxException ignored) {
+            // Pass malformed upstream values through unchanged.
         }
     }
 
