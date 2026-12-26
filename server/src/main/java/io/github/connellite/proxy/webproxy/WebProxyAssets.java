@@ -15,7 +15,7 @@ public final class WebProxyAssets {
 
     private static final List<String> REQUIRED_VERSION_KEYS = List.of(
             "phosphur", "scramjet", "controller", "libcurl", "wisp", "tls");
-    
+
     private static final Set<String> ALLOWED_ZIP_FILES = Set.of(
             "favicon.ico", "manifest.webmanifest", "index.html", "client.js", "transport.js", "sw.js",
             "vendor/controller/controller.api.js", "vendor/controller/controller.inject.js",
