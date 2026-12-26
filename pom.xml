@@ -66,11 +66,11 @@
         <manifold.spring.symbol>SPRING_BOOT_2</manifold.spring.symbol>
         <spring.boot.compat.version>2.7.18</spring.boot.compat.version>
         <sqlite.dialect>org.sqlite.hibernate.dialect.SQLiteDialect</sqlite.dialect>
-        <netty.version>4.2.21.Final</netty.version>
+        <netty.version>4.2.22.Final</netty.version>
         <dnsjava.version>3.6.3</dnsjava.version>
         <ipaddress.version>5.5.1</ipaddress.version>
         <commonmark.version>0.24.0</commonmark.version>
-        <jsoup.version>1.21.2</jsoup.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <!-- provided for WAR; compile for standalone / native -->
         <tomcat.scope>provided</tomcat.scope>
     </properties>
