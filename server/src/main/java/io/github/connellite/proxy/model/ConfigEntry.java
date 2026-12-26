@@ -63,6 +63,15 @@ public class ConfigEntry {
     public static final String SSH_BIND_HOST = "ssh_bind_host";
     public static final String SSH_PORT = "ssh_port";
     public static final String SSH_AUTH_MODE = "ssh_auth_mode";
+    public static final String WEB_PROXY_ENABLED = "web_proxy_enabled";
+    public static final String WEB_PROXY_HTTP_TEST_MODE = "web_proxy_http_test_mode";
+    public static final String WEB_PROXY_BIND_HOST = "web_proxy_bind_host";
+    public static final String WEB_PROXY_PORT = "web_proxy_port";
+    public static final String WEB_PROXY_SERVER_NAME = "web_proxy_server_name";
+    public static final String WEB_PROXY_CUSTOM_CERTIFICATE = "web_proxy_custom_certificate";
+    public static final String WEB_PROXY_CERTIFICATE_CHAIN = "web_proxy_certificate_chain";
+    public static final String WEB_PROXY_PRIVATE_KEY = "web_proxy_private_key";
+    public static final String WEB_PROXY_WISP_TLS_ENABLED = "web_proxy_wisp_tls_enabled";
     public static final String KRB_REALM = "krb_realm";
     public static final String KRB_SERVICE_PRINCIPAL = "krb_service_principal";
     public static final String KRB_KEYTAB_PATH = "krb_keytab_path";

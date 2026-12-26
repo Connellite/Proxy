@@ -6,6 +6,7 @@ import io.github.connellite.proxy.proxy.http.HttpProxyServerInstance;
 import io.github.connellite.proxy.proxy.http.HttpsProxyServerInstance;
 import io.github.connellite.proxy.proxy.outbound.OutboundConnector;
 import io.github.connellite.proxy.tls.TlsService;
+import io.github.connellite.proxy.webproxy.WebProxyRuntime;
 import io.github.connellite.proxy.proxy.socks.SocksProxyServer;
 import io.github.connellite.proxy.proxy.ssh.SshProxyServer;
 import io.github.connellite.proxy.tunnel.connection.TunnelClientRuntime;
@@ -42,6 +43,7 @@ public class ProxyServerManager implements ApplicationRunner {
 
     private final SettingsService settingsService;
     private final ProxyMetrics metrics;
+    private final WebProxyRuntime webProxy;
     private final TlsService tlsService;
     private final SocksProxyServer socksProxyServer;
     private final SshProxyServer sshProxyServer;
@@ -58,6 +60,7 @@ public class ProxyServerManager implements ApplicationRunner {
     private volatile String lastError;
 
     public ProxyServerManager(SettingsService settingsService,
+                              WebProxyRuntime webProxy,
                               ProxyMetrics metrics,
                               ProxyAuthService authService,
                               ProxyProperties properties,
@@ -75,6 +78,7 @@ public class ProxyServerManager implements ApplicationRunner {
                               TunnelRelayRuntime tunnelRelayRuntime,
                               TunnelClientRuntime tunnelClientRuntime) {
         this.settingsService = settingsService;
+        this.webProxy = webProxy;
         this.metrics = metrics;
         this.tlsService = tlsService;
         this.socksProxyServer = socksProxyServer;
@@ -103,6 +107,7 @@ public class ProxyServerManager implements ApplicationRunner {
         shutdown();
 
         StringJoiner errors = new StringJoiner("; ");
+        startListener("Web Proxy", settings.isWebProxyEnabled(), errors, () -> webProxy.start(settings));
         startListener("HTTP proxy", settings.isHttpEnabled(), errors, () ->
                 httpServer.start(settings.getHttpBindHost(), settings.getHttpPort())
         );
@@ -170,12 +175,17 @@ public class ProxyServerManager implements ApplicationRunner {
         return socksProxyServer.isRunning();
     }
 
+    public boolean isWebProxyRunning() {
+        return webProxy.isRunning();
+    }
+
     public boolean isSshRunning() {
         return sshProxyServer.isRunning();
     }
 
     @PreDestroy
-    public void shutdown() {
+    public synchronized void shutdown() {
+        webProxy.stop();
         httpServer.stop();
         httpsServer.stop();
         socksProxyServer.stop();

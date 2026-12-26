@@ -96,6 +96,24 @@ public class AppSettings {
 
     private int sshPort = 2222;
 
+    private boolean webProxyEnabled;
+
+    private boolean webProxyHttpTestMode;
+
+    private String webProxyBindHost = "127.0.0.1";
+
+    private int webProxyPort = 8443;
+
+    private String webProxyServerName;
+
+    private boolean webProxyCustomCertificate;
+
+    private String webProxyCertificateChain;
+
+    private String webProxyPrivateKey;
+
+    private boolean webProxyWispTlsEnabled;
+
     /** {@code SshAuthMode} name: LOCAL, AD (Kerberos only) or MIX. */
     private String sshAuthMode = "LOCAL";
 

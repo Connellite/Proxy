@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Proxy</title>
+    <style>
+        body {
+            background: #121722;
+            color: #eee;
+            font: 16px system-ui;
+            margin: 12vh auto;
+            width: min(88%, 22rem);
+        }
+
+        input, button {
+            box-sizing: border-box;
+            display: block;
+            width: 100%;
+            margin: 8px 0 20px;
+            padding: 12px;
+            border: 1px solid #678;
+            border-radius: 8px;
+        }
+
+        button {
+            background: #adf;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Web Proxy</h1>
+    <form action="/login" method="post">
+        <label>Username
+            <input name="username" autocomplete="username" required>
+        </label>
+        <label>Password
+            <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Sign in</button>
+    </form>
+</body>
+</html>

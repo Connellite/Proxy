@@ -1,0 +1,4 @@
+# Preserve byte-for-byte copies of upstream Web Proxy distributions.
+server/src/main/resources/webproxy/scramjet/** -text
+server/src/main/resources/webproxy/wisp/server.js -text
+server/src/main/resources/webproxy/www.zip binary

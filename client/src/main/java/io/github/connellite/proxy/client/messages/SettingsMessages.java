@@ -7,6 +7,45 @@ import com.google.gwt.i18n.client.Messages;
 @DefaultLocale("en")
 public interface SettingsMessages extends Messages {
 
+    @Key("webProxy")
+    String webProxy();
+
+    @Key("webHttpTest")
+    String webHttpTest();
+
+    @Key("webEnable")
+    String webEnable();
+
+    @Key("webName")
+    String webName();
+
+    @Key("webPort")
+    String webPort();
+
+    @Key("webBind")
+    String webBind();
+
+    @Key("webCustom")
+    String webCustom();
+
+    @Key("webChain")
+    String webChain();
+
+    @Key("webKey")
+    String webKey();
+
+    @Key("webSaved")
+    String webSaved();
+
+    @Key("webEncrypt")
+    String webEncrypt();
+
+    @Key("webOpen")
+    String webOpen();
+
+    @Key("webHint")
+    String webHint();
+
     @Key("title")
     String title();
 

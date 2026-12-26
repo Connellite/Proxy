@@ -37,6 +37,16 @@ public class AdminRpcManualMapper {
         dto.setSshEnabled(settings.isSshEnabled());
         dto.setSshBindHost(settings.getSshBindHost());
         dto.setSshPort(settings.getSshPort());
+        dto.setWebProxyEnabled(settings.isWebProxyEnabled());
+        dto.setWebProxyHttpTestMode(settings.isWebProxyHttpTestMode());
+        dto.setWebProxyBindHost(settings.getWebProxyBindHost());
+        dto.setWebProxyPort(settings.getWebProxyPort());
+        dto.setWebProxyServerName(settings.getWebProxyServerName());
+        dto.setWebProxyCustomCertificate(settings.isWebProxyCustomCertificate());
+        dto.setWebProxyCertificateChain(settings.getWebProxyCertificateChain());
+        dto.setWebProxyKeySaved(StringUtils.isNotBlank(settings.getWebProxyPrivateKey()));
+        dto.setWebProxyWispTlsEnabled(settings.isWebProxyWispTlsEnabled());
+        dto.setWebProxyRunning(proxyServerManager.isWebProxyRunning());
         dto.setHttpAuthRequired(settings.isHttpAuthRequired());
         dto.setSocksAuthRequired(settings.isSocksAuthRequired());
         dto.setSocksUdpEnabled(settings.isSocksUdpEnabled());
@@ -46,7 +56,7 @@ public class AdminRpcManualMapper {
         dto.setSshRunning(proxyServerManager.isSshRunning());
         dto.setLastError(proxyServerManager.getLastError());
         dto.setBindHostOptions(new ArrayList<>(LocalBindAddresses.optionsIncluding(
-                settings.getHttpBindHost(), settings.getSocksBindHost(), settings.getSshBindHost())));
+                settings.getHttpBindHost(), settings.getSocksBindHost(), settings.getSshBindHost(), settings.getWebProxyBindHost())));
         dto.setAdminUiLockoutEnabled(settings.isAdminUiLockoutEnabled());
         dto.setAdminUiLockoutMaxAttempts(settings.getAdminUiLockoutMaxAttempts());
         dto.setAdminUiLockoutMinutes(settings.getAdminUiLockoutMinutes());

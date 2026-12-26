@@ -66,6 +66,26 @@ public class ProxyAuthService {
         return settingsService.get().isSocksUdpEnabled();
     }
 
+    public Optional<AuthenticatedSession> authenticateWebProxy(String username, String password) {
+        if (StringUtils.isBlank(username) || StringUtils.isEmpty(password)) {
+            return Optional.empty();
+        }
+        Optional<ProxyUser> account = usableProxyUser(username.trim());
+        if (account.isEmpty()) {
+            return Optional.empty();
+        }
+        ProxyUser user = account.get();
+        if (!user.isDomainAccount()) {
+            return passwordEncoder.matches(password, user.getPasswordHash())
+                    ? Optional.of(new AuthenticatedSession(user)) : Optional.empty();
+        }
+        return directoryService.resolveFormLogin(user.getId())
+                .filter(ad -> ad.externalName().equalsIgnoreCase(user.getExternalName()))
+                .filter(ad -> directoryService.checkPassword(ad, password))
+                .flatMap(ad -> domainAccount(ad).filter(ProxyUser::hasUserRole)
+                        .map(current -> new AuthenticatedSession(current, ad.groupExternalNames())));
+    }
+
     @Transactional(readOnly = true)
     public Optional<AuthenticatedSession> authenticate(String username, String password) {
         if (password == null) {

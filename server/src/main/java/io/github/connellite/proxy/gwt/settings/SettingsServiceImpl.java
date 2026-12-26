@@ -16,6 +16,8 @@ import io.github.connellite.proxy.service.AdminUiLockoutService;
 import io.github.connellite.proxy.service.ProxyAllowService;
 import io.github.connellite.proxy.service.ProxyUserService;
 import lombok.RequiredArgsConstructor;
+import io.github.connellite.proxy.webproxy.WebProxyTls;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -48,6 +50,12 @@ public class SettingsServiceImpl extends GwtRemoteServiceServlet implements Sett
         try {
             AppSettings settings = settingsService.get();
             appSettingsMapper.apply(settings, form);
+            if (StringUtils.isNotBlank(form.getWebProxyPrivateKey())) {
+                settings.setWebProxyPrivateKey(form.getWebProxyPrivateKey().trim());
+            }
+            if (settings.isWebProxyEnabled()) {
+                WebProxyTls.create(settings);
+            }
             settingsService.save(settings);
             proxyServerManager.restart();
         } catch (RuntimeException ex) {
