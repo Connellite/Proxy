@@ -257,12 +257,12 @@ table.users-table.query-log td {
 }
 .users-table .col-user { width: 14%; }
 .users-table .col-status { width: 10%; }
-.users-table .col-conn { width: 9%; }
+.users-table .col-conn { width: 6rem; }
 .users-table .col-speed { width: 14%; }
 .users-table .col-expires { width: 13%; }
 .users-table .col-traffic { width: 13%; }
 .users-table .col-last { width: 13%; }
-.users-table .col-actions { width: 14%; }
+.users-table .col-actions { width: 10rem; }
 th, td {
   padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--line);

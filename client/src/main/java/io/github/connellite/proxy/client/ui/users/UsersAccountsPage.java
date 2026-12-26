@@ -152,6 +152,8 @@ public class UsersAccountsPage extends Composite {
         Tables.header(table,
                 text.colUsername(), text.colExternalName(), text.colRoles(), text.colStatus(), text.colConn(),
                 text.colSpeed(), text.colExpires(), text.colTraffic(), text.colLastUsed(), text.colActions());
+        table.getCellFormatter().addStyleName(0, 4, "col-conn");
+        table.getCellFormatter().addStyleName(0, 9, "col-actions");
 
         int row = 1;
         if (page.getUsers() != null) {
