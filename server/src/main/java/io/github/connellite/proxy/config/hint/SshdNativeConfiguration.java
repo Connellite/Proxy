@@ -111,25 +111,22 @@ public class SshdNativeConfiguration {
 
             // ECCurves.<clinit> loads named curves (nistp256/384/521) via AlgorithmParameters "EC".
             // SunEC and BouncyCastle both resolve the implementation by class name.
+            // SUN and BouncyCastle SHA-256. SSHD asks its own provider chain for MessageDigest.
+            var providerTypes = scanner.findTypeFamilies("org.bouncycastle.jcajce.provider",
+                    "asymmetric.ec.AlgorithmParametersSpi", "asymmetric.edec.KeyPairGeneratorSpi",
+                    "asymmetric.edec.KeyAgreementSpi", "digest.SHA256");
+            for (String name : providerTypes) {
+                hints.reflection().registerType(TypeReference.of(name), TYPE_CATEGORIES);
+            }
+
             for (String typeName : new String[] {
                     "sun.security.util.ECParameters",
                     "sun.security.util.CurveDB",
                     "sun.security.util.NamedCurve",
                     "sun.security.ec.SunEC",
-                    "org.bouncycastle.jcajce.provider.asymmetric.ec.AlgorithmParametersSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$Ed25519",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$EdDSA",
-                    // SUN and BouncyCastle SHA-256. SSHD asks its own provider chain for MessageDigest.
                     "sun.security.provider.DigestBase",
                     "sun.security.provider.SHA2",
                     "sun.security.provider.SHA2$SHA256",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256$Digest",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256$Mappings",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X25519",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X448",
                     // JAAS loads the keytab login module by name; JGSS resolves the Kerberos mechanism
                     // from the SunJGSS provider by class name.
                     "com.sun.security.auth.module.Krb5LoginModule",

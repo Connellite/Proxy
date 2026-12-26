@@ -9,6 +9,7 @@ import org.shredzone.acme4j.provider.GenericAcmeProvider;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 
@@ -31,33 +32,18 @@ public class TlsNativeConfiguration {
                 MemberCategory.ACCESS_DECLARED_FIELDS
         };
 
-        /** BC {@code KeyFactory} / asymmetric configurators used for RSA and EC PEM keys. */
-        private static final String[] BC_KEY_FACTORY_TYPES = {
-                "org.bouncycastle.jcajce.provider.asymmetric.RSA",
-                "org.bouncycastle.jcajce.provider.asymmetric.EC",
-                "org.bouncycastle.jcajce.provider.asymmetric.EdEC",
-                "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi",
-                "org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi",
-                "org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi$EC",
-                "org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi$ECDSA",
-                "org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi$ECDH",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$Ed25519",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$Ed448",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$EdDSA",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$X25519",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$X448",
-                "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$XDH"
-        };
-
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             hints.reflection().registerType(BouncyCastleProvider.class, TYPE_CATEGORIES);
             hints.reflection().registerType(PEMParser.class, TYPE_CATEGORIES);
             hints.reflection().registerType(JcaPEMKeyConverter.class, TYPE_CATEGORIES);
 
-            for (String typeName : BC_KEY_FACTORY_TYPES) {
-                registerTypeName(hints, classLoader, typeName);
+            // BC KeyFactory / asymmetric configurators used for RSA, EC and EdEC PEM keys.
+            var scanner = new NativeHintScanner(classLoader);
+            var keyTypes = scanner.findTypeFamilies("org.bouncycastle.jcajce.provider.asymmetric",
+                    "RSA", "EC", "EdEC", "rsa.KeyFactorySpi", "ec.KeyFactorySpi", "edec.KeyFactorySpi");
+            for (String name : keyTypes) {
+                hints.reflection().registerType(TypeReference.of(name), TYPE_CATEGORIES);
             }
 
             hints.reflection().registerType(GenericAcmeProvider.class, TYPE_CATEGORIES);
