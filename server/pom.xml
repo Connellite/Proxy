@@ -585,8 +585,6 @@
                                 <buildArg>--add-opens=java.base/sun.nio.ch=ALL-UNNAMED</buildArg>
                                 <buildArg>--initialize-at-run-time=java.awt,sun.awt,sun.java2d,sun.font,sun.swing,org.apache.sshd.common.digest.BuiltinDigests,org.bouncycastle.jcajce.provider.drbg,com.github.benmanes.caffeine.cache.SSMS,sun.security.util.Password$ConsoleHolder,com.sun.jna,oshi,io.github.connellite.proxy.util.jna</buildArg>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
-                                <!-- Netty CleanerJava25 closes shared arenas when releasing direct buffers. -->
-                                <buildArg>-H:+SharedArenaSupport</buildArg>
 <!--                                 JNA reads native.encoding (Cp1251) while loading jnidispatch -->
                                 <buildArg>-H:+AddAllCharsets</buildArg>
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
