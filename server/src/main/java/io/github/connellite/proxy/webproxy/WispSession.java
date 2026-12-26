@@ -9,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import org.graalvm.polyglot.Context;
+import org.graalvm.polyglot.HostAccess;
 import org.graalvm.polyglot.Value;
 import org.graalvm.polyglot.proxy.ProxyExecutable;
 import org.graalvm.polyglot.proxy.ProxyObject;
@@ -24,7 +25,11 @@ import java.util.concurrent.Executor;
 
 // Each context and all its JS promise callbacks stay on the endpoint's ordered worker.
 final class WispSession implements AutoCloseable {
-    private final Context js = Context.newBuilder("js").option("engine.WarnInterpreterOnly", "false").build();
+    // ProxyExecutable and ProxyObject expose the adapter without reflective access to Java members.
+    private final Context js = Context.newBuilder("js")
+            .allowHostAccess(HostAccess.NONE)
+            .option("engine.WarnInterpreterOnly", "false")
+            .build();
     private final Value bindings = js.getBindings("js");
 
     private final Set<WispTcpStream> streams = new HashSet<>();

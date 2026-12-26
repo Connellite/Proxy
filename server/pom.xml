@@ -137,17 +137,16 @@
         <dependency>
             <groupId>org.graalvm.sdk</groupId>
             <artifactId>nativeimage</artifactId>
-            <version>24.1.2</version>
         </dependency>
         <dependency>
             <groupId>org.graalvm.polyglot</groupId>
             <artifactId>polyglot</artifactId>
-            <version>24.1.2</version>
+            <version>${graalvm.version}</version>
         </dependency>
         <dependency>
             <groupId>org.graalvm.polyglot</groupId>
             <artifactId>js-community</artifactId>
-            <version>24.1.2</version>
+            <version>${graalvm.version}</version>
             <type>pom</type>
             <scope>runtime</scope>
         </dependency>
@@ -559,7 +558,7 @@
                         <extensions>true</extensions>
                         <configuration>
                             <classesDirectory>${project.build.outputDirectory}</classesDirectory>
-                            <requiredVersion>22.3</requiredVersion>
+                            <requiredVersion>25</requiredVersion>
                             <imageName>${project.artifactId}-${project.version}-native</imageName>
                             <metadataRepository>
                                 <enabled>true</enabled>
@@ -573,6 +572,7 @@
                                 </dependencies>
                             </metadataRepository>
                             <buildArgs>
+                                <buildArg>--no-fallback</buildArg>
                                 <buildArg>--enable-url-protocols=http,https</buildArg>
                                 <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/java.lang=ALL-UNNAMED</buildArg>
@@ -585,8 +585,7 @@
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
 <!--                                 SunJGSS is not added automatically; without it GSSManager reports "Unsupported mechanism" for Kerberos https://github.com/oracle/graal/issues/5950 -->
                                 <buildArg>-H:AdditionalSecurityProviders=sun.security.jgss.SunProvider</buildArg>
-                                <buildArg>--features=io.github.connellite.proxy.config.feature.BouncyCastleFeature</buildArg>
-                                <buildArg>--initialize-at-build-time=org.bouncycastle</buildArg>
+                                <!-- BouncyCastleFeature and BC initialization are configured in native-image.properties. -->
                                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>
                             </buildArgs>
                         </configuration>
@@ -602,7 +601,7 @@
                             <execution>
                                 <id>build-native</id>
                                 <goals>
-                                    <goal>compile</goal>
+                                    <goal>compile-no-fork</goal>
                                 </goals>
                                 <phase>package</phase>
                             </execution>

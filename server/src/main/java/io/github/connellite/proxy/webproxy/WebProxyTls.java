@@ -1,12 +1,12 @@
 package io.github.connellite.proxy.webproxy;
 
 import io.github.connellite.proxy.dto.AppSettings;
+import io.github.connellite.proxy.tls.BouncyCastle;
 import io.github.connellite.proxy.tls.TlsCertificateValidator;
 import io.github.connellite.proxy.tls.TlsService;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.SslProvider;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider;
 
 import java.nio.charset.StandardCharsets;
@@ -22,19 +22,7 @@ public record WebProxyTls(SslContext outer, SslContext inner, byte[] config) {
 
     public static WebProxyTls create(AppSettings settings) {
         String host = settings.getWebProxyServerName();
-        int port = settings.getWebProxyPort();
-        if (host == null || host.isBlank()) {
-            if (!settings.isWebProxyHttpTestMode()) {
-                throw new IllegalArgumentException("Enter a hostname or IP for HTTPS, or enable HTTP test mode");
-            }
-        } else if (host.length() > 253 || !host.matches("[A-Za-z0-9.-]+")
-                || host.startsWith(".") || host.endsWith(".") || host.contains("..")) {
-            throw new IllegalArgumentException("Enter only a hostname or IP, without a scheme, port or path");
-        }
-        if (port < 1 || port > 65535 || settings.getWebProxyBindHost() == null
-                || settings.getWebProxyBindHost().isBlank()) {
-            throw new IllegalArgumentException("Web Proxy requires a bind address and port (1–65535)");
-        }
+        int port = getPort(settings, host);
         String bind = settings.getWebProxyBindHost();
         if (settings.isHttpEnabled() && overlaps(bind, port, settings.getHttpBindHost(), settings.getHttpPort())
                 || settings.isHttpsEnabled() && overlaps(bind, port, settings.getHttpsBindHost(), settings.getHttpsPort())
@@ -86,7 +74,7 @@ public record WebProxyTls(SslContext outer, SslContext inner, byte[] config) {
                 return new WebProxyTls(outer, null, new byte[0]);
             }
             SslContext inner = SslContextBuilder.forServer(key, chain).sslProvider(SslProvider.JDK)
-                    .sslContextProvider(new BouncyCastleJsseProvider(new BouncyCastleProvider()))
+                    .sslContextProvider(new BouncyCastleJsseProvider(BouncyCastle.provider()))
                     .protocols("TLSv1.3").build();
             String leaf = "-----BEGIN CERTIFICATE-----\n"
                     + Base64.getMimeEncoder().encodeToString(chain[0].getEncoded()) + "\n-----END CERTIFICATE-----\n";
@@ -94,5 +82,22 @@ public record WebProxyTls(SslContext outer, SslContext inner, byte[] config) {
         } catch (Exception ex) {
             throw new IllegalArgumentException("Web Proxy needs a valid certificate and matching key for " + host, ex);
         }
+    }
+
+    private static int getPort(AppSettings settings, String host) {
+        int port = settings.getWebProxyPort();
+        if (host == null || host.isBlank()) {
+            if (!settings.isWebProxyHttpTestMode()) {
+                throw new IllegalArgumentException("Enter a hostname or IP for HTTPS, or enable HTTP test mode");
+            }
+        } else if (host.length() > 253 || !host.matches("[A-Za-z0-9.-]+")
+                || host.startsWith(".") || host.endsWith(".") || host.contains("..")) {
+            throw new IllegalArgumentException("Enter only a hostname or IP, without a scheme, port or path");
+        }
+        if (port < 1 || port > 65535 || settings.getWebProxyBindHost() == null
+                || settings.getWebProxyBindHost().isBlank()) {
+            throw new IllegalArgumentException("Web Proxy requires a bind address and port (1–65535)");
+        }
+        return port;
     }
 }

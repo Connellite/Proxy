@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.feature;
 
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import io.github.connellite.proxy.tls.BouncyCastle;
 import org.graalvm.nativeimage.hosted.Feature;
 
 import java.security.Security;
@@ -13,8 +13,6 @@ public final class BouncyCastleFeature implements Feature {
 
     @Override
     public void afterRegistration(Feature.AfterRegistrationAccess access) {
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new BouncyCastleProvider());
-        }
+        BouncyCastle.provider();
     }
 }

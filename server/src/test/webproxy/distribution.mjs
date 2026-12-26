@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {randomBytes, createHash, X509Certificate} from 'node:crypto';
 import {once} from 'node:events';
-import {mkdirSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync, renameSync, openSync, closeSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync, renameSync, openSync, closeSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {connect} from 'node:net';
 import {join, resolve} from 'node:path';
@@ -11,8 +11,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from '../../../target/web-probe/node_modules/playwright-core/index.mjs';
 
-const [jar, war, home] = process.argv.slice(2,5).map(p => resolve(p));
-assert(jar && war && home, 'Expected executable JAR, WAR and Tomcat directory');
+const mode = process.argv[2];
+const native = mode === '--native';
+// The Spring admin MBean is absent when the bean graph is fixed at build time.
+const aot = native || mode === '--aot';
+const standalone = aot || mode === '--jar-only';
+const [artifact, war, home] = (standalone ? process.argv.slice(3,4) : process.argv.slice(2,5)).map(p => resolve(p));
+assert(artifact && (standalone || (war && home)), 'Expected JAR, WAR and Tomcat directory, or --native/--aot/--jar-only <file>');
+console.log('Artifact',artifact,'bytes',statSync(artifact).size);
 const target = fileURLToPath(new URL('../../../target/',import.meta.url));
 const root = mkdtempSync(join(target,'distribution-'));
 const local = '127.0.0.1';
@@ -54,18 +60,23 @@ async function setupPorts() {
     console.log(ports);
 }
 
-function fixture(base, inner) {
+function certificate(base) {
     const pem = join(base, 'cert.pem');
     const key = join(base, 'key.pem');
     execFileSync(process.env.OPENSSL || 'openssl', ['req','-x509','-newkey','rsa:2048','-nodes',
         '-keyout',key,'-out',pem,'-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],
         {stdio:'ignore'});
+    return {pem:read(pem),key:read(key)};
+}
+
+function fixture(base, inner) {
+    const {pem,key} = certificate(base);
     const config = {
         http_enabled:true, http_bind_host:local, http_port:ports.http, http_auth_required:true,
         socks_enabled:true, socks_bind_host:local, socks_port:ports.socks, socks_auth_required:true,
         web_proxy_enabled:true, web_proxy_http_test_mode:false, web_proxy_bind_host:local,
         web_proxy_port:ports.web, web_proxy_server_name:'localhost', web_proxy_custom_certificate:true,
-        web_proxy_certificate_chain:read(pem), web_proxy_private_key:read(key), web_proxy_wisp_tls_enabled:inner
+        web_proxy_certificate_chain:pem, web_proxy_private_key:key, web_proxy_wisp_tls_enabled:inner
     };
     const source = new DatabaseSync(join(baseline,'data/proxy.db'), {readOnly:true});
     const db = new DatabaseSync(join(base,'data/proxy.db'));
@@ -85,13 +96,15 @@ function fixture(base, inner) {
         db.prepare("INSERT INTO upstream_proxies (host,port,name,type,selected) VALUES (?,?,'test','HTTP','T')")
             .run(local,upstream.address().port);
     } finally { db.close(); source.close(); }
-    return createHash('sha256').update(new X509Certificate(read(pem)).publicKey.export({type:'spki',format:'der'})).digest('base64');
+    return createHash('sha256').update(new X509Certificate(pem).publicKey.export({type:'spki',format:'der'})).digest('base64');
 }
 
 const stopToken = randomBytes(24).toString('hex');
 function start(base, external) {
-    const args = ['-Xmx768m','-Dlogging.level.io.github.connellite.proxy.webproxy=DEBUG','-Djdk.net.hosts.file='+hosts,'-XX:ActiveProcessorCount=4','-Dserver.address='+local,
+    const args = ['-Xmx768m','-Dlogging.level.io.github.connellite.proxy.webproxy=DEBUG','-Djdk.net.hosts.file='+hosts,'-Dserver.address='+local,
         '-Dserver.port='+ports.admin, '-Dproxy.data-dir='+join(base,'data')];
+    if (!native) args.push('-XX:ActiveProcessorCount=4');
+    if (mode === '--aot') args.push('-Dspring.aot.enabled=true');
     if (external) {
         for (const dir of ['conf','webapps','temp','work','logs']) mkdirSync(join(base,dir));
         for (const name of ['web.xml','catalina.properties','logging.properties']) {
@@ -111,13 +124,16 @@ function start(base, external) {
             '--add-opens=java.base/java.io=ALL-UNNAMED','--add-opens=java.base/java.lang=ALL-UNNAMED','--add-opens=java.base/java.util=ALL-UNNAMED',
             '--add-opens=java.base/sun.nio.ch=ALL-UNNAMED','--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED',
             '-cp',join(home,'bin/*'),'org.apache.catalina.startup.Bootstrap','start');
-    } else args.push('-Dspring.application.admin.enabled=true','-jar',jar);
+    } else if (!native) {
+        if (!aot) args.push('-Dspring.application.admin.enabled=true');
+        args.push('-jar',artifact);
+    }
     const fd = openSync(join(base,'server.log'),'w');
-    const child = spawn('java',args,{cwd:base,windowsHide:true,stdio:['ignore',fd,fd],
+    const child = spawn(native ? artifact : 'java',args,{cwd:base,windowsHide:true,stdio:['ignore',fd,fd],
         env:{...process.env,PROXY_BOOTSTRAP_ADMIN_PASSWORD:password}});
     closeSync(fd);
     child.done = once(child,'exit');
-    console.log('Java',child.pid,base);
+    console.log(native ? 'Native' : 'Java',child.pid,base);
     return child;
 }
 
@@ -129,7 +145,7 @@ async function stop(child, external) {
         await Promise.race([child.done,delay(30000,null,{ref:false})]);
         if (child.exitCode !== 0) shutdownError = Error('Tomcat did not stop gracefully');
     }
-    if (!external && child.exitCode === null) {
+    if (!external && !aot && child.exitCode === null) {
         try {
             const source = fileURLToPath(new URL('StopJar.java',import.meta.url));
             execFileSync('java',['--add-modules','jdk.attach',source,String(child.pid)],{windowsHide:true,timeout:20000});
@@ -137,6 +153,13 @@ async function stop(child, external) {
         } catch (e) { shutdownError = e; }
     }
     if (child.exitCode === null) child.kill();
+    if (aot) {
+        await Promise.race([child.done,delay(15000,null,{ref:false})]);
+        if (child.exitCode === null && child.signalCode === null) {
+            child.kill('SIGKILL');
+            shutdownError = Error('AOT process did not exit');
+        }
+    }
     await child.done;
     for (const port of Object.values(ports)) await waitFor(async()=>!await listening(port),'port release '+port,5000);
     if (shutdownError) throw shutdownError;
@@ -146,7 +169,10 @@ async function bootstrap() {
     mkdirSync(baseline);
     const child = start(baseline,false);
     try {
-        await waitFor(()=>read(join(baseline,'server.log')).includes('Created default admin account'),'bootstrap');
+        await waitFor(()=>{
+            if (child.exitCode !== null) throw Error('Bootstrap failed, see '+join(baseline,'server.log'));
+            return read(join(baseline,'server.log')).includes('Created default admin account');
+        },'bootstrap');
         assert(!await listening(ports.web));
         await waitFor(()=>read(join(baseline,'server.log')).includes('Web Proxy disabled'),'disabled listener');
     } finally { await stop(child,false); }
@@ -201,12 +227,41 @@ async function login(browser, username) {
     return page;
 }
 
+async function rejectUntrustedCertificate(page) {
+    // Use a different trust anchor inside Wisp, leaving the outer Chrome certificate pin intact.
+    const wrongRoot = certificate(root).pem;
+    await page.evaluate(async pem=>{
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        document.body.appendChild(frame);
+        try {
+            const child = frame.contentWindow;
+            const script = child.document.createElement('script');
+            script.src = '/client.js';
+            await new Promise((resolve,reject)=>{
+                script.onload = resolve;
+                script.onerror = reject;
+                child.document.head.appendChild(script);
+            });
+            const url = 'wss://'+location.host+'/wisp/';
+            child.install(pem,url);
+            await new Promise((resolve,reject)=>{
+                const ws = new child.WebSocket(url);
+                const timer = setTimeout(()=>reject(Error('TLS did not close')),12000);
+                ws.onopen = ()=>reject(Error('Untrusted inner certificate accepted'));
+                ws.onclose = ()=>{ clearTimeout(timer); resolve(); };
+            });
+        } finally { frame.remove(); }
+    },wrongRoot);
+}
+
 async function checks(browser, inner) {
     await legacy('http',ports.http);
     await legacy('socks5',ports.socks);
     const [page,second] = await Promise.all(['reader','second'].map(id=>login(browser,id)));
     assert.equal(await page.evaluate(async()=>!!(await (await fetch('/config')).text())),inner);
     if (inner) {
+        await rejectUntrustedCertificate(page);
         await second.evaluate(()=>new Promise((resolve,reject)=>{
             const ws = new WebSocket('wss://'+location.host+'/wisp/');
             ws.binaryType = 'arraybuffer';
@@ -269,7 +324,7 @@ function inspect(pid) {
 
 async function run(external) {
     let child;
-    const base = join(root, external?'war':'jar');
+    const base = join(root, external?'war':native?'native':'jar');
     mkdirSync(base);
     mkdirSync(join(base,'data'));
     const archive = join(base,'webapps/ROOT.war');
@@ -290,9 +345,15 @@ async function run(external) {
             const browser = await chromium.launch({channel:'chrome',headless:true,args:['--ignore-certificate-errors-spki-list='+pin]});
             try {
                 await checks(browser,inner);
-                const live = inspect(child.pid);
-                assert(live.threads.length > 0);
-                assert(live.contexts.some(l=>/\s2\s+\d+\s+com\.oracle\.truffle\.polyglot\.PolyglotContextImpl/.test(l)));
+                const rss = process.platform === 'win32'
+                    ? Number(execFileSync('powershell.exe',['-NoProfile','-Command','(Get-Process -Id '+child.pid+').WorkingSet64'],{windowsHide:true}))
+                    : 1024 * Number(execFileSync('ps',['-o','rss=','-p',String(child.pid)]));
+                console.log('Resident bytes',rss);
+                if (!native) {
+                    const live = inspect(child.pid);
+                    assert(live.threads.length > 0);
+                    assert(live.contexts.some(l=>/\s2\s+\d+\s+com\.oracle\.truffle\.polyglot\.PolyglotContextImpl/.test(l)));
+                }
                 if (external) {
                     renameSync(archive,parked);
                     await waitFor(async()=>!await listening(ports.web),'undeploy');
@@ -323,6 +384,6 @@ upstream.listen(0,local);
 await once(upstream,'listening');
 try {
     if (!process.argv.includes('--war-only')) await run(false);
-    await run(true);
+    if (!standalone) await run(true);
 } finally { upstream.close(); }
 console.log('Distribution checks passed');

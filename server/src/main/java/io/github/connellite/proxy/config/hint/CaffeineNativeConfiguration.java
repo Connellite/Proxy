@@ -17,7 +17,11 @@ public class CaffeineNativeConfiguration {
 
     /** Generated Caffeine classes loaded by name. A size-bounded cache is {@code SSMS}. */
     private static final String[] CACHE_CLASSES = {
-            "com.github.benmanes.caffeine.cache.SSMS"
+            "com.github.benmanes.caffeine.cache.SSMS",
+            // Web Proxy login attempts and sessions expire after write. Sessions also have a removal listener.
+            "com.github.benmanes.caffeine.cache.SSMSW",
+            "com.github.benmanes.caffeine.cache.SSLMSW",
+            "com.github.benmanes.caffeine.cache.PSWMS"
     };
 
     static final class Hints implements RuntimeHintsRegistrar {
