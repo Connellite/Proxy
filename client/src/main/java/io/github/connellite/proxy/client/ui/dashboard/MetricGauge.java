@@ -9,6 +9,7 @@ import com.google.gwt.core.client.JsArrayNumber;
 import com.google.gwt.core.client.JsArrayString;
 import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.i18n.client.NumberFormat;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Label;
@@ -140,13 +141,7 @@ public class MetricGauge extends Composite {
     }
 
     static String percentText(double percent) {
-        long scaled = Math.round(percent * 10.0);
-        long whole = scaled / 10;
-        long frac = Math.abs(scaled % 10);
-        if (frac == 0) {
-            return whole + "%";
-        }
-        return whole + "." + frac + "%";
+        return NumberFormat.getFormat("0.#").format(percent) + "%";
     }
 
     private static native boolean chartPresent() /*-{

@@ -97,7 +97,7 @@ public class DashboardProxyPage extends Composite {
 
         zeroOmega.setHTML(TEMPLATES.zeroOmega(
                 text.zeroOmegaHttp(dto.getHttpPort()),
-                text.zeroOmegaHttps(dto.getHttpsPort()),
+                text.zeroOmegaHttps(dto.getHttpsPort(), AppMessages.SHELL.navEncryption()),
                 text.zeroOmegaSocks(dto.getSocksPort()),
                 text.zeroOmegaSsh(dto.getSshPort())));
     }

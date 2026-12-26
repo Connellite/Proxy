@@ -2,8 +2,11 @@ package io.github.connellite.proxy.client;
 
 import com.google.gwt.core.client.EntryPoint;
 import com.google.gwt.core.client.GWT;
+import com.google.gwt.dom.client.Document;
+import com.google.gwt.i18n.client.LocaleInfo;
 import com.google.gwt.user.client.rpc.ServiceDefTarget;
 import com.google.gwt.user.client.ui.RootPanel;
+import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.rpc.dashboard.DashboardService;
 import io.github.connellite.proxy.client.rpc.decoy.DecoyService;
 import io.github.connellite.proxy.client.rpc.decoy.DecoyServiceAsync;
@@ -33,6 +36,8 @@ public class ProxyAdminApp implements EntryPoint {
 
     @Override
     public void onModuleLoad() {
+        Document.get().getDocumentElement().setAttribute("lang", LocaleInfo.getCurrentLocale().getLocaleName());
+        Document.get().setTitle(AppMessages.SHELL.brand());
         SessionAwareRpcRequestBuilder requests = new SessionAwareRpcRequestBuilder();
         DashboardServiceAsync dashboard = GWT.create(DashboardService.class);
         UsersServiceAsync users = GWT.create(UsersService.class);
