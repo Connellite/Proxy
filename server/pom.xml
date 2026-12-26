@@ -392,7 +392,9 @@
                     <attachClasses>false</attachClasses>
                     <failOnMissingWebXml>false</failOnMissingWebXml>
                     <!-- PostgreSQL, SQL Server and Oracle drivers ship only in the executable JAR. -->
-                    <packagingExcludes>WEB-INF/lib/postgresql-*.jar,WEB-INF/lib/mssql-jdbc-*.jar,WEB-INF/lib/ojdbc11-*.jar</packagingExcludes>
+                    <!-- Use Truffle's Java interpreter in a WAR. Its optional runtime loads truffleattach
+                         into the first webapp class loader and fails on redeploy in the same Tomcat JVM. -->
+                    <packagingExcludes>WEB-INF/lib/postgresql-*.jar,WEB-INF/lib/mssql-jdbc-*.jar,WEB-INF/lib/ojdbc11-*.jar,WEB-INF/lib/truffle-runtime-*.jar</packagingExcludes>
                 </configuration>
             </plugin>
         </plugins>

@@ -10,6 +10,13 @@ foreach ($file in $Archives) {
     $prefix = if ($file.EndsWith('.war')) { 'WEB-INF/classes/' } else { 'BOOT-INF/classes/' }
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $file).Path)
     try {
+        $libraries = $zip.Entries.FullName -match '^(WEB|BOOT)-INF/lib/'
+        foreach ($module in 'truffle-api', 'polyglot', 'js-language') {
+            if (!($libraries -match "/$module-[0-9].*\.jar$")) { throw "Missing $module in $file" }
+        }
+        if ($file.EndsWith('.war') -and ($libraries -match '/truffle-runtime-.*\.jar$')) {
+            throw "WAR must use the interpreter to allow redeployment in the same JVM: $file"
+        }
         foreach ($name in 'static/webproxy/login.html','webproxy/versions.properties','webproxy/www.zip',
                 'webproxy/wisp/server.js','webproxy/scramjet/package/dist/scramjet.js','webproxy/scramjet/package/dist/scramjet.wasm') {
             $entry = $zip.GetEntry($prefix + $name)
