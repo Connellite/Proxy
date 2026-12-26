@@ -6,7 +6,7 @@ import org.hibernate.engine.jdbc.dialect.spi.DialectResolver;
 
 /**
  * Resolves SQLite from JDBC metadata. Boot 2 has no SQLite entry in
- * {@code org.hibernate.dialect.Database}. Boot 3 uses our dialect to preserve
+ * {@code org.hibernate.dialect.Database}. Boot 4 uses our dialect to preserve
  * table-level unique constraints when Hibernate creates a table during schema update.
  */
 public class SqliteDialectResolver implements DialectResolver {
@@ -16,7 +16,7 @@ public class SqliteDialectResolver implements DialectResolver {
         if (info == null || !"SQLite".equalsIgnoreCase(info.getDatabaseName())) {
             return null;
         }
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
         return new SqliteDialect(info);
 #else
         return new org.sqlite.hibernate.dialect.SQLiteDialect();

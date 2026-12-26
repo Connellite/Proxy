@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PostConstruct;
 #else
 import javax.annotation.PostConstruct;

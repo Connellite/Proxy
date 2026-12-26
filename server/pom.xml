@@ -29,7 +29,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>${spring.web.starter}</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -191,7 +191,6 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
-            <version>${micrometer.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -311,6 +310,8 @@
                 <configuration>
                     <source>17</source>
                     <target>17</target>
+                    <!-- Spring Data AOT reads repository method parameter names. -->
+                    <parameters>true</parameters>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -387,7 +388,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <!-- Boot 2 WAR: src/main/webapp (Tomcat 9). The spring-3 profile points at src/main/webapp-jakarta. -->
+                    <!-- Boot 2 WAR: src/main/webapp (Tomcat 9). The spring-4 profile points at src/main/webapp-jakarta. -->
                     <attachClasses>false</attachClasses>
                     <failOnMissingWebXml>false</failOnMissingWebXml>
                     <!-- PostgreSQL, SQL Server and Oracle drivers ship only in the executable JAR. -->
@@ -428,8 +429,13 @@
         </profile>
 
         <profile>
-            <id>spring-3</id>
+            <id>spring-4</id>
             <dependencies>
+                <!-- ServerPort references WebServerInitializedEvent even on external Tomcat. -->
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-web-server</artifactId>
+                </dependency>
                 <dependency>
                     <groupId>org.hibernate.orm</groupId>
                     <artifactId>hibernate-community-dialects</artifactId>
@@ -448,7 +454,7 @@
                 </dependency>
             </dependencies>
             <build>
-                <finalName>${project.artifactId}-${project.version}-spring-3</finalName>
+                <finalName>${project.artifactId}-${project.version}-spring-4</finalName>
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
@@ -508,20 +514,14 @@
                       the lazy load then goes through the interceptor already written into the class.
                     -->
                     <plugin>
-                        <groupId>org.hibernate.orm.tooling</groupId>
-                        <artifactId>hibernate-enhance-maven-plugin</artifactId>
-                        <version>6.6.45.Final</version>
+                        <groupId>org.hibernate.orm</groupId>
+                        <artifactId>hibernate-maven-plugin</artifactId>
+                        <version>7.4.18.Final</version>
                         <executions>
                             <execution>
                                 <goals>
                                     <goal>enhance</goal>
                                 </goals>
-                                <configuration>
-                                    <enableLazyInitialization>true</enableLazyInitialization>
-                                    <enableDirtyTracking>false</enableDirtyTracking>
-                                    <enableAssociationManagement>false</enableAssociationManagement>
-                                    <enableExtendedEnhancement>false</enableExtendedEnhancement>
-                                </configuration>
                             </execution>
                         </executions>
                     </plugin>

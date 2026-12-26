@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.io.DefaultResourceLoader;

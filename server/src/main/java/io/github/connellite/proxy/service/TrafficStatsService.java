@@ -10,7 +10,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PreDestroy;
 #else
 import javax.annotation.PreDestroy;

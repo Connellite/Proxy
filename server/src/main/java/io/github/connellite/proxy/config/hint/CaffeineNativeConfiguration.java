@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -32,7 +32,7 @@ public class CaffeineNativeConfiguration {
                     hints.reflection().registerType(
                             Class.forName(className, false, classLoader),
                             MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
-                            MemberCategory.DECLARED_FIELDS,
+                            MemberCategory.ACCESS_DECLARED_FIELDS,
                             MemberCategory.INVOKE_DECLARED_METHODS);
                 } catch (ClassNotFoundException ex) {
                     throw new IllegalStateException("Caffeine cache class is missing: " + className, ex);

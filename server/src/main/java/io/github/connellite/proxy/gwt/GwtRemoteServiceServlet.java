@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.gwt;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import com.google.gwt.user.server.rpc.jakarta.RemoteServiceServlet;
 import jakarta.servlet.http.HttpServletRequest;
 #else

@@ -17,7 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 #else
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
@@ -42,7 +42,7 @@ public class SecurityConfig {
         // Tried before the local user-details provider; it passes local accounts through untouched.
         http.authenticationProvider(new AdAdminAuthenticationProvider(
                 settingsService, userRepository, directoryService, groupService, authService));
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()

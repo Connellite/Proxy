@@ -22,7 +22,7 @@ import io.github.connellite.proxy.service.SettingsService;
 import io.github.connellite.proxy.service.UserConnectionLog;
 import io.github.connellite.proxy.site.SiteRuntime;
 import io.netty.handler.ssl.SslContext;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PreDestroy;
 #else
 import javax.annotation.PreDestroy;

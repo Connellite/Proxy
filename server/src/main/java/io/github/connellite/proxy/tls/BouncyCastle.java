@@ -23,4 +23,12 @@ public final class BouncyCastle {
         }
         return provider;
     }
+
+    public static synchronized void releaseWebAppProvider(Provider provider) {
+        // Security is JVM-wide. A provider from a stopped WAR cannot load more classes on redeploy.
+        if (provider.getClass().getClassLoader() == BouncyCastle.class.getClassLoader()
+                && Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == provider) {
+            Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
+        }
+    }
 }

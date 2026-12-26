@@ -1,7 +1,7 @@
 package io.github.connellite.proxy.repository;
 
 import io.github.connellite.proxy.model.ProxyGroup;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.QueryHint;
 #else
 import javax.persistence.QueryHint;

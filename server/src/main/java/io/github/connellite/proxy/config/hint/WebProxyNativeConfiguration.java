@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.context.annotation.Configuration;

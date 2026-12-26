@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientConnectionServiceFactory;
 import org.apache.sshd.common.channel.ChannelListener;
@@ -60,7 +60,7 @@ public class SshdNativeConfiguration {
                 MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                 MemberCategory.INVOKE_PUBLIC_METHODS,
                 MemberCategory.INVOKE_DECLARED_METHODS,
-                MemberCategory.DECLARED_FIELDS
+                MemberCategory.ACCESS_DECLARED_FIELDS
         };
 
         /** JCA types whose {@code getInstance} SSHD resolves via {@code Class.getDeclaredMethod}. */

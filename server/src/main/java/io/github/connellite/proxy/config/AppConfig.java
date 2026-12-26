@@ -4,7 +4,9 @@ import io.github.connellite.proxy.tls.BouncyCastle;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWarDeployment;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,6 +23,12 @@ public class AppConfig {
     @Bean
     public Provider bouncyCastleProvider() {
         return BouncyCastle.provider();
+    }
+
+    @Bean
+    @ConditionalOnWarDeployment
+    public DisposableBean bouncyCastleWarCleanup(Provider bouncyCastleProvider) {
+        return () -> BouncyCastle.releaseWebAppProvider(bouncyCastleProvider);
     }
 
     @Bean

@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.model;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -69,7 +69,7 @@ public class SiteCertificate {
     private SiteCertificateSource source = SiteCertificateSource.MANUAL;
 
     @Lob
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
 #else
     @Type(type = "org.hibernate.type.TextType")
@@ -81,7 +81,7 @@ public class SiteCertificate {
     private String certificatePath;
 
     @Lob
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
 #else
     @Type(type = "org.hibernate.type.TextType")

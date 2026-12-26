@@ -11,7 +11,7 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.socket.SocketChannel;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PreDestroy;
 #else
 import javax.annotation.PreDestroy;

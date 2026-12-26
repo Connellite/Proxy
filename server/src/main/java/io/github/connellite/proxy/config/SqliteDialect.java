@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.model.relational.SqlStringGenerationContext;
 import org.hibernate.community.dialect.SQLiteDialect;
@@ -11,8 +11,8 @@ import org.hibernate.mapping.Table;
 import org.hibernate.mapping.UniqueKey;
 
 /**
- * Preserves table-level unique constraints in SQLite on Spring Boot 3 and native builds.
- * Hibernate 6.6's community SQLite dialect emits inline uniqueness for individual columns
+ * Preserves table-level unique constraints in SQLite on Spring Boot 4 and native builds.
+ * Hibernate 7.4's community SQLite dialect emits inline uniqueness for individual columns
  * but omits keys declared with {@code @Table(uniqueConstraints = ...)}, including keys
  * that reference just one column.
  *

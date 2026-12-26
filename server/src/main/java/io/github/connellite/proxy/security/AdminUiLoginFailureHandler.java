@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.security;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

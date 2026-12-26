@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.model;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -66,7 +66,7 @@ public class SftpAccess {
     /** When true, the user can list and download but not upload, change, rename or delete. */
     @Column(name = "READ_ONLY", nullable = false)
     @ColumnDefault("'F'")
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
     @Convert(converter = TrueFalseConverter.class)
 #else
     @Type(type = "true_false")

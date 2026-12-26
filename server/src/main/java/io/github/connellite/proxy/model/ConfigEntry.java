@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.model;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -155,7 +155,7 @@ public class ConfigEntry {
     private String key;
 
     @Lob
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
 #else
     @Type(type = "org.hibernate.type.TextType")

@@ -1,4 +1,4 @@
-# Proxy (JAR + WAR + Native, Spring Boot 2 / 3)
+# Proxy (JAR + WAR + Native, Spring Boot 2 / 4)
 
 HTTP / HTTPS / SOCKS4 / SOCKS5 proxy with SQLite accounts and admin web UI.
 
@@ -15,12 +15,17 @@ Build from the repository root (reactor). Profiles live on the parent POM.
 
 ## Build profiles
 
-Manifold `#if SPRING_BOOT_2/3`, default **spring-2**. Each JVM `package` produces **JAR** + **WAR** under `server/target/`.
-Native is an **additional** GraalVM build on Spring Boot 3 (does not replace the JVM artifacts).
+Both JVM profiles target Java 17 and produce an executable JAR and a WAR in `server/target/`.
+
+| Maven profile | Spring Boot | Manifold symbol | Runtime |
+|---|---|---|---|
+| `spring-2` (default) | 2.7 | `SPRING_BOOT_2` | Java 17, Tomcat 9 for WAR |
+| `spring-4` | 4.2 | `SPRING_BOOT_4` | Java 17+, Tomcat 11 (Servlet 6.1) for WAR |
+| `native` | 4.2 | `SPRING_BOOT_4` | GraalVM 25+ with `native-image` for compilation |
 
 ```bash
 mvn -Pspring-2 clean package
-mvn -Pspring-3 clean package
+mvn -Pspring-4 clean package
 mvn -Pnative clean package
 ```
 

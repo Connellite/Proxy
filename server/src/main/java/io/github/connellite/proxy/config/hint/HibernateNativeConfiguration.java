@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import com.github.benmanes.caffeine.jcache.spi.CaffeineCachingProvider;
 import io.github.connellite.proxy.config.ReferenceJCacheRegionFactory;
 import io.github.connellite.proxy.config.SqliteDialect;
@@ -31,7 +31,7 @@ public class HibernateNativeConfiguration {
                     MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                     MemberCategory.INVOKE_PUBLIC_METHODS,
                     MemberCategory.INVOKE_DECLARED_METHODS,
-                    MemberCategory.DECLARED_FIELDS
+                    MemberCategory.ACCESS_DECLARED_FIELDS
             };
             hints.reflection().registerType(SqliteDialect.class, categories);
             hints.resources().registerPattern("META-INF/services/" + DialectResolver.class.getName());

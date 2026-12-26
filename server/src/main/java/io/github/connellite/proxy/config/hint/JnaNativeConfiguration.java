@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import com.sun.jna.Callback;
 import com.sun.jna.CallbackReference;
 import com.sun.jna.FromNativeConverter;
@@ -55,8 +55,8 @@ public class JnaNativeConfiguration {
             MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
             MemberCategory.INVOKE_PUBLIC_METHODS,
             MemberCategory.INVOKE_DECLARED_METHODS,
-            MemberCategory.DECLARED_FIELDS,
-            MemberCategory.PUBLIC_FIELDS
+            MemberCategory.ACCESS_DECLARED_FIELDS,
+            MemberCategory.ACCESS_PUBLIC_FIELDS
     };
 
     public static void register(RuntimeHints hints) {

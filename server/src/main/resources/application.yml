@@ -34,7 +34,7 @@ spring:
     open-in-view: false
     # Optional. When unset, Hibernate resolves the dialect from JDBC metadata.
     # Boot 2: org.hibernate.dialect.PostgreSQL10Dialect, SQLServer2012Dialect, Oracle12cDialect
-    # Boot 3: org.hibernate.dialect.PostgreSQLDialect, SQLServerDialect, OracleDialect
+    # Boot 4: org.hibernate.dialect.PostgreSQLDialect, SQLServerDialect, OracleDialect
     # database-platform:
     properties:
       hibernate:

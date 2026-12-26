@@ -8,7 +8,7 @@ import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -34,7 +34,7 @@ public class DecoyFrameOptionsHeaderWriter implements HeaderWriter {
     }
 
     private static RequestMatcher uploads() {
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
         return new OrRequestMatcher(
                 PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/decoy-upload"),
                 PathPatternRequestMatcher.withDefaults().matcher("/proxyAdmin/rpc/decoy-image-upload"),
