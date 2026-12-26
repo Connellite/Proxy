@@ -21,7 +21,7 @@ Both JVM profiles target Java 17 and produce an executable JAR and a WAR in `ser
 |---|---|---|---|
 | `spring-2` (default) | 2.7 | `SPRING_BOOT_2` | Java 17, Tomcat 9 for WAR |
 | `spring-4` | 4.2 | `SPRING_BOOT_4` | Java 17+, Tomcat 11 (Servlet 6.1) for WAR |
-| `native` | 4.2 | `SPRING_BOOT_4` | GraalVM 25+ with `native-image` for compilation |
+| `native` | 4.2 | `SPRING_BOOT_4` | GraalVM 25.0.2+ with `native-image` for compilation |
 
 ```bash
 mvn -Pspring-2 clean package

@@ -558,7 +558,8 @@
                         <extensions>true</extensions>
                         <configuration>
                             <classesDirectory>${project.build.outputDirectory}</classesDirectory>
-                            <requiredVersion>25</requiredVersion>
+                            <!-- GraalVM 25.0.2 ships the reachability metadata schema required by Native Build Tools. -->
+                            <requiredVersion>25.0.2</requiredVersion>
                             <imageName>${project.artifactId}-${project.version}-native</imageName>
                             <metadataRepository>
                                 <enabled>true</enabled>
