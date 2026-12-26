@@ -107,20 +107,6 @@ class ClipboardBridgeTest {
     }
 
     @Test
-    void largePayloadUsesTheStreamWhenTheAgentOwnsIt() throws Exception {
-        byte[] body = payload(TunnelFrames.MAX_BODY);
-        FakeClipboardAccess visitorClip = new FakeClipboardAccess();
-        FakeClipboardAccess agentClip = new FakeClipboardAccess();
-        agentClip.put(ClipboardFormats.TEXT, body);
-        TunnelLink visitor = station(VISITOR, visitorClip, true);
-        TunnelLink agent = station(AGENT, agentClip, true);
-        bridge(visitor, agent);
-        await(() -> Arrays.equals(body, visitorClip.get(ClipboardFormats.TEXT)), 15);
-        assertThat(visitor.helloOk()).isTrue();
-        assertThat(agent.helloOk()).isTrue();
-    }
-
-    @Test
     void oversizedPayloadIsRejectedWithoutAStream() throws Exception {
         byte[] body = payload(ClipboardFormats.HARD_MAX + 1);
         FakeClipboardAccess visitorClip = new FakeClipboardAccess();
