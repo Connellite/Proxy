@@ -25,7 +25,6 @@ import io.netty.handler.codec.http.cookie.Cookie;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import io.netty.util.AttributeKey;
 import io.netty.util.concurrent.ImmediateEventExecutor;
-import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -36,7 +35,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.zip.ZipInputStream;
 
 import static io.netty.handler.codec.http.HttpResponseStatus.*;
 
@@ -66,6 +64,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
     private final String portSuffix;
     final String script;
 
+    @SuppressWarnings("HttpUrlsUsage")
     WebProxyHttp(AppSettings settings, WebProxyTls tls, ProxyAuthService auth, ProxyMetrics metrics) throws IOException {
         this.auth = auth;
         this.metrics = metrics;
@@ -76,23 +75,9 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
         portSuffix = port == (secure ? 443 : 80) ? "" : ":" + port;
         cookieName = secure ? "__Host-ProxySession" : "ProxyTestSession-" + port;
         cookieFlags = "; Path=/; HttpOnly; SameSite=Strict" + (secure ? "; Secure" : "");
-        try (var input = new ClassPathResource("static/webproxy/login.html").getInputStream()) {
-            loginPage = input.readAllBytes();
-        }
-        try (var input = new ClassPathResource("webproxy/wisp/server.js").getInputStream()) {
-            script = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        try (var zip = new ZipInputStream(new ClassPathResource("webproxy/www.zip").getInputStream())) {
-            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                if (!entry.isDirectory()) files.put("/" + entry.getName(), zip.readAllBytes());
-            }
-        }
-        if (!files.containsKey("/index.html")) throw new IOException("Missing Phosphur");
-        for (String file : List.of("scramjet.js", "scramjet.wasm")) {
-            try (var input = new ClassPathResource("webproxy/scramjet/package/dist/" + file).getInputStream()) {
-                files.put("/vendor/scramjet/" + file, input.readAllBytes());
-            }
-        }
+        loginPage = WebProxyAssets.read("static/webproxy/login.html");
+        script = new String(WebProxyAssets.read("webproxy/wisp/server.js"), StandardCharsets.UTF_8);
+        WebProxyAssets.load(files);
         files.put("/config", tls.config());
     }
 

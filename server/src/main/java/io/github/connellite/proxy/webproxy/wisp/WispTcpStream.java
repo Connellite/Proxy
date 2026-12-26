@@ -8,6 +8,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
@@ -20,6 +21,7 @@ import java.util.function.BiPredicate;
  * One Wisp TCP stream. All state belongs to the WebSocket's Netty event loop.
  * The caller supplies the destination policy and owns the stream until close.
  */
+@Slf4j
 public final class WispTcpStream extends SimpleChannelInboundHandler<ByteBuf> implements AutoCloseable {
     private static final int BUFFER_LIMIT = 1024 * 1024;
     private final Channel inbound;
@@ -57,6 +59,7 @@ public final class WispTcpStream extends SimpleChannelInboundHandler<ByteBuf> im
                         connected.complete(null);
                     }
                     @Override public void onFailure(Throwable cause) {
+                        log.debug("Wisp outbound connection failed", cause);
                         connected.completeExceptionally(cause);
                         terminate();
                     }

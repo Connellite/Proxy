@@ -357,7 +357,7 @@ public class SettingsPage extends Composite {
                 webKey.setText("");
                 webSaved.setVisible(dto.isWebProxyKeySaved());
                 webEncrypt.setValue(dto.isWebProxyWispTlsEnabled());
-                webStatus.setText(onOff(dto.isWebProxyRunning()) + " · Phosphur 1.0.0 · Scramjet 2.1.0");
+                webStatus.setText(onOff(dto.isWebProxyRunning()) + " · " + dto.getWebProxyVersions());
                 webOpen.setVisible(dto.isWebProxyRunning());
                 if (dto.isWebProxyRunning()) {
                     String host = webName.getText().trim();

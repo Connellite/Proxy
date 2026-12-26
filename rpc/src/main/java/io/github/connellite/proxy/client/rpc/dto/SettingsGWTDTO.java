@@ -36,6 +36,7 @@ public class SettingsGWTDTO implements IsSerializable {
     private String webProxyPrivateKey;
     private boolean webProxyWispTlsEnabled;
     private boolean webProxyRunning;
+    private String webProxyVersions;
     private boolean webProxyKeySaved;
     private boolean httpRunning;
     private boolean httpsRunning;

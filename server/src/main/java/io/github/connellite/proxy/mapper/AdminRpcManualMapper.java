@@ -11,10 +11,12 @@ import io.github.connellite.proxy.proxy.outbound.tls.ClientHelloSplitMode;
 import io.github.connellite.proxy.tls.AcmeCertificateService;
 import io.github.connellite.proxy.tls.SelfSignedSubject;
 import io.github.connellite.proxy.util.LocalBindAddresses;
+import io.github.connellite.proxy.webproxy.WebProxyAssets;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.util.ArrayList;
 
 /**
@@ -47,6 +49,11 @@ public class AdminRpcManualMapper {
         dto.setWebProxyKeySaved(StringUtils.isNotBlank(settings.getWebProxyPrivateKey()));
         dto.setWebProxyWispTlsEnabled(settings.isWebProxyWispTlsEnabled());
         dto.setWebProxyRunning(proxyServerManager.isWebProxyRunning());
+        try {
+            dto.setWebProxyVersions(WebProxyAssets.versions());
+        } catch (IOException ex) {
+            dto.setWebProxyVersions(ex.getMessage());
+        }
         dto.setHttpAuthRequired(settings.isHttpAuthRequired());
         dto.setSocksAuthRequired(settings.isSocksAuthRequired());
         dto.setSocksUdpEnabled(settings.isSocksUdpEnabled());
