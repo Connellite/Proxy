@@ -44,7 +44,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
     private final String cookieName;
     private final String cookieFlags;
     private static final String HTML = "text/html; charset=utf-8";
-    private final byte[] loginPage;
+    private final Map<HttpResponseStatus, byte[]> loginPages = new HashMap<>();
 
     private record Login(AuthenticatedSession user, ChannelGroup sockets) {
     }
@@ -75,7 +75,10 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
         portSuffix = port == (secure ? 443 : 80) ? "" : ":" + port;
         cookieName = secure ? "__Host-ProxySession" : "ProxyTestSession-" + port;
         cookieFlags = "; Path=/; HttpOnly; SameSite=Strict" + (secure ? "; Secure" : "");
-        loginPage = WebProxyAssets.read("static/webproxy/login.html");
+        String template = new String(WebProxyAssets.read("static/webproxy/login.html"), StandardCharsets.UTF_8);
+        for (var status : List.of(OK, UNAUTHORIZED, TOO_MANY_REQUESTS)) {
+            loginPages.put(status, template.replace("{{status}}", status.codeAsText()).getBytes(StandardCharsets.UTF_8));
+        }
         script = new String(WebProxyAssets.read("webproxy/wisp/server.js"), StandardCharsets.UTF_8);
         WebProxyAssets.load(files);
         files.put("/config", tls.config());
@@ -122,7 +125,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
         }
         Login login = sessions.getIfPresent(token);
         if (login == null) {
-            if ("/".equals(path)) respond(ctx, OK, HTML, loginPage, null);
+            if ("/".equals(path)) showLogin(ctx, OK);
             else error(ctx, UNAUTHORIZED);
             return;
         }
@@ -164,17 +167,21 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
         respond(ctx, OK, type, body, null);
     }
 
+    private void showLogin(ChannelHandlerContext ctx, HttpResponseStatus status) {
+        respond(ctx, status, HTML, loginPages.get(status), null);
+    }
+
     private void login(ChannelHandlerContext ctx, FullHttpRequest req, String oldToken) {
         String ip = ((InetSocketAddress) ctx.channel().remoteAddress()).getAddress().getHostAddress();
         if (attempts.get(ip, ignored -> new AtomicInteger()).incrementAndGet() > 10) {
-            error(ctx, TOO_MANY_REQUESTS);
+            showLogin(ctx, TOO_MANY_REQUESTS);
             return;
         }
         var values = new QueryStringDecoder(req.content().toString(StandardCharsets.UTF_8), false).parameters();
         var user = auth.authenticateWebProxy(values.getOrDefault("username", List.of("")).get(0),
                 values.getOrDefault("password", List.of("")).get(0));
         if (user.isEmpty()) {
-            error(ctx, UNAUTHORIZED);
+            showLogin(ctx, UNAUTHORIZED);
             return;
         }
         attempts.invalidate(ip);

@@ -27,11 +27,24 @@
             background: #adf;
             cursor: pointer;
         }
+
+        [role="alert"] {
+            display: none;
+            color: #ffce91;
+            line-height: 1.5;
+        }
+
+        [data-status="401"] #denied,
+        [data-status="429"] #limited {
+            display: block;
+        }
     </style>
 </head>
-<body>
+<body data-status="{{status}}">
     <h1>Web Proxy</h1>
     <form action="/login" method="post">
+        <p id="denied" role="alert">Check your username and password and make sure you have proxy access.</p>
+        <p id="limited" role="alert">Too many sign-in attempts. Try again in a minute.</p>
         <label>Username
             <input name="username" autocomplete="username" required>
         </label>
