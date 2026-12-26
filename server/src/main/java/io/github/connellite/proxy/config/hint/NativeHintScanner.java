@@ -4,11 +4,13 @@ package io.github.connellite.proxy.config.hint;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.type.ClassMetadata;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.core.type.filter.TypeFilter;
 
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /**
  * AOT-only discovery. No bean definitions are added to the application context.
@@ -18,6 +20,11 @@ final class NativeHintScanner {
 
     NativeHintScanner(ClassLoader loader) {
         this.loader = loader != null ? loader : NativeHintScanner.class.getClassLoader();
+    }
+
+    Set<String> findAllTypes(String root) {
+        return scan(Set.of(root), metadata -> !metadata.getClassName().endsWith(".package-info"),
+                (reader, factory) -> true);
     }
 
     Set<String> findInterfaces(String root, TypeFilter filter) {
@@ -41,11 +48,15 @@ final class NativeHintScanner {
     }
 
     private Set<String> scan(Set<String> roots, boolean interfaces, TypeFilter... filters) {
+        return scan(roots, metadata -> metadata.isIndependent()
+                && (interfaces ? metadata.isInterface() : metadata.isConcrete()), filters);
+    }
+
+    private Set<String> scan(Set<String> roots, Predicate<ClassMetadata> candidate, TypeFilter... filters) {
         var scanner = new ClassPathScanningCandidateComponentProvider(false) {
             @Override
             protected boolean isCandidateComponent(AnnotatedBeanDefinition definition) {
-                var metadata = definition.getMetadata();
-                return metadata.isIndependent() && (interfaces ? metadata.isInterface() : metadata.isConcrete());
+                return candidate.test(definition.getMetadata());
             }
         };
         scanner.setResourceLoader(new DefaultResourceLoader(loader));
@@ -54,7 +65,7 @@ final class NativeHintScanner {
         }
         Set<String> names = new TreeSet<>();
         for (String root : roots) {
-            scanner.findCandidateComponents(root).forEach(candidate -> names.add(candidate.getBeanClassName()));
+            scanner.findCandidateComponents(root).forEach(component -> names.add(component.getBeanClassName()));
         }
         return names;
     }
