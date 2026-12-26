@@ -7,17 +7,34 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.zip.ZipInputStream;
 
 @UtilityClass
 public final class WebProxyAssets {
+
+    private static final List<String> REQUIRED_VERSION_KEYS = List.of(
+            "phosphur", "scramjet", "controller", "libcurl", "wisp", "tls");
+    
+    private static final Set<String> ALLOWED_ZIP_FILES = Set.of(
+            "favicon.ico", "manifest.webmanifest", "index.html", "client.js", "transport.js", "sw.js",
+            "vendor/controller/controller.api.js", "vendor/controller/controller.inject.js",
+            "vendor/controller/controller.sw.js", "vendor/transports/libcurl.js");
+
+    private static final List<String> SCRAMJET_FILES = List.of("scramjet.js", "scramjet.wasm");
+
+    private static final List<String> REQUIRED_ASSETS = List.of(
+            "/index.html", "/sw.js", "/transport.js", "/client.js",
+            "/vendor/controller/controller.api.js", "/vendor/controller/controller.sw.js",
+            "/vendor/controller/controller.inject.js", "/vendor/transports/libcurl.js",
+            "/vendor/scramjet/scramjet.js", "/vendor/scramjet/scramjet.wasm");
 
     public static String versions() throws IOException {
         Properties versions = new Properties();
         try (var input = new ClassPathResource("webproxy/versions.properties").getInputStream()) {
             versions.load(input);
         }
-        for (String name : List.of("phosphur", "scramjet", "controller", "libcurl", "wisp", "tls")) {
+        for (String name : REQUIRED_VERSION_KEYS) {
             if (versions.getProperty(name, "").isBlank()) {
                 throw new IOException("Missing Web Proxy version for " + name);
             }
@@ -41,24 +58,19 @@ public final class WebProxyAssets {
                 String name = entry.getName();
                 if (entry.isDirectory()) continue;
                 if (name.startsWith("_astro/") || name.startsWith("icons/") || name.startsWith("images/")
-                        || List.of("favicon.ico", "manifest.webmanifest", "index.html", "client.js", "transport.js",
-                        "sw.js", "vendor/controller/controller.api.js", "vendor/controller/controller.inject.js",
-                        "vendor/controller/controller.sw.js", "vendor/transports/libcurl.js").contains(name)) {
+                        || ALLOWED_ZIP_FILES.contains(name)) {
                     files.put("/" + name, zip.readAllBytes());
                 }
             }
         }
-        for (String file : List.of("scramjet.js", "scramjet.wasm")) {
+        for (String file : SCRAMJET_FILES) {
             files.put("/vendor/scramjet/" + file, read("webproxy/scramjet/package/dist/" + file));
         }
         validate(files);
     }
 
     static void validate(Map<String, byte[]> files) throws IOException {
-        for (String path : List.of("/index.html", "/sw.js", "/transport.js", "/client.js",
-                "/vendor/controller/controller.api.js", "/vendor/controller/controller.sw.js",
-                "/vendor/controller/controller.inject.js", "/vendor/transports/libcurl.js",
-                "/vendor/scramjet/scramjet.js", "/vendor/scramjet/scramjet.wasm")) {
+        for (String path : REQUIRED_ASSETS) {
             byte[] data = files.get(path);
             if (data == null || data.length == 0) throw new IOException("Missing Web Proxy asset " + path);
         }
