@@ -28,6 +28,14 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    private static final String[] PUBLIC_PATHS = {
+            "/css/**",
+            "/js/**",
+            "/icons/**",
+            "/login",
+            "/proxyLogin/proxyLogin.nocache.js"
+    };
+
     private final AdminUserDetailsService adminUserDetailsService;
     private final AdminUiLockoutService adminUiLockoutService;
     private final DecoyFrameOptionsHeaderWriter decoyFrameOptions;
@@ -45,7 +53,7 @@ public class SecurityConfig {
 #if SPRING_BOOT_4
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
+                        .requestMatchers(PUBLIC_PATHS).permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(form -> form
                         .loginPage("/login")
@@ -69,7 +77,7 @@ public class SecurityConfig {
 #else
         http
                 .authorizeRequests()
-                .antMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
+                .antMatchers(PUBLIC_PATHS).permitAll()
                 .anyRequest().hasRole("ADMIN")
                 .and()
                 .formLogin()

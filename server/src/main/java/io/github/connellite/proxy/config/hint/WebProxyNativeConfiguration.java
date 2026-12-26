@@ -16,6 +16,9 @@ public class WebProxyNativeConfiguration {
             // The listener can be enabled after image creation. Only the server bundle runs in GraalJS.
             hints.resources()
                     .registerPattern("static/webproxy/login.html")
+                    .registerPattern("static/proxyLogin/proxyLogin.nocache.js")
+                    .registerPattern("static/css/base.css")
+                    .registerPattern("static/css/login.css")
                     .registerPattern("webproxy/versions.properties")
                     .registerPattern("webproxy/www.zip")
                     .registerPattern("webproxy/wisp/server.js")

@@ -124,7 +124,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
             return;
         }
         Login login = sessions.getIfPresent(token);
-        if (login == null) {
+        if (login == null && !WebProxyAssets.LOGIN_ASSETS.contains(path)) {
             if ("/".equals(path)) showLogin(ctx, OK);
             else error(ctx, UNAUTHORIZED);
             return;

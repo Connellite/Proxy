@@ -97,6 +97,19 @@
                 <groupId>net.ltgt.gwt.maven</groupId>
                 <artifactId>gwt-maven-plugin</artifactId>
                 <extensions>true</extensions>
+                <executions>
+                    <execution>
+                        <id>compile-login</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <moduleName>io.github.connellite.proxy.login.ProxyLogin</moduleName>
+                            <moduleShortName>proxyLogin</moduleShortName>
+                        </configuration>
+                    </execution>
+                </executions>
                 <configuration>
                     <moduleName>io.github.connellite.proxy.client.ProxyAdmin</moduleName>
                     <moduleShortName>proxyAdmin</moduleShortName>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module rename-to="proxyLogin">
+    <inherits name="com.google.gwt.user.User"/>
+    <inherits name="com.google.gwt.i18n.I18N"/>
+    <source path=""/>
+    <entry-point class="io.github.connellite.proxy.login.ProxyLoginApp"/>
+    <extend-property name="locale" values="en"/>
+    <set-property name="locale" value="en"/>
+    <set-property-fallback name="locale" value="en"/>
+    <set-property name="user.agent" value="gecko1_8,safari"/>
+    <!-- Both listeners can expose a single fixed URL before authentication. -->
+    <collapse-all-properties/>
+    <add-linker name="sso"/>
+</module>

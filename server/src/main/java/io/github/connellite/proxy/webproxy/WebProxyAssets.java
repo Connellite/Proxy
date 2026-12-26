@@ -1,6 +1,7 @@
 package io.github.connellite.proxy.webproxy;
 
 import lombok.experimental.UtilityClass;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
@@ -10,8 +11,12 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.zip.ZipInputStream;
 
+@Slf4j
 @UtilityClass
 public final class WebProxyAssets {
+
+    static final Set<String> LOGIN_ASSETS = Set.of(
+            "/css/base.css", "/css/login.css", "/proxyLogin/proxyLogin.nocache.js");
 
     private static final List<String> REQUIRED_VERSION_KEYS = List.of(
             "phosphur", "scramjet", "controller", "libcurl", "wisp", "tls");
@@ -67,6 +72,14 @@ public final class WebProxyAssets {
             files.put("/vendor/scramjet/" + file, read("webproxy/scramjet/package/dist/" + file));
         }
         validate(files);
+        for (String path : LOGIN_ASSETS) {
+            // Maven adds compiled GWT resources during prepare-package, after the unit tests.
+            if (new ClassPathResource("static" + path).exists()) {
+                files.put(path, read("static" + path));
+            } else {
+                log.warn("Missing Web Proxy login asset {}. Run Maven package to build the login page.", path);
+            }
+        }
     }
 
     static void validate(Map<String, byte[]> files) throws IOException {
