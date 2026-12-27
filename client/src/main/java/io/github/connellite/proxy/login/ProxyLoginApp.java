@@ -8,7 +8,8 @@ import com.google.gwt.i18n.client.LocaleInfo;
 public final class ProxyLoginApp implements EntryPoint {
     @Override
     public void onModuleLoad() {
-        Document.get().getDocumentElement().setAttribute("lang", LocaleInfo.getCurrentLocale().getLocaleName());
+        String language = LocaleInfo.getCurrentLocale().getLocaleName().replace('_', '-');
+        Document.get().getDocumentElement().setAttribute("lang", language);
         Element root = Document.get().getElementById("login");
         AbstractLoginForm form = "admin".equalsIgnoreCase(root.getAttribute("data-login"))
                 ? new AdminLoginForm() : new WebProxyLoginForm();

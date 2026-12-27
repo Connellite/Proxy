@@ -7,6 +7,9 @@ import com.google.gwt.i18n.client.Messages;
 @DefaultLocale("en")
 public interface LoginMessages extends Messages {
 
+    @Key("language")
+    String language();
+
     @Key("adminTitle")
     String adminTitle();
 

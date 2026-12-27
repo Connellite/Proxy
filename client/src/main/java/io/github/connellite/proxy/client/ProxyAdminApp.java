@@ -36,7 +36,8 @@ public class ProxyAdminApp implements EntryPoint {
 
     @Override
     public void onModuleLoad() {
-        Document.get().getDocumentElement().setAttribute("lang", LocaleInfo.getCurrentLocale().getLocaleName());
+        String language = LocaleInfo.getCurrentLocale().getLocaleName().replace('_', '-');
+        Document.get().getDocumentElement().setAttribute("lang", language);
         Document.get().setTitle(AppMessages.SHELL.brand());
         SessionAwareRpcRequestBuilder requests = new SessionAwareRpcRequestBuilder();
         DashboardServiceAsync dashboard = GWT.create(DashboardService.class);
