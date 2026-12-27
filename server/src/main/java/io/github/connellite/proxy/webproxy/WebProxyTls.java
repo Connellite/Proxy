@@ -9,7 +9,12 @@ import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.SslProvider;
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider;
 
+import javax.net.ssl.KeyManagerFactory;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
@@ -73,15 +78,27 @@ public record WebProxyTls(SslContext outer, SslContext inner, byte[] config) {
             if (!settings.isWebProxyWispTlsEnabled()) {
                 return new WebProxyTls(outer, null, new byte[0]);
             }
-            SslContext inner = SslContextBuilder.forServer(key, chain).sslProvider(SslProvider.JDK)
-                    .sslContextProvider(new BouncyCastleJsseProvider(BouncyCastle.provider()))
-                    .protocols("TLSv1.3").build();
+            SslContext inner = createWispContext(key, chain);
             String leaf = "-----BEGIN CERTIFICATE-----\n"
                     + Base64.getMimeEncoder().encodeToString(chain[0].getEncoded()) + "\n-----END CERTIFICATE-----\n";
             return new WebProxyTls(outer, inner, leaf.getBytes(StandardCharsets.US_ASCII));
         } catch (Exception ex) {
             throw new IllegalArgumentException("Web Proxy needs a valid certificate and matching key for " + host, ex);
         }
+    }
+
+    private static SslContext createWispContext(PrivateKey key, X509Certificate[] chain)
+            throws GeneralSecurityException, IOException {
+        // BCJSSE requests curve-specific EC keys for TLS 1.3 that SunX509 cannot select.
+        var provider = new BouncyCastleJsseProvider(BouncyCastle.provider());
+        var store = KeyStore.getInstance(KeyStore.getDefaultType());
+        store.load(null, null);
+        char[] password = new char[0];
+        store.setKeyEntry("wisp", key, password, chain);
+        var managers = KeyManagerFactory.getInstance("X.509", provider);
+        managers.init(store, password);
+        return SslContextBuilder.forServer(managers).sslProvider(SslProvider.JDK)
+                .sslContextProvider(provider).protocols("TLSv1.3").build();
     }
 
     private static int getPort(AppSettings settings, String host) {
