@@ -91,6 +91,21 @@ public interface CommonMessages extends Messages {
     @Key("rate")
     String rate(String bytes);
 
+    @Key("days")
+    String days(long count);
+
+    @Key("hours")
+    String hours(long count);
+
+    @Key("minutes")
+    String minutes(long count);
+
+    @Key("seconds")
+    String seconds(long count);
+
+    @Key("milliseconds")
+    String milliseconds(long count);
+
     @Key("unitB")
     String unitB();
 

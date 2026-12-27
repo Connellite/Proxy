@@ -25,6 +25,8 @@ import io.netty.handler.codec.http.HttpResponseDecoder;
 import io.netty.handler.codec.http.HttpStatusClass;
 import io.netty.handler.codec.http.HttpVersion;
 
+import io.netty.handler.ssl.SslHandler;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
@@ -148,7 +150,13 @@ class HttpConnectUpstreamHandler extends ChannelInitializer<SocketChannel> {
         public void channelInactive(ChannelHandlerContext ctx) {
             if (!finished) {
                 finished = true;
-                callback.onFailure(new IllegalStateException("Upstream " + scheme() + " connection closed"));
+                SslHandler tls = ctx.pipeline().get(SslHandler.class);
+                if (tls != null && !tls.handshakeFuture().isSuccess()) {
+                    callback.onFailure(new IllegalStateException("HTTPS upstream closed during TLS handshake",
+                            tls.handshakeFuture().cause()));
+                } else {
+                    callback.onFailure(new IllegalStateException("Upstream " + scheme() + " connection closed before CONNECT response"));
+                }
             }
         }
     }

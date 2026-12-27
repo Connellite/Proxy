@@ -119,7 +119,7 @@ class SftpGroupAccessTest {
                 .setProperty("hibernate.cache.use_second_level_cache", "false")
                 .buildSessionFactory();
              var session = factory.openSession()) {
-            ProxyGroup group = session.get(ProxyGroup.class, 1L);
+            ProxyGroup group = session.find(ProxyGroup.class, 1L);
             assertThat(group.isSshAccess()).isTrue();
             assertThat(group.getSftpRootPath()).isNull();
             assertThat(group.isSftpReadOnly()).isFalse();

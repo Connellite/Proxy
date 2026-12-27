@@ -60,10 +60,13 @@ public class DashboardServiceImpl extends GwtRemoteServiceServlet implements Das
         dto.setHttpsRunning(proxyServerManager.isHttpsRunning());
         dto.setSocksRunning(proxyServerManager.isSocksRunning());
         dto.setSshRunning(proxyServerManager.isSshRunning());
+        dto.setWebProxyRunning(proxyServerManager.isWebProxyRunning());
         dto.setHttpBind(AdminRpcSupport.bindLabel(dto.isHttpRunning(), settings.getHttpBindHost(), settings.getHttpPort()));
         dto.setHttpsBind(AdminRpcSupport.bindLabel(dto.isHttpsRunning(), settings.getHttpsBindHost(), settings.getHttpsPort()));
         dto.setSocksBind(AdminRpcSupport.bindLabel(dto.isSocksRunning(), settings.getSocksBindHost(), settings.getSocksPort()));
         dto.setSshBind(AdminRpcSupport.bindLabel(dto.isSshRunning(), settings.getSshBindHost(), settings.getSshPort()));
+        dto.setWebProxyBind(AdminRpcSupport.bindLabel(dto.isWebProxyRunning(),
+                settings.getWebProxyBindHost(), settings.getWebProxyPort()));
         dto.setHttpPort(settings.getHttpPort());
         dto.setHttpsPort(settings.getHttpsPort());
         dto.setSocksPort(settings.getSocksPort());

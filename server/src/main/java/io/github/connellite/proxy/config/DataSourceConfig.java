@@ -7,7 +7,11 @@ import io.github.connellite.proxy.util.SqliteDatabase;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+#if SPRING_BOOT_4
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
+#else
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
+#endif
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWarDeployment;

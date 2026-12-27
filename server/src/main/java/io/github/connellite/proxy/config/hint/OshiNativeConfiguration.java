@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -30,8 +30,8 @@ public class OshiNativeConfiguration {
                     MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                     MemberCategory.INVOKE_PUBLIC_METHODS,
                     MemberCategory.INVOKE_DECLARED_METHODS,
-                    MemberCategory.DECLARED_FIELDS,
-                    MemberCategory.PUBLIC_FIELDS
+                    MemberCategory.ACCESS_DECLARED_FIELDS,
+                    MemberCategory.ACCESS_PUBLIC_FIELDS
             };
             Class<?>[] types = {
                     SystemInfo.class,

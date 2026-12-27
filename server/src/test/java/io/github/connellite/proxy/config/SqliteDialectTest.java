@@ -31,7 +31,7 @@ class SqliteDialectTest {
         try (SessionFactory factory = update(url);
              Connection db = DriverManager.getConnection(url)) {
             var dialect = factory.unwrap(SessionFactoryImplementor.class).getJdbcServices().getDialect();
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
             assertThat(dialect).isExactlyInstanceOf(SqliteDialect.class);
 #else
             assertThat(dialect).isExactlyInstanceOf(org.sqlite.hibernate.dialect.SQLiteDialect.class);
@@ -55,14 +55,14 @@ class SqliteDialectTest {
         try (SessionFactory factory = update(url);
              var session = factory.openSession()) {
             var transaction = session.beginTransaction();
-            RelayRoute existing = session.get(RelayRoute.class, 1L);
+            RelayRoute existing = session.find(RelayRoute.class, 1L);
             assertThat(existing.isProxyRedirect()).isFalse();
             existing.setProxyRedirect(true);
             transaction.commit();
         }
         try (SessionFactory factory = update(url);
              var session = factory.openSession()) {
-            assertThat(session.get(RelayRoute.class, 1L).isProxyRedirect()).isTrue();
+            assertThat(session.find(RelayRoute.class, 1L).isProxyRedirect()).isTrue();
             assertThat(new RelayRoute().isProxyRedirect()).isFalse();
         }
     }

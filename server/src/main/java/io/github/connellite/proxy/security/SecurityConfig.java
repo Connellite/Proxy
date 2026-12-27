@@ -17,7 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 #else
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
@@ -27,6 +27,14 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private static final String[] PUBLIC_PATHS = {
+            "/css/**",
+            "/js/**",
+            "/icons/**",
+            "/login",
+            "/proxyLogin/proxyLogin.nocache.js"
+    };
 
     private final AdminUserDetailsService adminUserDetailsService;
     private final AdminUiLockoutService adminUiLockoutService;
@@ -42,10 +50,10 @@ public class SecurityConfig {
         // Tried before the local user-details provider; it passes local accounts through untouched.
         http.authenticationProvider(new AdAdminAuthenticationProvider(
                 settingsService, userRepository, directoryService, groupService, authService));
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
+                        .requestMatchers(PUBLIC_PATHS).permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(form -> form
                         .loginPage("/login")
@@ -69,7 +77,7 @@ public class SecurityConfig {
 #else
         http
                 .authorizeRequests()
-                .antMatchers("/css/**", "/js/**", "/icons/**", "/login").permitAll()
+                .antMatchers(PUBLIC_PATHS).permitAll()
                 .anyRequest().hasRole("ADMIN")
                 .and()
                 .formLogin()

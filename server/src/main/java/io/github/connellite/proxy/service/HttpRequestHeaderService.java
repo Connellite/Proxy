@@ -2,7 +2,7 @@ package io.github.connellite.proxy.service;
 
 import io.github.connellite.proxy.model.HttpRequestHeader;
 import io.github.connellite.proxy.repository.HttpRequestHeaderRepository;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PostConstruct;
 #else
 import javax.annotation.PostConstruct;

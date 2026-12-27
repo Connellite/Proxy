@@ -4,6 +4,8 @@ import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.logical.shared.ValueChangeEvent;
 import com.google.gwt.event.logical.shared.ValueChangeHandler;
+import com.google.gwt.http.client.UrlBuilder;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
@@ -15,6 +17,7 @@ import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.PasswordTextBox;
 import com.google.gwt.user.client.ui.TextBox;
+import com.google.gwt.user.client.ui.TextArea;
 import io.github.connellite.proxy.client.messages.AppMessages;
 import io.github.connellite.proxy.client.messages.SettingsMessages;
 import io.github.connellite.proxy.client.rpc.dto.PasswordChangeGWTDTO;
@@ -30,6 +33,7 @@ import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
 
 import java.util.List;
+import java.util.Objects;
 
 public class SettingsPage extends Composite {
 
@@ -48,6 +52,19 @@ public class SettingsPage extends Composite {
     private final PlainIntegerBox httpPort = new PlainIntegerBox();
     private final PlainIntegerBox socksPort = new PlainIntegerBox();
     private final PlainIntegerBox sshPort = new PlainIntegerBox();
+    private final CheckBox webEnabled = Forms.checkbox(text.webEnable());
+    private final CheckBox webHttpTest = Forms.checkbox(text.webHttpTest());
+    private final CheckBox webCustom = Forms.checkbox(text.webCustom());
+    private final CheckBox webEncrypt = Forms.checkbox(text.webEncrypt());
+    private final BindHostList webBind = new BindHostList();
+    private final PlainIntegerBox webPort = new PlainIntegerBox();
+    private final TextBox webName = new TextBox();
+    private final TextArea webChain = new TextArea();
+    private final TextArea webKey = new TextArea();
+    private final Label webSaved = new Label(text.webSaved());
+    private final Label webStatus = new Label();
+    private final Anchor webOpen = new Anchor(text.webOpen());
+    private final FlowPanel webPem = new FlowPanel();
     private final TextBox allowInput = new TextBox();
     private final FlowPanel allowHost = new FlowPanel();
     private final Label adminPortHint = new Label();
@@ -149,6 +166,32 @@ public class SettingsPage extends Composite {
         sshHint.setStyleName("muted");
         sshPanel.add(sshHint);
         root.add(sshPanel);
+
+        FlowPanel web = new FlowPanel();
+        web.setStyleName("panel form");
+        web.add(new HTML(UiTemplates.HEADINGS.h2(text.webProxy())));
+        web.add(webEnabled);
+        webPort.setMin(1);
+        webPort.setMax(65535);
+        web.add(Forms.twoCol(Forms.field(text.webBind(), webBind, AppMessages.COMMON.bindHint()),
+                Forms.field(text.webPort(), webPort)));
+        web.add(Forms.field(text.webName(), webName));
+        web.add(webHttpTest);
+        webHttpTest.addValueChangeHandler(event -> updateWebTls());
+        web.add(webCustom);
+        webPem.add(Forms.twoCol(Forms.field(text.webChain(), webChain), Forms.field(text.webKey(), webKey)));
+        webPem.add(webSaved);
+        webPem.setVisible(false);
+        webCustom.addValueChangeHandler(event -> updateWebTls());
+        web.add(webPem);
+        web.add(webEncrypt);
+        web.add(new Label(text.webHint()));
+        web.add(webStatus);
+        webOpen.setTarget("_blank");
+        webOpen.getElement().setAttribute("rel", "noopener noreferrer");
+        webOpen.setVisible(false);
+        web.add(webOpen);
+        root.add(web);
 
         FlowPanel allowPanel = new FlowPanel();
         allowPanel.setStyleName("panel form");
@@ -306,6 +349,34 @@ public class SettingsPage extends Composite {
                 httpPort.setIntValue(dto.getHttpPort());
                 socksPort.setIntValue(dto.getSocksPort());
                 sshPort.setIntValue(dto.getSshPort());
+                webEnabled.setValue(dto.isWebProxyEnabled());
+                webBind.fill(dto.getBindHostOptions(), dto.getWebProxyBindHost());
+                webPort.setIntValue(dto.getWebProxyPort());
+                webName.setText(dto.getWebProxyServerName());
+                webCustom.setValue(dto.isWebProxyCustomCertificate());
+                webHttpTest.setValue(dto.isWebProxyHttpTestMode());
+                updateWebTls();
+                webChain.setText(dto.getWebProxyCertificateChain());
+                webKey.setText("");
+                webSaved.setVisible(dto.isWebProxyKeySaved());
+                webEncrypt.setValue(dto.isWebProxyWispTlsEnabled());
+                webStatus.setText(onOff(dto.isWebProxyRunning()) + " · " + dto.getWebProxyVersions());
+                webOpen.setVisible(dto.isWebProxyRunning());
+                if (dto.isWebProxyRunning()) {
+                    String host = Objects.toString(webName.getText(), "").trim();
+                    if (host.isEmpty()) {
+                        host = Objects.toString(dto.getWebProxyBindHost(), "").trim();
+                    }
+                    if (host.isEmpty() || "0.0.0.0".equals(host) || "127.0.0.1".equals(host)) {
+                        host = Window.Location.getHostName();
+                    }
+                    webOpen.setHref(new UrlBuilder()
+                            .setProtocol(dto.isWebProxyHttpTestMode() ? "http" : "https")
+                            .setHost(host)
+                            .setPort(dto.getWebProxyPort())
+                            .setPath("/")
+                            .buildString());
+                }
                 adminUiLockoutEnabled.setValue(dto.isAdminUiLockoutEnabled());
                 adminUiLockoutAttempts.setIntValue(dto.getAdminUiLockoutMaxAttempts());
                 adminUiLockoutMinutes.setIntValue(dto.getAdminUiLockoutMinutes());
@@ -322,6 +393,13 @@ public class SettingsPage extends Composite {
                 }
             }
         });
+    }
+
+    private void updateWebTls() {
+        boolean secure = !webHttpTest.getValue();
+        webCustom.setVisible(secure);
+        webPem.setVisible(secure && webCustom.getValue());
+        webEncrypt.setVisible(secure);
     }
 
     private void saveSettings() {
@@ -419,6 +497,16 @@ public class SettingsPage extends Composite {
         dto.setHttpPort(hp == null ? 0 : hp);
         dto.setSocksPort(sp == null ? 0 : sp);
         dto.setSshPort(sshp == null ? 0 : sshp);
+        dto.setWebProxyEnabled(webEnabled.getValue());
+        dto.setWebProxyHttpTestMode(webHttpTest.getValue());
+        dto.setWebProxyBindHost(webBind.selected());
+        Integer port = webPort.getIntValue();
+        dto.setWebProxyPort(port == null ? 0 : port);
+        dto.setWebProxyServerName(webName.getText().trim());
+        dto.setWebProxyCustomCertificate(webCustom.getValue());
+        dto.setWebProxyCertificateChain(webChain.getText().trim());
+        dto.setWebProxyPrivateKey(webKey.getText());
+        dto.setWebProxyWispTlsEnabled(webEncrypt.getValue());
         return dto;
     }
 

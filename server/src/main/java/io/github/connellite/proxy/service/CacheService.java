@@ -2,7 +2,7 @@ package io.github.connellite.proxy.service;
 
 import io.github.connellite.proxy.model.ProxyUser;
 import io.github.connellite.proxy.model.SshUserKey;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.EntityManagerFactory;
 #else
 import javax.persistence.EntityManagerFactory;

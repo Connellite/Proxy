@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 
 import io.netty.channel.nio.AbstractNioChannel;
 import io.netty.channel.socket.nio.NioDatagramChannel;

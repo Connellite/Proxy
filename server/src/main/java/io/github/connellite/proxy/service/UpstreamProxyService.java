@@ -6,7 +6,7 @@ import io.github.connellite.proxy.model.UpstreamProxy;
 import io.github.connellite.proxy.model.UpstreamProxyType;
 import io.github.connellite.proxy.proxy.ssh.SshUpstreamClient;
 import io.github.connellite.proxy.repository.UpstreamProxyRepository;
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PostConstruct;
 #else
 import javax.annotation.PostConstruct;

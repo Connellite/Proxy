@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.tls;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.annotation.PreDestroy;
 #else
 import javax.annotation.PreDestroy;

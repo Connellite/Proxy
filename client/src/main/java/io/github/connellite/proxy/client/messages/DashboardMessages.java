@@ -114,7 +114,7 @@ public interface DashboardMessages extends Messages {
     SafeHtml zeroOmegaHttp(int port);
 
     @Key("zeroOmegaHttps")
-    SafeHtml zeroOmegaHttps(int port);
+    SafeHtml zeroOmegaHttps(int port, String encryptionSection);
 
     @Key("zeroOmegaSocks")
     SafeHtml zeroOmegaSocks(int port);

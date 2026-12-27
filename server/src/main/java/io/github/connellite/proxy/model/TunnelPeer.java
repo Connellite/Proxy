@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.model;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -53,7 +53,7 @@ public class TunnelPeer {
 
     @Column(name = "AUTO_CONNECT", nullable = false)
     @ColumnDefault("'F'")
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
     @Convert(converter = TrueFalseConverter.class)
 #else
     @Type(type = "true_false")

@@ -1,0 +1,43 @@
+@import url("base.css");
+
+.login-page {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  place-items: center;
+  min-height: 100vh;
+  padding: 1rem;
+}
+.login-card {
+  grid-row: 2;
+  width: min(100%, 380px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+.login-card h1 { margin-bottom: 0.25rem; }
+.login-card form label { display: block; margin: 0.9rem 0; font-weight: 600; }
+.login-card input:not([type="hidden"]) {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.login-card button { width: 100%; margin-top: 0.5rem; padding: 0.7rem; }
+.login-language {
+  grid-row: 3;
+  place-self: end;
+  max-width: 100%;
+  margin-top: 1rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}

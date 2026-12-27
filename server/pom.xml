@@ -29,7 +29,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>${spring.web.starter}</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -137,7 +137,23 @@
         <dependency>
             <groupId>org.graalvm.sdk</groupId>
             <artifactId>nativeimage</artifactId>
-            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.graalvm.polyglot</groupId>
+            <artifactId>polyglot</artifactId>
+            <version>${graalvm.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.graalvm.polyglot</groupId>
+            <artifactId>js-community</artifactId>
+            <version>${graalvm.version}</version>
+            <type>pom</type>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bctls-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
         </dependency>
         <dependency>
             <groupId>com.google.guava</groupId>
@@ -175,7 +191,6 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
-            <version>${micrometer.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -199,6 +214,12 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes><exclude>webproxy/**</exclude></excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes><include>webproxy/**</include></includes>
             </resource>
         </resources>
         <plugins>
@@ -270,11 +291,15 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>${project.build.outputDirectory}/static/proxyAdmin</outputDirectory>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
                             <overwrite>true</overwrite>
                             <resources>
                                 <resource>
-                                    <directory>${project.build.directory}/gwt-client/proxyAdmin</directory>
+                                    <directory>${project.build.directory}/gwt-client</directory>
+                                    <includes>
+                                        <include>proxyAdmin/**</include>
+                                        <include>proxyLogin/proxyLogin.nocache.js</include>
+                                    </includes>
                                     <filtering>false</filtering>
                                 </resource>
                             </resources>
@@ -289,6 +314,8 @@
                 <configuration>
                     <source>17</source>
                     <target>17</target>
+                    <!-- Spring Data AOT reads repository method parameter names. -->
+                    <parameters>true</parameters>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -365,11 +392,13 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <!-- Boot 2 WAR: src/main/webapp (Tomcat 9). The spring-3 profile points at src/main/webapp-jakarta. -->
+                    <!-- Boot 2 WAR: src/main/webapp (Tomcat 9). The spring-4 profile points at src/main/webapp-jakarta. -->
                     <attachClasses>false</attachClasses>
                     <failOnMissingWebXml>false</failOnMissingWebXml>
                     <!-- PostgreSQL, SQL Server and Oracle drivers ship only in the executable JAR. -->
-                    <packagingExcludes>WEB-INF/lib/postgresql-*.jar,WEB-INF/lib/mssql-jdbc-*.jar,WEB-INF/lib/ojdbc11-*.jar</packagingExcludes>
+                    <!-- Use Truffle's Java interpreter in a WAR. Its optional runtime loads truffleattach
+                         into the first webapp class loader and fails on redeploy in the same Tomcat JVM. -->
+                    <packagingExcludes>WEB-INF/lib/postgresql-*.jar,WEB-INF/lib/mssql-jdbc-*.jar,WEB-INF/lib/ojdbc11-*.jar,WEB-INF/lib/truffle-runtime-*.jar</packagingExcludes>
                 </configuration>
             </plugin>
         </plugins>
@@ -404,8 +433,13 @@
         </profile>
 
         <profile>
-            <id>spring-3</id>
+            <id>spring-4</id>
             <dependencies>
+                <!-- ServerPort references WebServerInitializedEvent even on external Tomcat. -->
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-web-server</artifactId>
+                </dependency>
                 <dependency>
                     <groupId>org.hibernate.orm</groupId>
                     <artifactId>hibernate-community-dialects</artifactId>
@@ -424,7 +458,7 @@
                 </dependency>
             </dependencies>
             <build>
-                <finalName>${project.artifactId}-${project.version}-spring-3</finalName>
+                <finalName>${project.artifactId}-${project.version}-spring-4</finalName>
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
@@ -484,20 +518,14 @@
                       the lazy load then goes through the interceptor already written into the class.
                     -->
                     <plugin>
-                        <groupId>org.hibernate.orm.tooling</groupId>
-                        <artifactId>hibernate-enhance-maven-plugin</artifactId>
-                        <version>6.6.45.Final</version>
+                        <groupId>org.hibernate.orm</groupId>
+                        <artifactId>hibernate-maven-plugin</artifactId>
+                        <version>7.4.18.Final</version>
                         <executions>
                             <execution>
                                 <goals>
                                     <goal>enhance</goal>
                                 </goals>
-                                <configuration>
-                                    <enableLazyInitialization>true</enableLazyInitialization>
-                                    <enableDirtyTracking>false</enableDirtyTracking>
-                                    <enableAssociationManagement>false</enableAssociationManagement>
-                                    <enableExtendedEnhancement>false</enableExtendedEnhancement>
-                                </configuration>
                             </execution>
                         </executions>
                     </plugin>
@@ -534,7 +562,8 @@
                         <extensions>true</extensions>
                         <configuration>
                             <classesDirectory>${project.build.outputDirectory}</classesDirectory>
-                            <requiredVersion>22.3</requiredVersion>
+                            <!-- GraalVM 25.0.2 ships the reachability metadata schema required by Native Build Tools. -->
+                            <requiredVersion>25.0.2</requiredVersion>
                             <imageName>${project.artifactId}-${project.version}-native</imageName>
                             <metadataRepository>
                                 <enabled>true</enabled>
@@ -548,8 +577,9 @@
                                 </dependencies>
                             </metadataRepository>
                             <buildArgs>
+                                <buildArg>--no-fallback</buildArg>
                                 <buildArg>--enable-url-protocols=http,https</buildArg>
-                                <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
+                                <buildArg>--enable-native-access=ALL-UNNAMED,org.graalvm.truffle</buildArg>
                                 <buildArg>--add-opens=java.base/java.lang=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/java.util=ALL-UNNAMED</buildArg>
                                 <buildArg>--add-opens=java.base/sun.nio.ch=ALL-UNNAMED</buildArg>
@@ -560,8 +590,7 @@
                                 <buildArg>-H:-AddAllFileSystemProviders</buildArg>
 <!--                                 SunJGSS is not added automatically; without it GSSManager reports "Unsupported mechanism" for Kerberos https://github.com/oracle/graal/issues/5950 -->
                                 <buildArg>-H:AdditionalSecurityProviders=sun.security.jgss.SunProvider</buildArg>
-                                <buildArg>--features=io.github.connellite.proxy.config.feature.BouncyCastleFeature</buildArg>
-                                <buildArg>--initialize-at-build-time=org.bouncycastle</buildArg>
+                                <!-- BouncyCastleFeature and BC initialization are configured in native-image.properties. -->
                                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>
                             </buildArgs>
                         </configuration>
@@ -577,7 +606,7 @@
                             <execution>
                                 <id>build-native</id>
                                 <goals>
-                                    <goal>compile</goal>
+                                    <goal>compile-no-fork</goal>
                                 </goals>
                                 <phase>package</phase>
                             </execution>

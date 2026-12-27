@@ -3,13 +3,12 @@ package io.github.connellite.proxy.tls;
 import io.github.connellite.proxy.dto.TlsStatus;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
+import lombok.experimental.UtilityClass;
 import org.apache.http.conn.ssl.DefaultHostnameVerifier;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
-import org.springframework.stereotype.Service;
 
 import javax.net.ssl.SSLException;
 import javax.net.ssl.TrustManager;
@@ -25,7 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.PrivateKey;
-import java.security.Security;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertificateFactory;
 import java.security.cert.PKIXBuilderParameters;
@@ -46,10 +44,9 @@ import java.util.Set;
 
 /**
  * Checks a PEM certificate chain and private key: dates, trust anchor, server name, and that the pair loads.
- * Spring creates the bean at startup, which registers the Bouncy Castle provider.
  */
-@Service
-public class TlsCertificateValidator {
+@UtilityClass
+public final class TlsCertificateValidator {
 
     private static final int SAN_DNS = 2;
     private static final int SAN_IP = 7;
@@ -57,12 +54,6 @@ public class TlsCertificateValidator {
     private static final DefaultHostnameVerifier HOSTNAME_VERIFIER = new DefaultHostnameVerifier();
     /** RFC 2253 prints the email attribute as a hex OID without a keyword. */
     private static final Map<String, String> NAME_KEYWORDS = Map.of("1.2.840.113549.1.9.1", "EMAILADDRESS");
-
-    static {
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new BouncyCastleProvider());
-        }
-    }
 
     public static ValidatedTls validate(byte[] certificateChain, byte[] privateKey, String serverName) {
         TlsStatus status = new TlsStatus();
@@ -185,7 +176,7 @@ public class TlsCertificateValidator {
     }
 
     private static PrivateKey toPrivateKey(Object object) throws Exception {
-        JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(BouncyCastleProvider.PROVIDER_NAME);
+        JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(BouncyCastle.provider());
         if (object instanceof PEMKeyPair pemKeyPair) {
             if (pemKeyPair.getPublicKeyInfo() == null) {
                 return converter.getPrivateKey(pemKeyPair.getPrivateKeyInfo());

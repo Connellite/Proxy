@@ -1,36 +1,29 @@
 package io.github.connellite.proxy.config.hint;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
+import io.github.connellite.proxy.proxy.ssh.ProxyGssAuthenticator;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientConnectionServiceFactory;
-import org.apache.sshd.common.channel.ChannelListener;
 import org.apache.sshd.common.file.root.RootedFileSystemProvider;
-import org.apache.sshd.common.forward.PortForwardingEventListener;
-import org.apache.sshd.common.io.IoServiceEventListener;
 import org.apache.sshd.common.io.nio2.Nio2ServiceFactory;
 import org.apache.sshd.common.io.nio2.Nio2ServiceFactoryFactory;
 import org.apache.sshd.common.random.JceRandom;
-import org.apache.sshd.common.session.SessionListener;
-import org.apache.sshd.common.util.security.SunJCESecurityProviderRegistrar;
-import org.apache.sshd.common.util.security.bouncycastle.BouncyCastleSecurityProviderRegistrar;
-import org.apache.sshd.common.util.security.eddsa.EdDSASecurityProviderRegistrar;
-import io.github.connellite.proxy.proxy.ssh.ProxyGssAuthenticator;
+import org.apache.sshd.common.util.SshdEventListener;
+import org.apache.sshd.common.util.security.SecurityProviderRegistrar;
 import org.apache.sshd.server.SshServer;
-import org.apache.sshd.server.auth.gss.CredentialHelper;
 import org.apache.sshd.server.auth.gss.GSSAuthenticator;
-import org.apache.sshd.server.auth.gss.UserAuthGSS;
-import org.apache.sshd.server.auth.gss.UserAuthGSSFactory;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 import org.apache.sshd.server.session.ServerConnectionServiceFactory;
-import org.apache.sshd.sftp.server.SftpEventListener;
 import org.apache.sshd.sftp.server.SftpSubsystem;
 import org.apache.sshd.sftp.server.SftpSubsystemFactory;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.type.filter.AssignableTypeFilter;
 
 import java.security.AlgorithmParameters;
 import java.security.KeyFactory;
@@ -60,7 +53,7 @@ public class SshdNativeConfiguration {
                 MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                 MemberCategory.INVOKE_PUBLIC_METHODS,
                 MemberCategory.INVOKE_DECLARED_METHODS,
-                MemberCategory.DECLARED_FIELDS
+                MemberCategory.ACCESS_DECLARED_FIELDS
         };
 
         /** JCA types whose {@code getInstance} SSHD resolves via {@code Class.getDeclaredMethod}. */
@@ -78,12 +71,23 @@ public class SshdNativeConfiguration {
 
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-            hints.proxies().registerJdkProxy(SessionListener.class);
-            hints.proxies().registerJdkProxy(ChannelListener.class);
-            hints.proxies().registerJdkProxy(PortForwardingEventListener.class);
-            hints.proxies().registerJdkProxy(IoServiceEventListener.class);
+            var scanner = new NativeHintScanner(classLoader);
             // SFTP server: listener proxy per subsystem, chrooted file system per channel.
-            hints.proxies().registerJdkProxy(SftpEventListener.class);
+            var listeners = scanner.findInterfaces("org.apache.sshd", new AssignableTypeFilter(SshdEventListener.class));
+            for (String listener : listeners) {
+                hints.proxies().registerJdkProxy(TypeReference.of(listener));
+            }
+
+            var registrars = scanner.findImplementations(SecurityProviderRegistrar.class.getPackageName(), SecurityProviderRegistrar.class);
+            for (String registrar : registrars) {
+                hints.reflection().registerType(TypeReference.of(registrar), TYPE_CATEGORIES);
+            }
+
+            // gssapi-with-mic (Kerberos via keytab)
+            for (String name : scanner.findAllTypes(GSSAuthenticator.class.getPackageName())) {
+                hints.reflection().registerType(TypeReference.of(name), TYPE_CATEGORIES);
+            }
+            hints.reflection().registerType(ProxyGssAuthenticator.class, TYPE_CATEGORIES);
 
             for (Class<?> type : new Class<?>[] {
                     SshClient.class,
@@ -94,18 +98,9 @@ public class SshdNativeConfiguration {
                     JceRandom.class,
                     ClientConnectionServiceFactory.class,
                     ServerConnectionServiceFactory.class,
-                    SunJCESecurityProviderRegistrar.class,
-                    BouncyCastleSecurityProviderRegistrar.class,
-                    EdDSASecurityProviderRegistrar.class,
                     SftpSubsystemFactory.class,
                     SftpSubsystem.class,
-                    RootedFileSystemProvider.class,
-                    // gssapi-with-mic (Kerberos via keytab)
-                    GSSAuthenticator.class,
-                    ProxyGssAuthenticator.class,
-                    UserAuthGSS.class,
-                    UserAuthGSSFactory.class,
-                    CredentialHelper.class
+                    RootedFileSystemProvider.class
             }) {
                 hints.reflection().registerType(type, TYPE_CATEGORIES);
             }
@@ -116,29 +111,24 @@ public class SshdNativeConfiguration {
 
             // ECCurves.<clinit> loads named curves (nistp256/384/521) via AlgorithmParameters "EC".
             // SunEC and BouncyCastle both resolve the implementation by class name.
+            // SUN and BouncyCastle SHA-256. SSHD asks its own provider chain for MessageDigest.
+            var providerTypes = scanner.findTypeFamilies("org.bouncycastle.jcajce.provider",
+                    "asymmetric.ec.AlgorithmParametersSpi", "asymmetric.edec.KeyPairGeneratorSpi",
+                    "asymmetric.edec.KeyAgreementSpi", "digest.SHA256");
+            for (String name : providerTypes) {
+                hints.reflection().registerType(TypeReference.of(name), TYPE_CATEGORIES);
+            }
+
             for (String typeName : new String[] {
                     "sun.security.util.ECParameters",
                     "sun.security.util.CurveDB",
                     "sun.security.util.NamedCurve",
                     "sun.security.ec.SunEC",
-                    "org.bouncycastle.jcajce.provider.asymmetric.ec.AlgorithmParametersSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$Ed25519",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$EdDSA",
-                    // SUN and BouncyCastle SHA-256. SSHD asks its own provider chain for MessageDigest.
                     "sun.security.provider.DigestBase",
                     "sun.security.provider.SHA2",
                     "sun.security.provider.SHA2$SHA256",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256$Digest",
-                    "org.bouncycastle.jcajce.provider.digest.SHA256$Mappings",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X25519",
-                    "org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X448",
                     // JAAS loads the keytab login module by name; JGSS resolves the Kerberos mechanism
                     // from the SunJGSS provider by class name.
-                    "org.apache.sshd.server.auth.gss.CredentialHelper$FixedLoginConfiguration",
-                    "org.apache.sshd.server.auth.gss.CredentialHelper$G",
                     "com.sun.security.auth.module.Krb5LoginModule",
                     "sun.security.jgss.SunProvider",
                     "sun.security.jgss.krb5.Krb5MechFactory"

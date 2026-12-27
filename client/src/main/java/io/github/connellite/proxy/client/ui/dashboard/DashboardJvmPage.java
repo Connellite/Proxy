@@ -128,7 +128,10 @@ public class DashboardJvmPage extends Composite {
 
     private static String gcTime(long millis) {
         if (millis < 1000) {
-            return millis + " ms";
+            return AppMessages.COMMON.milliseconds(millis);
+        }
+        if (millis < 60_000) {
+            return AppMessages.COMMON.seconds(millis / 1000);
         }
         return Formatters.formatUptime(millis);
     }

@@ -3,6 +3,7 @@ package io.github.connellite.proxy.client.ui.dashboard;
 import com.google.gwt.canvas.dom.client.CssColor;
 import com.google.gwt.event.dom.client.ChangeEvent;
 import com.google.gwt.event.dom.client.ChangeHandler;
+import com.google.gwt.i18n.client.NumberFormat;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
@@ -209,10 +210,6 @@ public class DashboardHostPage extends Composite {
         if (value < 0 || Double.isNaN(value)) {
             return AppMessages.COMMON.dash();
         }
-        long scaled = Math.round(value * 100.0);
-        long whole = scaled / 100;
-        long frac = Math.abs(scaled % 100);
-        String fraction = frac < 10 ? "0" + frac : Long.toString(frac);
-        return whole + "." + fraction;
+        return NumberFormat.getFormat("0.00").format(value);
     }
 }

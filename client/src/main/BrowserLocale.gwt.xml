@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module>
+    <inherits name="com.google.gwt.i18n.I18N"/>
+    <extend-property name="locale" values="@locales@"/>
+    <set-property name="locale" value="@locales@"/>
+    <set-property-fallback name="locale" value="en"/>
+    <set-configuration-property name="locale.searchorder" value="cookie"/>
+    <set-configuration-property name="locale.cookie" value="proxyLocale"/>
+</module>

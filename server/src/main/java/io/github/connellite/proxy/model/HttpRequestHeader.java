@@ -1,6 +1,6 @@
 package io.github.connellite.proxy.model;
 
-#if SPRING_BOOT_3
+#if SPRING_BOOT_4
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
