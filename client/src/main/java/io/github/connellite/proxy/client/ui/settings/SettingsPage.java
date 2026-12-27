@@ -4,6 +4,9 @@ import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.logical.shared.ValueChangeEvent;
 import com.google.gwt.event.logical.shared.ValueChangeHandler;
+import com.google.gwt.http.client.UrlBuilder;
+import com.google.gwt.thirdparty.guava.common.base.Strings;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
 import com.google.gwt.user.client.ui.Button;
@@ -360,13 +363,20 @@ public class SettingsPage extends Composite {
                 webStatus.setText(onOff(dto.isWebProxyRunning()) + " · " + dto.getWebProxyVersions());
                 webOpen.setVisible(dto.isWebProxyRunning());
                 if (dto.isWebProxyRunning()) {
-                    String host = webName.getText().trim();
+                    String host = webName.getText();
+                    host = Strings.nullToEmpty(host).trim();
                     if (host.isEmpty()) {
                         host = dto.getWebProxyBindHost();
-                        // if ("0.0.0.0".equals(host)) host = "127.0.0.1";
                     }
-                    String scheme = dto.isWebProxyHttpTestMode() ? "http://" : "https://";
-                    webOpen.setHref(scheme + host + ":" + dto.getWebProxyPort() + "/");
+                    if (Strings.isNullOrEmpty(host) || "0.0.0.0".equals(host) || "127.0.0.1".equals(host)) {
+                        host = Window.Location.getHostName();
+                    }
+                    webOpen.setHref(new UrlBuilder()
+                            .setProtocol(dto.isWebProxyHttpTestMode() ? "http" : "https")
+                            .setHost(host)
+                            .setPort(dto.getWebProxyPort())
+                            .setPath("/")
+                            .buildString());
                 }
                 adminUiLockoutEnabled.setValue(dto.isAdminUiLockoutEnabled());
                 adminUiLockoutAttempts.setIntValue(dto.getAdminUiLockoutMaxAttempts());

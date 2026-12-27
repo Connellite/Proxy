@@ -100,7 +100,7 @@ public class AppSettings {
 
     private boolean webProxyHttpTestMode;
 
-    private String webProxyBindHost = "127.0.0.1";
+    private String webProxyBindHost = "0.0.0.0";
 
     private int webProxyPort = 8443;
 

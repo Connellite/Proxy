@@ -32,12 +32,13 @@ class WebProxySettingsTest {
         var service = new SettingsService(repo, new ProxyProperties(), mapper, null);
         var settings = new AppSettings();
         assertFalse(settings.isWebProxyEnabled());
+        assertEquals("0.0.0.0", settings.getWebProxyBindHost());
         assertFalse(settings.isWebProxyWispTlsEnabled());
         settings.setWebProxyEnabled(true);
         settings.setWebProxyHttpTestMode(true);
         settings.setWebProxyWispTlsEnabled(true);
         settings.setWebProxyServerName("web.example.org");
-        settings.setWebProxyBindHost("0.0.0.0");
+        settings.setWebProxyBindHost("127.0.0.1");
         settings.setWebProxyPort(9443);
         settings.setWebProxyCustomCertificate(true);
         settings.setWebProxyCertificateChain("cert");
@@ -56,7 +57,7 @@ class WebProxySettingsTest {
         assertTrue(form.isWebProxyWispTlsEnabled());
         assertEquals(9443, form.getWebProxyPort());
         assertEquals("web.example.org", form.getWebProxyServerName());
-        assertEquals("0.0.0.0", form.getWebProxyBindHost());
+        assertEquals("127.0.0.1", form.getWebProxyBindHost());
         assertTrue(form.isWebProxyCustomCertificate());
         assertEquals("cert", form.getWebProxyCertificateChain());
         assertTrue(form.isWebProxyKeySaved());

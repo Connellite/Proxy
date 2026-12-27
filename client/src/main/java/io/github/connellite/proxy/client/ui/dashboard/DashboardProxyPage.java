@@ -68,18 +68,12 @@ public class DashboardProxyPage extends Composite {
     private void render(DashboardProxyGWTDTO dto) {
         DashboardMessages text = AppMessages.DASHBOARD;
         CommonMessages common = AppMessages.COMMON;
-        String stopped = common.stopped();
-        String up = common.up();
-        String down = common.down();
         stats.clear();
-        DashboardStats.addStat(stats, text.statHttpProxy(), dto.isHttpRunning() ? dto.getHttpBind() : stopped,
-                dto.isHttpRunning() ? up : down);
-        DashboardStats.addStat(stats, text.statHttpsProxy(), dto.isHttpsRunning() ? dto.getHttpsBind() : stopped,
-                dto.isHttpsRunning() ? up : down);
-        DashboardStats.addStat(stats, text.statSocksProxy(), dto.isSocksRunning() ? dto.getSocksBind() : stopped,
-                dto.isSocksRunning() ? up : down);
-        DashboardStats.addStat(stats, text.statSshProxy(), dto.isSshRunning() ? dto.getSshBind() : stopped,
-                dto.isSshRunning() ? up : down);
+        addListener(text.statHttpProxy(), dto.isHttpRunning(), dto.getHttpBind());
+        addListener(text.statHttpsProxy(), dto.isHttpsRunning(), dto.getHttpsBind());
+        addListener(text.statSocksProxy(), dto.isSocksRunning(), dto.getSocksBind());
+        addListener(text.statSshProxy(), dto.isSshRunning(), dto.getSshBind());
+        addListener(AppMessages.SETTINGS.webProxy(), dto.isWebProxyRunning(), dto.getWebProxyBind());
         DashboardStats.addStat(stats, text.statActiveChannels(), String.valueOf(dto.getActiveConnections()), null);
         DashboardStats.addStat(stats, text.statUsers(),
                 common.ratio(String.valueOf(dto.getEnabledUsers()), String.valueOf(dto.getUserCount())), null);
@@ -100,5 +94,9 @@ public class DashboardProxyPage extends Composite {
                 text.zeroOmegaHttps(dto.getHttpsPort(), AppMessages.SHELL.navEncryption()),
                 text.zeroOmegaSocks(dto.getSocksPort()),
                 text.zeroOmegaSsh(dto.getSshPort())));
+    }
+
+    private void addListener(String label, boolean running, String bind) {
+        DashboardStats.addStat(stats, label, running ? bind : AppMessages.COMMON.stopped(), running ? "up" : "down");
     }
 }

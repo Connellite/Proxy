@@ -14,10 +14,12 @@ public class DashboardProxyGWTDTO implements IsSerializable {
     private boolean httpsRunning;
     private boolean socksRunning;
     private boolean sshRunning;
+    private boolean webProxyRunning;
     private String httpBind;
     private String httpsBind;
     private String socksBind;
     private String sshBind;
+    private String webProxyBind;
     private int httpPort;
     private int httpsPort;
     private int socksPort;
