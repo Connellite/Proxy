@@ -38,8 +38,12 @@ window.transportReady = (async () => {
     // Keep the body streaming and forward cancellation to libcurl.
     window.LibcurlTransport = {
         LibcurlClient: class extends child.LibcurlTransport.LibcurlClient {
-            async request(...args) {
-                const response = await super.request(...args);
+            async request(remote, method, body, ...rest) {
+                // libcurl sets duplex: "half" only for streams from its own iframe.
+                if (body instanceof ReadableStream) {
+                    body = body.pipeThrough(new child.TransformStream());
+                }
+                const response = await super.request(remote, method, body, ...rest);
                 if (response.body instanceof child.ReadableStream) {
                     const reader = response.body.getReader();
                     response.body = new ReadableStream({

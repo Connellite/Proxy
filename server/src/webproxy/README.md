@@ -13,13 +13,6 @@ For a Scramjet-only update, replace `scramjet/package/dist/scramjet.js` and `scr
 
 Run `WebProxyAssetsTest` to check the packaged files. After Maven packaging, run `& ./server/src/webproxy/verify.ps1` to compare the JAR and WAR resources against their source bytes. Pass explicit paths with `-Archives` if the target directory contains multiple builds.
 
-## Optional browser check
+## Troubleshooting
 
-The browser test uses a temporary listener bound to 127.0.0.1, test credentials, a direct route and a fresh headless Chrome profile. It contacts example.com, youtube.com and www.google.com. It does not read the application database. Use an environment where direct access is permitted. With `$maven` pointing to IntelliJ IDEA's bundled Maven, run the following from the repository root.
-
-```powershell
-npm.cmd install --prefix server/target/web-probe playwright-core@1.56.1 --no-audit --no-fund --ignore-scripts
-& $maven -pl server -am test '-Dtest=WebProxyBrowserTest' '-Dwebproxy.browser=true' '-Dsurefire.failIfNoSpecifiedTests=false'
-```
-
-See `server/target/web-probe/output.log` for the HTTP results. When the deployed instance fails, enable DEBUG for `io.github.connellite.proxy.webproxy.wisp.WispTcpStream` to distinguish a failed outbound tunnel from a failure after the tunnel opened. The browser alone cannot identify the cause of an early close.
+Enable DEBUG for `io.github.connellite.proxy.webproxy.wisp.WispTcpStream` to distinguish a failed outbound tunnel from a failure after the tunnel opened.
