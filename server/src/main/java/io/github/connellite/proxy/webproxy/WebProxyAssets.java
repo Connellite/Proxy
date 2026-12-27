@@ -4,12 +4,18 @@ import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.zip.GZIPOutputStream;
 
 @Slf4j
 @UtilityClass
@@ -70,6 +76,36 @@ public final class WebProxyAssets {
                 log.warn("Missing Web Proxy login asset {}. Run Maven package to build the login page.", path);
             }
         }
+    }
+
+    record Compressed(byte[] gzip, String etag) {
+    }
+
+    // Prepare large static bundles once per listener, outside the Netty request path.
+    static Map<String, Compressed> compress(Map<String, byte[]> files) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+        var result = new HashMap<String, Compressed>();
+        for (var entry : files.entrySet()) {
+            String path = entry.getKey();
+            byte[] body = entry.getValue();
+            if (body.length < 4096 || LOGIN_ASSETS.contains(path)
+                    || !(path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".wasm"))) {
+                continue;
+            }
+            var buffer = new ByteArrayOutputStream();
+            try (var gzip = new GZIPOutputStream(buffer)) {
+                gzip.write(body);
+            }
+            // A weak validator covers both the identity and gzip representations.
+            String etag = "W/\"" + HexFormat.of().formatHex(digest.digest(body)) + "\"";
+            result.put(path, new Compressed(buffer.toByteArray(), etag));
+        }
+        return result;
     }
 
     static void validate(Map<String, byte[]> files) throws IOException {

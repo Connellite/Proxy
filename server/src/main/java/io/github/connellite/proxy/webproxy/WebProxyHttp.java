@@ -19,6 +19,7 @@ import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import io.netty.handler.codec.http.cookie.Cookie;
@@ -57,6 +58,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
     private final Cache<String, AtomicInteger> attempts = Caffeine.newBuilder()
             .maximumSize(8192).expireAfterWrite(1, TimeUnit.MINUTES).build();
     private final Map<String, byte[]> files = new HashMap<>();
+    private final Map<String, WebProxyAssets.Compressed> compressed;
     private final ProxyAuthService auth;
     private final ProxyMetrics metrics;
     private final String scheme;
@@ -81,6 +83,7 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
         }
         script = new String(WebProxyAssets.read("webproxy/wisp/server.js"), StandardCharsets.UTF_8);
         WebProxyAssets.load(files);
+        compressed = WebProxyAssets.compress(files);
         files.put("/config", tls.config());
     }
 
@@ -164,7 +167,22 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
             case "ico" -> "image/x-icon";
             default -> "text/plain";
         };
-        respond(ctx, OK, type, body, null);
+        var asset = compressed.get(path);
+        boolean gzip = asset != null && req.headers().containsValue("Accept-Encoding", "gzip", true);
+        boolean unchanged = asset != null && (req.headers().containsValue("If-None-Match", asset.etag(), false)
+                || req.headers().containsValue("If-None-Match", "*", false));
+        var response = unchanged ? response(NOT_MODIFIED, type, new byte[0])
+                : response(OK, type, gzip ? asset.gzip() : body);
+        if (asset != null) {
+            response.headers().set("Cache-Control", "private, no-cache")
+                    .set("ETag", asset.etag()).set("Vary", "Accept-Encoding");
+            if (gzip && !unchanged) response.headers().set("Content-Encoding", "gzip");
+        }
+        if (HttpUtil.isKeepAlive(req)) {
+            ctx.writeAndFlush(response);
+        } else {
+            closeAfterResponse(ctx, response);
+        }
     }
 
     private void showLogin(ChannelHandlerContext ctx, HttpResponseStatus status) {
@@ -201,12 +219,23 @@ final class WebProxyHttp extends SimpleChannelInboundHandler<FullHttpRequest> {
     }
 
     private void respond(ChannelHandlerContext ctx, HttpResponseStatus status, String type, byte[] bytes, String cookie) {
+        var response = response(status, type, bytes);
+        if (cookie != null) response.headers().set("Set-Cookie", cookie).set("Location", "/");
+        closeAfterResponse(ctx, response);
+    }
+
+    private static DefaultFullHttpResponse response(HttpResponseStatus status, String type, byte[] bytes) {
         var response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(bytes));
-        response.headers().set("Content-Type", type).set("Content-Length", bytes.length)
+        if (status != NOT_MODIFIED) response.headers().set("Content-Length", bytes.length);
+        response.headers().set("Content-Type", type)
                 .set("Cache-Control", "private, no-store").set("X-Content-Type-Options", "nosniff")
                 .set("Content-Security-Policy", "frame-ancestors 'self'; form-action 'self'")
-                .set("Referrer-Policy", "same-origin").set("Connection", "close");
-        if (cookie != null) response.headers().set("Set-Cookie", cookie).set("Location", "/");
+                .set("Referrer-Policy", "same-origin");
+        return response;
+    }
+
+    private static void closeAfterResponse(ChannelHandlerContext ctx, DefaultFullHttpResponse response) {
+        response.headers().set("Connection", "close");
         ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }
 }

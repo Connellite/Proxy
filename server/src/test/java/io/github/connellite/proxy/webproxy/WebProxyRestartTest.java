@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
+import java.io.ByteArrayInputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -20,6 +21,7 @@ import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
+import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -63,7 +65,12 @@ class WebProxyRestartTest {
                 cookie = response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
                 var config = config(client, origin, cookie);
                 assertEquals(200, config.statusCode());
+                assertEquals("private, no-store", config.headers().firstValue("Cache-Control").orElseThrow());
+                assertTrue(config.headers().firstValue("ETag").isEmpty());
                 assertEquals(encrypted ? compact(settings.getWebProxyCertificateChain()) : "", compact(config.body()));
+                if (encrypted) {
+                    verifyTransportDelivery(client, origin, cookie);
+                }
             }
             settings.setWebProxyWispTlsEnabled(true);
             settings.setWebProxyPrivateKey(Files.readString(second.privateKey().toPath()));
@@ -74,6 +81,41 @@ class WebProxyRestartTest {
             first.delete();
             second.delete();
         }
+    }
+
+    private static void verifyTransportDelivery(HttpClient client, URI origin, String cookie) throws Exception {
+        String path = "/vendor/transports/libcurl.js";
+        var request = HttpRequest.newBuilder(origin.resolve(path))
+                .timeout(Duration.ofSeconds(5))
+                .header("Cookie", cookie)
+                .header("Accept-Encoding", "br, gzip, deflate");
+        var compressed = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, compressed.statusCode());
+        assertEquals("gzip", compressed.headers().firstValue("Content-Encoding").orElseThrow());
+        assertEquals("Accept-Encoding", compressed.headers().firstValue("Vary").orElseThrow());
+        assertEquals("private, no-cache", compressed.headers().firstValue("Cache-Control").orElseThrow());
+        assertFalse(compressed.headers().firstValue("Connection").orElse("").equalsIgnoreCase("close"));
+        byte[] expected = WebProxyAssets.read("webproxy/www" + path);
+        assertTrue(compressed.body().length < expected.length);
+        try (var gzip = new GZIPInputStream(new ByteArrayInputStream(compressed.body()))) {
+            assertArrayEquals(expected, gzip.readAllBytes());
+        }
+
+        String etag = compressed.headers().firstValue("ETag").orElseThrow();
+        request.setHeader("If-None-Match", etag);
+        var cached = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(304, cached.statusCode());
+        assertEquals(0, cached.body().length);
+        assertEquals(etag, cached.headers().firstValue("ETag").orElseThrow());
+
+        request.setHeader("Cookie", "invalid=session");
+        assertEquals(401, client.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        request.setHeader("Cookie", cookie).setHeader("If-None-Match", "\"old\"")
+                .setHeader("Accept-Encoding", "gzip;q=0");
+        var plain = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, plain.statusCode());
+        assertTrue(plain.headers().firstValue("Content-Encoding").isEmpty());
+        assertArrayEquals(expected, plain.body());
     }
 
     private static String compact(String pem) {
