@@ -5,7 +5,6 @@ import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.logical.shared.ValueChangeEvent;
 import com.google.gwt.event.logical.shared.ValueChangeHandler;
 import com.google.gwt.http.client.UrlBuilder;
-import com.google.gwt.thirdparty.guava.common.base.Strings;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Anchor;
@@ -34,6 +33,7 @@ import io.github.connellite.proxy.client.util.Rpc;
 import io.github.connellite.proxy.client.util.Tables;
 
 import java.util.List;
+import java.util.Objects;
 
 public class SettingsPage extends Composite {
 
@@ -363,12 +363,11 @@ public class SettingsPage extends Composite {
                 webStatus.setText(onOff(dto.isWebProxyRunning()) + " · " + dto.getWebProxyVersions());
                 webOpen.setVisible(dto.isWebProxyRunning());
                 if (dto.isWebProxyRunning()) {
-                    String host = webName.getText();
-                    host = Strings.nullToEmpty(host).trim();
+                    String host = Objects.toString(webName.getText(), "").trim();
                     if (host.isEmpty()) {
-                        host = dto.getWebProxyBindHost();
+                        host = Objects.toString(dto.getWebProxyBindHost(), "").trim();
                     }
-                    if (Strings.isNullOrEmpty(host) || "0.0.0.0".equals(host) || "127.0.0.1".equals(host)) {
+                    if (host.isEmpty() || "0.0.0.0".equals(host) || "127.0.0.1".equals(host)) {
                         host = Window.Location.getHostName();
                     }
                     webOpen.setHref(new UrlBuilder()
