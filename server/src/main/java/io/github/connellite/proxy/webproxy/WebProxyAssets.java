@@ -5,11 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.zip.ZipInputStream;
 
 @Slf4j
 @UtilityClass
@@ -20,11 +20,6 @@ public final class WebProxyAssets {
 
     private static final List<String> REQUIRED_VERSION_KEYS = List.of(
             "phosphur", "scramjet", "controller", "libcurl", "wisp", "tls");
-
-    private static final Set<String> ALLOWED_ZIP_FILES = Set.of(
-            "favicon.ico", "manifest.webmanifest", "index.html", "client.js", "transport.js", "sw.js",
-            "vendor/controller/controller.api.js", "vendor/controller/controller.inject.js",
-            "vendor/controller/controller.sw.js", "vendor/transports/libcurl.js");
 
     private static final List<String> SCRAMJET_FILES = List.of("scramjet.js", "scramjet.wasm");
 
@@ -58,15 +53,10 @@ public final class WebProxyAssets {
 
     static void load(Map<String, byte[]> files) throws IOException {
         versions();
-        try (var zip = new ZipInputStream(new ClassPathResource("webproxy/www.zip").getInputStream())) {
-            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                String name = entry.getName();
-                if (entry.isDirectory()) continue;
-                if (name.startsWith("_astro/") || name.startsWith("icons/") || name.startsWith("images/")
-                        || ALLOWED_ZIP_FILES.contains(name)) {
-                    files.put("/" + name, zip.readAllBytes());
-                }
-            }
+        // The build lists public assets so packaged applications never have to scan classpath directories.
+        String index = new String(read("webproxy/www.list"), StandardCharsets.UTF_8);
+        for (String name : index.lines().toList()) {
+            files.put("/" + name, read("webproxy/www/" + name));
         }
         for (String file : SCRAMJET_FILES) {
             files.put("/vendor/scramjet/" + file, read("webproxy/scramjet/package/dist/" + file));

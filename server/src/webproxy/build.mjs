@@ -1,50 +1,66 @@
+import {execFileSync} from 'node:child_process';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
-import {readFileSync, writeFileSync, copyFileSync} from 'node:fs';
-const root = 'target/phosphur-1.0.0/dist/';
-const app = root+'_astro/App.DMjxRgLA.js';
-function replace(file, match, replacement) {
-    const source = readFileSync(file, 'utf8');
-    if (source.split(match).length !== 2) throw Error('Unexpected Phosphur 1.0.0 layout: '+match);
-    writeFileSync(file, source.replace(match, replacement));
-}
-await build({entryPoints:['client.js'], bundle:true, alias:{crypto:'./crypto.js'}, platform:'browser',
-    outfile:'target/client.js', format:'iife'});
-await build({entryPoints:['server.js'], bundle:true, alias:{crypto:'./crypto.js'}, platform:'browser',
-    outfile:'target/wisp.js',format:'iife',platform:'browser',minify:true,legalComments:'eof'});
+import {appReplacements} from './patches/app.mjs';
 
-copyFileSync('target/client.js',root+'client.js');
-copyFileSync('transport.js',root+'transport.js');
-replace(root+'index.html','</body>','<script src="/transport.js"></script></body>');
-replace(app,'await ut(ot.transport);','await window.transportReady;');
-replace(app,'xe(h(r).wispUrl,location)','be(location)');
-replace(app,'<section aria-labelledby="s-connection">','<section hidden aria-labelledby="s-connection">');
-replace(app,'return new ht(i,e)','window.attachController(i);return new ht(i,e)');
-// Phosphur already waits for late registrations. Ask the matching tab to reconnect
-// once if the controller ignored a revival during its startup guard interval.
-replace(root+'sw.js','const deadline = Date.now() + REGISTER_TIMEOUT;',`
-  const deadline = Date.now() + REGISTER_TIMEOUT;
-  const wake = setTimeout(async () => {
-    if ($scramjetController.shouldRoute(event)) return;
-    for (const client of await clients.matchAll({type:'window'})) {
-      if (new URL(client.url).pathname === '/') {
-        client.postMessage({missingController: new URL(event.request.url).pathname.split('/').slice(0,4).join('/')+'/'});
-      }
+process.chdir(fileURLToPath(new URL('.', import.meta.url)));
+const root = 'target/phosphur-1.0.0/dist';
+const common = {
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    alias: {crypto: './crypto.js'},
+};
+
+function applyPatches(...names) {
+    const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding: 'utf8'}).trim();
+    const directory = relative(repo, root).replaceAll('\\', '/');
+    // Apply a single diff so a rejected hunk leaves both files untouched.
+    const input = names.map(name => readFileSync(`patches/${name}.patch`, 'utf8')).join('\n');
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'apply', `--directory=${directory}`, '-'], {
+        cwd: repo,
+        input,
+        stdio: ['pipe', 'inherit', 'inherit'],
+    });
+}
+
+function patchedSource(file, replacements) {
+    let source = readFileSync(file, 'utf8');
+    for (const [from, to] of replacements) {
+        let matches = 0;
+        source = source.replaceAll(from, () => {
+            matches++;
+            return to;
+        });
+        if (matches !== 1) {
+            throw new Error(`Unexpected layout in ${file}: expected one match for ${from}, found ${matches}`);
+        }
     }
-  }, 400);`);
-replace(root+'sw.js','if ($scramjetController.shouldRoute(event)) return $scramjetController.route(event);',
-    'if ($scramjetController.shouldRoute(event)) { clearTimeout(wake); return $scramjetController.route(event); }');
-// Do not consume a second connection permit for Phosphur's health indicator.
-const shell = readFileSync(app,'utf8').replace(/function Fn\(e,t=Pn\)[\s\S]*?function In\(e\)/,
-    `async function Fn(){
-        const start=performance.now();
-        try {
-            if ((await fetch('/config',{cache:'no-store'})).ok)
-                return {state:'online',latency:Math.round(performance.now()-start)};
-        } catch {}
-        return {state:'offline'};
-    }function In(e)`);
-if (shell.includes('new WebSocket(e)') || !shell.includes("fetch('/config'")) throw Error('Unexpected health probe');
-writeFileSync(app,shell);
-const index=root+'index.html';
-writeFileSync(index,readFileSync(index,'utf8').replace('</body>',
-    '<form method="post" action="/logout" style="position:fixed;right:12px;bottom:10px;z-index:10000"><button>Sign out</button></form></body>'));
+    return source;
+}
+
+const app = `${root}/_astro/App.DMjxRgLA.js`;
+const shell = patchedSource(app, appReplacements);
+if (shell.includes('new WebSocket(e)') || !shell.includes("fetch('/config'")) {
+    throw new Error(`Unexpected health probe in ${app}`);
+}
+
+applyPatches('phosphur', 'service-worker');
+writeFileSync(app, shell);
+
+await Promise.all([
+    build({
+        ...common,
+        entryPoints: ['client.js'],
+        outfile: `${root}/client.js`,
+    }),
+    build({
+        ...common,
+        entryPoints: ['server.js'],
+        outfile: 'target/wisp.js',
+        minify: true,
+        legalComments: 'eof',
+    }),
+]);

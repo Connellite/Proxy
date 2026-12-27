@@ -20,7 +20,8 @@ public class WebProxyNativeConfiguration {
                     .registerPattern("static/css/base.css")
                     .registerPattern("static/css/login.css")
                     .registerPattern("webproxy/versions.properties")
-                    .registerPattern("webproxy/www.zip")
+                    .registerPattern("webproxy/www.list")
+                    .registerPattern("webproxy/www/**")
                     .registerPattern("webproxy/wisp/server.js")
                     .registerPattern("webproxy/scramjet/package/dist/scramjet.js")
                     .registerPattern("webproxy/scramjet/package/dist/scramjet.wasm");

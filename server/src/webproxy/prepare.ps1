@@ -54,16 +54,21 @@ try {
     Copy-Item node_modules/@mercuryworkshop/wisp-js/LICENSE "$out/wisp/LGPL-3.0.txt"
     Copy-Item target/wisp.js "$out/wisp/server.js"
     Copy-Item target/phosphur-1.0.0/LICENSE "$out/Phosphur-LICENSE.txt"
-    $archive=[IO.Compression.ZipArchive]::new([IO.File]::Create((Join-Path (Resolve-Path target) 'www.zip')), 'Create')
-    try {
-        foreach ($file in Get-ChildItem $root -Recurse -File | Sort-Object FullName) {
-            $name=[IO.Path]::GetRelativePath((Resolve-Path $root).Path,$file.FullName).Replace('\','/')
-            if ($name.StartsWith('vendor/scramjet/')) { continue }
-            $entry=$archive.CreateEntry($name)
-            $entry.LastWriteTime=[DateTimeOffset]::Parse('2026-01-01T00:00:00Z')
-            $stream=$entry.Open()
-            try { $stream.Write([IO.File]::ReadAllBytes($file.FullName)) } finally { $stream.Dispose() }
+
+    # transport.js is maintained directly in resources. Never overwrite it with a previous build.
+    $files = @('favicon.ico', 'manifest.webmanifest', 'index.html', 'client.js', 'sw.js',
+        'vendor/controller/controller.api.js', 'vendor/controller/controller.inject.js',
+        'vendor/controller/controller.sw.js', 'vendor/transports/libcurl.js')
+    foreach ($dir in '_astro', 'icons', 'images') {
+        $files += Get-ChildItem "$root/$dir" -File -Recurse | ForEach-Object {
+            [IO.Path]::GetRelativePath((Resolve-Path $root).Path, $_.FullName).Replace('\', '/')
         }
-    } finally { $archive.Dispose() }
-    Move-Item target/www.zip "$out/www.zip" -Force
+    }
+    foreach ($name in $files) {
+        $destination = "$out/www/$name"
+        New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
+        Copy-Item -LiteralPath "$root/$name" -Destination $destination -Force
+    }
+    $paths = $files + 'transport.js' | Sort-Object -CaseSensitive
+    Set-Content "$out/www.list" -Value (($paths -join "`n") + "`n") -NoNewline -Encoding utf8NoBOM
 } finally { Pop-Location }
